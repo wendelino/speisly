@@ -1,0 +1,13 @@
+# TLS + HTTP/2 vor der App wie Traefik in Produktion: reicht durch, komprimiert
+# nicht selbst (die App komprimiert, server/compress.mjs)
+{
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://localhost:9443 {
+	tls internal
+	reverse_proxy app:4321
+}

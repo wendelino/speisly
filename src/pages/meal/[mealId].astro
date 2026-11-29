@@ -14,6 +14,7 @@ import MealActions from "@/components/meal/meal-actions.astro";
 import MealImage from "@/components/meal/meal-image.astro";
 import PriceTiles from "@/components/meal/price-tiles.astro";
 import ServingStatsSkeleton from "@/components/meal/serving-stats-skeleton.astro";
+import CommentReport from "@/components/rating/comment-report.astro";
 import CommentLikesScript from "@/components/rating/comment-likes-script.astro";
 import RatingButtonScript from "@/components/rating/rating-button-script.astro";
 import RatingSummary from "@/components/rating/rating-summary.astro";
@@ -93,6 +94,7 @@ const spriteIcons: SpriteIconName[] = [
   ...(meal.imgPath ? [] : (["chef-hat"] as const)),
   "star",
   "heart",
+  "flag",
   "chevron-down",
   ...(mmid ? (["loader-circle"] as const) : []),
 ];
@@ -121,6 +123,7 @@ const TABS = [
 >
   {mmid && <RatingButtonScript slot="head" />}
   <CommentLikesScript />
+  <CommentReport />
   <article
     class="grid items-start gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-10"
   >

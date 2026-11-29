@@ -43,6 +43,13 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
+    // Alle Abhängigkeiten in den Server-Build: Das Image braucht zur Laufzeit
+    // dann nur Pakete mit nativem Code (Dockerfile, Stage `runtime-deps`).
+    // Wer hier ein Paket ergänzt, muss es dort ebenfalls aufnehmen.
+    ssr: {
+      noExternal: true,
+      external: ["sharp", "@resvg/resvg-js"],
+    },
     define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   },
   // Prefetch nur bei Nutzerabsicht (Hover/Touch) für Links mit

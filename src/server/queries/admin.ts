@@ -14,6 +14,7 @@ import type { mealChangeField } from "@/lib/db/schema/enums";
 import { errorLog } from "@/lib/db/schema/error-log";
 import { feedback } from "@/lib/db/schema/feedback";
 import {
+  commentReport,
   meal,
   mealChange,
   mealRating,
@@ -22,6 +23,7 @@ import {
   servingRemoval,
 } from "@/lib/db/schema/schema";
 import { syncRun } from "@/lib/db/schema/sync-run";
+import type { ReportReason } from "@/lib/report-reasons";
 import { db } from "../db";
 import {
   type Location,
@@ -445,17 +447,66 @@ export function listComments(filter: CommentFilter = "pending", limit = PAGE) {
  * Gericht zurück (für die Cache-Invalidierung), `null` ohne Treffer.
  */
 export async function setCommentStatus(id: string, status: CommentStatus) {
-  const rows = await db
-    .update(mealRating)
-    .set({
-      commentStatus: status,
-      commentModeratedAt: status === "pending" ? null : sql`now()`,
-      // updatedAt soll den Zeitpunkt der Bewertung behalten
-      updatedAt: sql`${mealRating.updatedAt}`,
+  return await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(mealRating)
+      .set({
+        commentStatus: status,
+        commentModeratedAt: status === "pending" ? null : sql`now()`,
+        // updatedAt soll den Zeitpunkt der Bewertung behalten
+        updatedAt: sql`${mealRating.updatedAt}`,
+      })
+      .where(and(eq(mealRating.id, id), isNotNull(mealRating.commentStatus)))
+      .returning({ mealId: mealRating.mealId });
+    // Freigeben oder Ablehnen ist die Entscheidung über alle offenen
+    // Meldungen (src/server/comment-report.ts); „Zurückhalten“ nicht
+    if (rows.length > 0 && status !== "pending") {
+      await tx
+        .update(commentReport)
+        .set({ resolvedAt: sql`now()` })
+        .where(
+          and(eq(commentReport.ratingId, id), isNull(commentReport.resolvedAt))
+        );
+    }
+    return rows[0]?.mealId ?? null;
+  });
+}
+
+/**
+ * Kommentare mit offenen Meldungen, älteste Meldung zuerst (oben in
+ * /admin/comments). Gründe und Begründungen aller offenen Meldungen.
+ */
+export function listReportedComments(limit = PAGE) {
+  return db
+    .select({
+      id: mealRating.id,
+      mealId: mealRating.mealId,
+      mealName: meal.name,
+      imgPath: meal.imgPath,
+      mensaName: mensa.name,
+      value: mealRating.value,
+      comment: mealRating.comment,
+      status: mealRating.commentStatus,
+      updatedAt: mealRating.updatedAt,
+      reports: count(commentReport.id),
+      reasons: sql<
+        ReportReason[]
+      >`array_agg(distinct ${commentReport.reason}::text)`,
+      notes: sql<
+        string[]
+      >`coalesce(array_agg(${commentReport.note} order by ${commentReport.createdAt}) filter (where ${commentReport.note} is not null), '{}')`,
+      firstReportedAt: sql<Date>`min(${commentReport.createdAt})`.mapWith(
+        (value: string | Date) => new Date(value)
+      ),
     })
-    .where(and(eq(mealRating.id, id), isNotNull(mealRating.commentStatus)))
-    .returning({ mealId: mealRating.mealId });
-  return rows[0]?.mealId ?? null;
+    .from(commentReport)
+    .innerJoin(mealRating, eq(mealRating.id, commentReport.ratingId))
+    .innerJoin(meal, eq(meal.id, mealRating.mealId))
+    .leftJoin(mensa, eq(mensa.id, mealRating.mensaId))
+    .where(isNull(commentReport.resolvedAt))
+    .groupBy(mealRating.id, meal.id, mensa.id)
+    .orderBy(sql`min(${commentReport.createdAt})`)
+    .limit(limit);
 }
 
 /** Fehler erledigt bzw. wieder offen */
