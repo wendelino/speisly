@@ -34,7 +34,9 @@ export const envSchema = {
   DATABASE_URL: secret(),
   JWT_SECRET: secret(),
   JWT_ALGORITHM: secret({ default: "HS256" }),
-  API_BEARER_TOKEN: secret(),
+  // Schutz für /api/sync und /api/notify: setzt server/index.mjs bei jedem
+  // Start zufällig (steht im Log). Ohne Wert (astro dev) lehnen beide ab.
+  API_BEARER_TOKEN: secret({ optional: true }),
   // Basis-URL der Speiseplan-API (meine-mensa.de), z. B. https://…/api
   MEINE_MENSA_API_URL: secret({ url: true }),
   // Nur Bilder unter dieser URL lädt der Sync (Origin + Pfad-Präfix der

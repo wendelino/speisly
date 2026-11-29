@@ -12,12 +12,22 @@
  * (fehlt eine Pflichtangabe: Exit-Code 1). Dazu PORT (Default 4321), HOST
  * (Default 0.0.0.0) und CRON_DISABLED=1, das Cron und den Start-Sync
  * abschaltet (z. B. für eine zweite Instanz oder lokale Tests).
+ *
+ * API_BEARER_TOKEN (Schutz für /api/sync und /api/notify) wird nicht
+ * konfiguriert: Jeder Start erzeugt ein zufälliges und schreibt es ins Log,
+ * Cron und Start-Sync nutzen es, für manuelle Aufrufe steht es im Log.
  */
+import { randomBytes } from "node:crypto";
 import http from "node:http";
 import { envSchema } from "../env-schema.mjs";
 import { createCompression } from "./compress.mjs";
 import { startCron, triggerSync } from "./cron.mjs";
 import { exitOnInvalidEnv } from "./env.mjs";
+
+// pro Prozess ein neues Token (ein gesetzter Wert wird bewusst überschrieben);
+// muss vor dem Import des Handlers stehen, astro:env liest process.env
+const token = randomBytes(32).toString("base64url");
+process.env.API_BEARER_TOKEN = token;
 
 // vor allem anderen: ohne gültige Umgebung gar nicht erst starten
 exitOnInvalidEnv(envSchema, process.env);
@@ -65,15 +75,9 @@ let cron;
 
 server.listen(port, host, () => {
   console.log(`[server] listening on http://${host}:${port}`);
+  console.log(`[server] API_BEARER_TOKEN=${token}`);
   if (process.env.CRON_DISABLED === "1") {
     console.log("[server] CRON_DISABLED=1: kein Cron, kein Start-Sync");
-    return;
-  }
-  const token = process.env.API_BEARER_TOKEN;
-  if (!token) {
-    console.error(
-      "[server] API_BEARER_TOKEN fehlt: kein Cron, kein Start-Sync"
-    );
     return;
   }
   // Sync heute…+7 und Pre-Warm im Hintergrund, der Server nimmt sofort Anfragen an

@@ -125,6 +125,7 @@ Der Sync gleicht den Speiseplan mit der API von [meine-mensa.de](https://meine-m
 Ausgelöst wird er per Cron im Server-Prozess (siehe unten) oder manuell:
 
 ```bash
+# Token: aus dem Server-Log ([server] API_BEARER_TOKEN=…), neu bei jedem Start
 curl -X POST -H "Authorization: Bearer $API_BEARER_TOKEN" \
   -H "Content-Type: application/json" \
   "http://localhost:4321/api/sync?scope=week"   # today | week | midnight | warm
@@ -199,7 +200,6 @@ Vorlage: `.env.example`, vollständige Liste mit Regeln: `env-schema.mjs`. Bun l
 |---|---|---|
 | `SITE_URL` | ja | Öffentliche Basis-URL (`http(s)://…`), z. B. die der Produktion oder des Previews. Daraus entstehen absolute URLs (OpenGraph), OIDC-Redirects (`<SITE_URL>/admin/callback`, Post-Logout `<SITE_URL>/`), die Origin-Prüfung und die Domain, auf der Umami zählt |
 | `DATABASE_URL` | ja | PostgreSQL |
-| `API_BEARER_TOKEN` | ja | Schutz für `/api/sync`, Cron |
 | `MEINE_MENSA_API_URL` | ja | Basis-URL der Speiseplan-API (meine-mensa.de), privat |
 | `IMAGE_SOURCE_URL` | ja | Nur Bilder unter dieser URL lädt der Sync (Origin + Pfad-Präfix der Mediathek, `https://…/mediathek/`) |
 | `ALLERGEN_INFO_URL` | ja | Link „Inhaltsstoffe und Allergene“ auf der Detailseite |
@@ -212,6 +212,9 @@ Vorlage: `.env.example`, vollständige Liste mit Regeln: `env-schema.mjs`. Bun l
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | nein | Web-Push für Favoriten und Admin-Meldungen (`bunx web-push generate-vapid-keys`); ohne Schlüssel ist der Bereich „Benachrichtigungen“ ausgeblendet. `VAPID_SUBJECT`: `mailto:` oder `https:`, Default `SITE_URL`. Ungültige Angaben schalten Push ab (Log: `[push] VAPID ungültig`) |
 | `UMAMI_SCRIPT_URL`, `UMAMI_WEBSITE_ID` | nein | Analytics (Umami), nur im Production-Build; ohne beide Werte kein Tracking. Gezählt wird nur auf dem Host von `SITE_URL` |
 | `CRON_DISABLED` | nein | `1` = kein Cron, kein Pre-Warm |
+| `IMAGE_TAG` | nein (Default `latest`) | Tag des Images in `docker-compose.yml`, auch im Containernamen (`speisly-<IMAGE_TAG>`) |
+
+`API_BEARER_TOKEN` (Schutz für `/api/sync` und `/api/notify`) wird nicht gesetzt: Der Server erzeugt bei jedem Start ein zufälliges Token und schreibt es ins Log (`[server] API_BEARER_TOKEN=…`). Cron und Start-Sync nutzen es intern, für manuelle Aufrufe kopiert man es aus dem Log. Unter `astro dev` gibt es keins, beide Endpunkte antworten dort mit 401.
 
 ### Deployment (GitHub Actions + Dokploy)
 
@@ -238,7 +241,7 @@ Vorlage: `.env.example`, vollständige Liste mit Regeln: `env-schema.mjs`. Bun l
 4. **Bilder übernehmen:** Das Volume heißt `speisly-images`. Entweder die Dateien des bisherigen Volumes hineinkopieren oder nach dem ersten Deploy den Backfill im Container laufen lassen (siehe „Bilder“). Bis dahin zeigen die Seiten die Originalbilder.
 5. **Umstellen:** Den Compose-Dienst deployen, prüfen (`curl -sI "$SITE_URL/" -H 'Accept-Encoding: br'` zeigt `content-encoding: br`, nach dem zweiten Aufruf `x-astro-cache: HIT`), dann die Domain von der alten Application nehmen und die Application stoppen. Nicht beide gleichzeitig laufen lassen, sonst laufen Cron-Syncs und Pushes doppelt (oder in einer der beiden `CRON_DISABLED=1` setzen).
 
-Gegen eine Staging-Instanz mit Seed-Daten: `API_BEARER_TOKEN=… bun scripts/e2e/smoke.ts --base https://staging…`. Der Test schreibt Testdaten, also **nicht gegen Produktion** laufen lassen. Der Umstieg von der früheren Next-Version ist in [`migrate-to-astro.md`](migrate-to-astro.md) beschrieben.
+Gegen eine Staging-Instanz mit Seed-Daten (Token aus deren Log): `API_BEARER_TOKEN=… bun scripts/e2e/smoke.ts --base https://staging…`. Der Test schreibt Testdaten, also **nicht gegen Produktion** laufen lassen. Der Umstieg von der früheren Next-Version ist in [`migrate-to-astro.md`](migrate-to-astro.md) beschrieben.
 
 ## Beitragen
 
