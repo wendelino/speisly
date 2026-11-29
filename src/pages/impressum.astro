@@ -1,0 +1,56 @@
+---
+// Impressum: vorerst nur Kontaktformular (bewusst ohne Name und Anschrift,
+// docs/roadmap.md Schritt 2) und die Kontaktstelle nach Art. 11/12 DSA.
+import { Info } from "@lucide/astro";
+import ContactForm from "@/components/forms/contact-form.astro";
+import PageHeader from "@/components/layout/page-header.astro";
+import Card from "@/components/ui/card.astro";
+import Prose from "@/components/ui/prose.astro";
+import BackLayout from "@/layouts/back-layout.astro";
+import { staticPolicy } from "@/server/cache-policy";
+
+Astro.cache.set(staticPolicy());
+---
+
+<BackLayout description="Impressum und Kontakt von Speisly" title="Impressum">
+  <PageHeader intro="Kontakt zu Speisly" title="Impressum" tone="sky">
+    <Info slot="icon" />
+  </PageHeader>
+  <div class="mx-auto max-w-xl space-y-6">
+    <Card padding="lg">
+      <Prose>
+        <section>
+          <h2>Kontakt</h2>
+          <p>
+            Du erreichst uns über das Kontaktformular auf dieser Seite. Gib
+            deine E-Mail-Adresse an, damit wir dir antworten können.
+          </p>
+        </section>
+        <section>
+          <h2>Kontaktstelle nach dem Digital Services Act</h2>
+          <p>
+            Das Kontaktformular ist unsere zentrale Kontaktstelle für Behörden
+            der EU-Mitgliedstaaten, die EU-Kommission und das Gremium für
+            digitale Dienste (Art. 11 DSA) sowie für Nutzerinnen und Nutzer
+            (Art. 12 DSA). Du kannst uns auf Deutsch oder Englisch schreiben.
+          </p>
+          <p>
+            Rechtswidrige oder unangemessene Kommentare meldest du am
+            schnellsten direkt am Kommentar über „Melden“. Der Kommentar ist
+            dann sofort ausgeblendet, bis wir ihn geprüft haben.
+          </p>
+        </section>
+        <section>
+          <h2>Datenschutz</h2>
+          <p>
+            Wie wir mit deinen Daten umgehen, steht in der{" "}
+            <a href="/datenschutz">Datenschutzerklärung</a>.
+          </p>
+        </section>
+      </Prose>
+    </Card>
+    <Card padding="lg">
+      <ContactForm variant="contact" />
+    </Card>
+  </div>
+</BackLayout>

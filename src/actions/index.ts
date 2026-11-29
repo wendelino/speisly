@@ -5,6 +5,7 @@ import { todayBerlin } from "@/lib/dates";
 import { mensaMeal } from "@/lib/db/schema/schema";
 import { MAX_FAVORITES } from "@/lib/favorites";
 import { FEEDBACK_MESSAGE } from "@/lib/feedback";
+import { REPORT_NOTE_MAX, REPORT_REASON_KEYS } from "@/lib/report-reasons";
 import {
   removeAdminSubscription,
   upsertAdminSubscription,
@@ -13,6 +14,7 @@ import { invalidateTags } from "@/server/cache";
 import { TAG } from "@/server/cache-tags";
 import { getOwnCommentState, setCommentLike } from "@/server/comment-likes";
 import { moderateComment, notifyHeldComment } from "@/server/comment-notify";
+import { reportComment } from "@/server/comment-report";
 import { hasConsent } from "@/server/consent";
 import { db } from "@/server/db";
 import { saveFeedback } from "@/server/feedback";
@@ -283,6 +285,40 @@ export const server = {
             ctx: { ratingId, error },
             source: "ratings",
             notify: false,
+          });
+          return { success: false, message: "Das hat nicht geklappt" };
+        }
+      },
+    }),
+  },
+  reports: {
+    /**
+     * Kommentar melden (Art. 16 DSA, src/server/comment-report.ts): ohne
+     * Cookie-Consent, der Kommentar ist danach sofort ausgeblendet
+     */
+    submit: defineAction({
+      input: z.object({
+        ratingId: id,
+        reason: z.enum(REPORT_REASON_KEYS),
+        note: z.string().trim().max(REPORT_NOTE_MAX).optional(),
+      }),
+      handler: async (
+        input,
+        context
+      ): Promise<{ success: boolean; message?: string }> => {
+        if (!withinLimit("report", context)) {
+          return { success: false, message: RATE_LIMIT_MESSAGE };
+        }
+        try {
+          const result = await reportComment(context.cache, input);
+          return result.ok
+            ? { success: true }
+            : { success: false, message: "Kommentar nicht gefunden" };
+        } catch (error) {
+          logError({
+            message: "Error reporting comment",
+            ctx: { ratingId: input.ratingId, error },
+            source: "ratings",
           });
           return { success: false, message: "Das hat nicht geklappt" };
         }

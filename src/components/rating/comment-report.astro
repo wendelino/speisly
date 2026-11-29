@@ -1,0 +1,154 @@
+---
+// „Melden“ an Kommentaren (Buttons [data-report] in rating-summary.astro):
+// Meldeverfahren nach Art. 16 DSA. Ein natives <dialog> ohne React, damit
+// die Detailseite dafür kein zusätzliches JS lädt. Der gemeldete Kommentar
+// ist sofort ausgeblendet (src/server/comment-report.ts), hier verschwindet
+// er auch aus der offenen Seite. Kein Cookie-Consent nötig.
+import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/report-reasons";
+
+const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+---
+
+<dialog
+  aria-labelledby="report-title"
+  class="m-auto w-[min(28rem,calc(100%-2rem))] rounded-3xl bg-card p-0 text-foreground shadow-xl backdrop:bg-foreground/40"
+  data-report-dialog
+>
+  <form class="space-y-4 p-6" data-report-form>
+    <div>
+      <h2 class="font-bold font-display text-lg" id="report-title">Kommentar melden</h2>
+      <p class="mt-1 text-muted-foreground text-sm leading-relaxed">
+        Der Kommentar wird sofort ausgeblendet, bis wir ihn geprüft haben.
+      </p>
+    </div>
+    <fieldset class="space-y-2">
+      <legend class="mb-2 font-semibold text-sm">Warum meldest du ihn?</legend>
+      {
+        Object.entries(REPORT_REASONS).map(([value, label], index) => (
+          <label class="flex cursor-pointer items-start gap-3 rounded-2xl px-3 py-2 text-sm hover:bg-muted/60 has-checked:bg-muted">
+            <input class="mt-0.5 size-4 accent-primary" name="reason" required type="radio" value={value} checked={index === 0} />
+            <span>{label}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <label class="block space-y-1.5">
+      <span class="font-semibold text-sm">Begründung <span class="font-normal text-muted-foreground">(optional)</span></span>
+      <textarea
+        class:list={[FIELD, "block min-h-24 w-full resize-y"]}
+        maxlength={REPORT_NOTE_MAX}
+        name="note"
+        placeholder="Was ist an dem Kommentar falsch?"
+      ></textarea>
+    </label>
+    <p aria-live="polite" class="rounded-xl bg-rose-soft px-3 py-2 text-rose text-sm empty:hidden" data-report-error></p>
+    <div class="flex justify-end gap-2">
+      <button class="inline-flex h-10 items-center rounded-full px-4 font-semibold text-sm hover:bg-muted" data-report-cancel type="button">
+        Abbrechen
+      </button>
+      <button class="inline-flex h-10 items-center rounded-full bg-primary px-5 font-semibold text-primary-foreground text-sm disabled:opacity-60" type="submit">
+        Melden
+      </button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  import { actions } from "astro:actions";
+  import { REPORT_REASON_KEYS, type ReportReason } from "@/lib/report-reasons";
+
+  const dialog = document.querySelector<HTMLDialogElement>(
+    "[data-report-dialog]"
+  );
+  const form = dialog?.querySelector<HTMLFormElement>("[data-report-form]");
+  const error = dialog?.querySelector<HTMLElement>("[data-report-error]");
+  let ratingId: string | null = null;
+  let opener: HTMLButtonElement | null = null;
+
+  const isReason = (value: unknown): value is ReportReason =>
+    REPORT_REASON_KEYS.includes(value as ReportReason);
+
+  /** Kommentar in der offenen Seite durch einen Hinweis ersetzen */
+  function hide(button: HTMLButtonElement) {
+    const item = button.closest("li");
+    if (!item) {
+      return;
+    }
+    item.replaceChildren(
+      Object.assign(document.createElement("p"), {
+        className: "text-muted-foreground text-sm",
+        textContent:
+          "Danke für deine Meldung. Der Kommentar ist ausgeblendet, bis wir ihn geprüft haben.",
+      })
+    );
+  }
+
+  if (dialog && form && error) {
+    document.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+        "[data-report]"
+      );
+      if (!button) {
+        return;
+      }
+      ratingId = button.dataset.report ?? null;
+      opener = button;
+      form.reset();
+      error.textContent = "";
+      dialog.showModal();
+    });
+
+    dialog
+      .querySelector("[data-report-cancel]")
+      ?.addEventListener("click", () => dialog.close());
+    // Klick auf den abgedunkelten Hintergrund schließt
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) {
+        dialog.close();
+      }
+    });
+    dialog.addEventListener("close", () => opener?.focus());
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const reason = data.get("reason");
+      if (!(ratingId && isReason(reason))) {
+        return;
+      }
+      const submit = form.querySelector<HTMLButtonElement>(
+        'button[type="submit"]'
+      );
+      if (submit) {
+        submit.disabled = true;
+      }
+      error.textContent = "";
+      try {
+        const note = String(data.get("note") ?? "").trim();
+        const { data: result, error: actionError } =
+          await actions.reports.submit({
+            ratingId,
+            reason,
+            note: note || undefined,
+          });
+        if (!result?.success) {
+          throw new Error(result?.message ?? actionError?.message ?? "");
+        }
+        const button = opener;
+        opener = null;
+        dialog.close();
+        if (button) {
+          hide(button);
+        }
+      } catch (caught) {
+        error.textContent =
+          (caught instanceof Error && caught.message) ||
+          "Das hat nicht geklappt. Bitte versuch es noch einmal.";
+      } finally {
+        if (submit) {
+          submit.disabled = false;
+        }
+      }
+    });
+  }
+</script>

@@ -20,6 +20,8 @@ export const RATE_LIMITS = {
   rating: { limit: 20, windowMs: 10 * MINUTE },
   /** Like setzen oder entfernen */
   like: { limit: 60, windowMs: 10 * MINUTE },
+  /** Kommentar melden (ohne Consent, deshalb knapp) */
+  report: { limit: 10, windowMs: 10 * MINUTE },
   /** Feedback- und Kontaktformular */
   feedback: { limit: 5, windowMs: 10 * MINUTE },
   /** Push-Abo anlegen, ändern oder löschen */

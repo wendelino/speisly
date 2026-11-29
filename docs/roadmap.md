@@ -30,10 +30,10 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 
 ## 2 – Rechtstexte und Moderation
 
-- [ ] Impressum `/impressum` + Footer-Link (§ 5 DDG / § 18 MStV): Privatperson, c/o-Anschrift, E-Mail + Kontaktformular, Angaben per Env (Pflicht). **Vorher den c/o-Anschriftservice buchen**, sonst startet die App nach dem Deploy nicht
+- [x] Impressum `/impressum` + Footer-Link. **Abweichend vom Plan vorerst nur Kontaktformular** (ohne Name, Anschrift, E-Mail; § 5 DDG verlangt eigentlich Name und ladungsfähige Anschrift, also nachholen) plus DSA-Kontaktstelle (Art. 11/12)
 - [x] Datenschutzerklärung überarbeiten: echter Verantwortlicher mit Kontaktdaten (Art. 13), Hoster netcup + Server-Logs, Kontakt-/Feedbackformular, Umami (fehlt bisher ganz), Web-Push mit Drittlandtransfer (Google/Apple, EU-US Data Privacy Framework), Telegram, OIDC, Aufsichtsbehörde Sachsen-Anhalt, OpenAI vormerken (siehe Schritt 4). Mit der Live-Seite abgleichen. Verantwortlicher vorerst optional per Env (`LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_EMAIL`), mit dem Impressum Pflicht
 - [x] IP-Hash: HMAC mit festem geheimem Salt (Env) statt SHA-256 ohne Salt; „Alles bleibt anonym“ und Datenschutztexte auf „pseudonym“ korrigieren; alte ungesalzene Hashes per Migration 0015 geleert
-- [ ] Meldefunktion (DSA): „Melden“ am Kommentar mit Grund, gemeldet = sofort ausgeblendet bis zur Prüfung, Admin-Push, Meldungen im Admin oben, Kontaktstelle im Impressum
+- [x] Meldefunktion (DSA): „Melden“ am Kommentar mit Grund und optionaler Begründung, gemeldet = sofort ausgeblendet bis zur Prüfung (auch erneut nach Freigabe), Admin-Benachrichtigung mit Freigeben/Ablehnen, Meldungen in /admin/comments oben, Kontaktstelle im Impressum
 
 ## 3 – Datenpipeline prüfen (vor Schritt 4)
 

@@ -32,3 +32,12 @@ export const commentStatus = pgEnum("comment_status", [
   "approved",
   "rejected",
 ]);
+
+/** Grund einer Meldung (DSA, src/server/comment-report.ts) */
+export const reportReason = pgEnum("report_reason", [
+  "illegal",
+  "hate",
+  "personal",
+  "spam",
+  "other",
+]);

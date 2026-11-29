@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { ID_LENGTH, timeStampUtils, uuid } from "../utils";
 import { dataSource } from "./data-source";
-import { commentStatus, mealChangeField } from "./enums";
+import { commentStatus, mealChangeField, reportReason } from "./enums";
 import { syncRun } from "./sync-run";
 
 /**
@@ -241,6 +241,33 @@ export const commentLike = pgTable(
   (table) => [
     primaryKey({ columns: [table.ratingId, table.userId] }),
     index("comment_like_user_id_idx").on(table.userId),
+  ]
+);
+
+/**
+ * Meldungen zu Kommentaren (Meldeverfahren nach Art. 16 DSA). Ein gemeldeter
+ * Kommentar ist sofort ausgeblendet (Status `pending`), bis ein Admin ihn
+ * freigibt oder ablehnt; dabei werden seine offenen Meldungen erledigt.
+ * Ohne Bezug zum meldenden Nutzer: Melden geht ohne Cookie-Consent.
+ */
+export const commentReport = pgTable(
+  "comment_report",
+  {
+    ...uuid,
+    ratingId: varchar("rating_id", { length: ID_LENGTH })
+      .notNull()
+      .references(() => mealRating.id, { onDelete: "cascade" }),
+    reason: reportReason("reason").notNull(),
+    /** optionale Begründung der meldenden Person */
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("comment_report_rating_id_idx").on(table.ratingId),
+    index("comment_report_open_idx").on(table.resolvedAt),
   ]
 );
 

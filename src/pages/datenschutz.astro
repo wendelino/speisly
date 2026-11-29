@@ -89,8 +89,8 @@ const controller =
             für Einstellungen in Ihrem Browser (Filter, Favoriten, Abschnitt 4)
           </li>
           <li>
-            wenn Sie Gerichte bewerten oder kommentieren (pseudonyme Kennung,
-            Abschnitte 5 und 6)
+            wenn Sie Gerichte bewerten, kommentieren oder Kommentare melden
+            (Abschnitte 5 und 6)
           </li>
           <li>wenn Sie uns über ein Formular schreiben (Abschnitt 7)</li>
           <li>wenn Sie Benachrichtigungen einschalten (Abschnitt 9)</li>
@@ -269,7 +269,7 @@ const controller =
         <ul>
           <li>
             <strong>Schutz vor Missbrauch:</strong> Wir begrenzen, wie oft von
-            einer IP-Adresse aus bewertet, geliked oder ein Formular
+            einer IP-Adresse aus bewertet, geliked, gemeldet oder ein Formular
             abgeschickt werden kann. Die Zähler liegen nur im Arbeitsspeicher
             des Servers und verfallen nach höchstens zehn Minuten.
           </li>
@@ -313,12 +313,25 @@ const controller =
           als Benachrichtigung (Abschnitt 8). Alle übrigen Kommentare
           erscheinen sofort und werden von uns nachträglich gelesen.
         </p>
+        <h4>Kommentare melden</h4>
+        <p>
+          Über „Melden“ an einem Kommentar können Sie uns auf rechtswidrige
+          oder unangemessene Inhalte hinweisen (Art. 16 Digital Services Act),
+          auch ohne Cookie-Einwilligung. Wir speichern den gewählten Grund,
+          Ihre optionale Begründung und den Zeitpunkt, aber nichts, was auf
+          Sie verweist; die Zahl der Meldungen begrenzen wir wie oben über den
+          Hashwert der IP-Adresse (Abschnitt 5). Der gemeldete Kommentar ist
+          sofort ausgeblendet, und wir bekommen eine Benachrichtigung
+          (Abschnitt 8). Meldungen bleiben zur Nachvollziehbarkeit unserer
+          Entscheidung gespeichert und werden mit dem Kommentar gelöscht.
+        </p>
         <p>
           <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. a DSGVO
           (Einwilligung über das Cookie) und Art. 6 Abs. 1 lit. b DSGVO (die
           von Ihnen genutzte Funktion), für die Prüfung der Kommentare Art. 6
           Abs. 1 lit. f DSGVO (berechtigtes Interesse an einem respektvollen
-          Umgang auf der Website).
+          Umgang auf der Website), für Meldungen Art. 6 Abs. 1 lit. c DSGVO
+          (Pflichten aus Art. 16 DSA).
           <br />
           <strong>Speicherdauer:</strong> bis Sie Bewertungen auf der Seite
           <a href="/meine-daten">„Meine Daten“</a> löschen oder uns um die
@@ -353,7 +366,8 @@ const controller =
           Damit wir schnell reagieren können, schickt der Server uns
           Benachrichtigungen. Sie enthalten Nachrichten aus den Formularen
           (beim Kontaktformular samt E-Mail-Adresse), Kommentare, die der
-          Wortfilter zurückhält, und technische Fehlermeldungen.
+          Wortfilter zurückhält, gemeldete Kommentare samt Grund und
+          Begründung der Meldung sowie technische Fehlermeldungen.
         </p>
         <ul>
           <li>

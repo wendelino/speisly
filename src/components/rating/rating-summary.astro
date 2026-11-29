@@ -4,7 +4,7 @@
 // invalidiert, der Bewerten-Button (zwischen Übersicht und Kommentaren) lädt alle
 // [data-rating-summary]-Blöcke danach neu
 // (rating-button-script.astro). Kommentare nur nach Freigabe im Admin; ihre
-// Like-Buttons steuert comment-likes-script.astro.
+// Like-Buttons steuert comment-likes-script.astro, „Melden“ comment-report.astro.
 // Die Seite braucht die Sprite-Icons "star", "heart" und "chevron-down".
 // Die Aufschlüsselung nach Mensa/Ausgabe ist eingeklappt (<details>).
 import Icon from "@/components/icons/icon.astro";
@@ -169,7 +169,13 @@ const breakdownHint = [
                 </time>
               </div>
               <p class="whitespace-pre-line break-words text-sm leading-relaxed">{entry.comment}</p>
-              <div class="mt-2 flex justify-end">
+              <div class="mt-2 flex items-center justify-between gap-2">
+                <button
+                  aria-haspopup="dialog"
+                  class="c-report"
+                  data-report={entry.id}
+                  type="button"
+                ><Icon class="size-3.5" name="flag" />Melden</button>
                 <button
                   aria-label="Gefällt mir"
                   aria-pressed="false"
