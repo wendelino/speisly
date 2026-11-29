@@ -151,7 +151,7 @@ bun run build
 bun run start        # migriert die DB, dann Server (Bun); bun run start:node für Node ≥ 22
 ```
 
-**Start-Reihenfolge:** `bun run start` (und `start:node`) prüft zuerst die Umgebungsvariablen (`server/check-env.mjs`), migriert dann die Datenbank aus `DATABASE_URL` (`bun run db:migrate`, eingespielte Migrationen werden übersprungen) und startet danach den Server. Fehlt eine Variable, schlägt die Migration fehl oder ist die Datenbank nicht erreichbar, beendet sich der Prozess mit Exit-Code 1; im Dokploy-Stack bleibt dann die alte Version online (siehe „Deployment“). Der Build braucht weder Datenbank noch Umgebungsvariablen.
+**Start-Reihenfolge:** `bun run start` (und `start:node`) prüft zuerst die Umgebungsvariablen (`server/check-env.mjs`), migriert dann die Datenbank aus `DATABASE_URL` (`bun run db:migrate`, eingespielte Migrationen werden übersprungen) und startet danach den Server. Fehlt eine Variable, schlägt die Migration fehl oder ist die Datenbank nicht erreichbar, beendet sich der Prozess mit Exit-Code 1 (in Produktion ist die Seite dann offline, siehe „Deployment“). Der Build braucht weder Datenbank noch Umgebungsvariablen.
 
 Docker lokal (Image wie in CI, Env aus `.env`):
 
@@ -194,7 +194,7 @@ Der Sync deckt heute bis +7 Tage ab. Für ältere Gerichte (z. B. nach dem Umzug
 IMAGE_SOURCE_URL=… IMAGE_DIR=/data/img bun scripts/images/backfill.ts   # optional: --since 2026-01-01
 ```
 
-Im Container (Produktion) sind alle Variablen schon gesetzt: in Dokploy im Terminal des Containers `bun scripts/images/backfill.ts` ausführen, oder auf dem Server `docker exec -it $(docker ps -qf name=<stack>_app) bun scripts/images/backfill.ts`.
+Im Container (Produktion) sind alle Variablen schon gesetzt: in Dokploy im Terminal des Containers `bun scripts/images/backfill.ts` ausführen, oder auf dem Server `docker exec -it speisly-latest bun scripts/images/backfill.ts` (Containername `speisly-<IMAGE_TAG>`).
 
 ### Umgebungsvariablen
 
@@ -228,7 +228,7 @@ Vorlage: `.env.example`, vollständige Liste mit Regeln: `env-schema.mjs`. Bun l
 
 **Ablauf:** Ein PR bekommt Lint und Typecheck (`.github/workflows/ci.yml`). Ein Push auf `main` läuft dieselben Checks, baut dann das Image (linux/amd64), pusht es nach GHCR (`ghcr.io/wendelino/speisly`, Tags `sha-<commit>` und `latest`) und löst über die Dokploy-API den Deploy aus. Auf dem Server wird nichts mehr gebaut.
 
-**Rolling Update:** Dokploy betreibt `docker-compose.yml` als Swarm-Stack. Die neue Version startet neben der alten (`start-first`) und bekommt erst Traffic, wenn ihr Healthcheck (`/api/health`, im Image) grün ist. Scheitert sie (fehlende Variable, Migration, Absturz), rollt Swarm zurück (`failure_action: rollback`), und die alte Version bleibt ohne Unterbrechung online. Lokal mit einem Test-Swarm geprüft: gutes und kaputtes Update ohne einen einzigen fehlgeschlagenen Request.
+**Update:** Dokploy betreibt `docker-compose.yml` als normalen Compose-Dienst (`docker compose up`). `pull_policy: always` sorgt dafür, dass jeder Deploy `latest` neu aus GHCR zieht; ohne die Zeile bliebe der beim ersten Pull geladene Stand stehen. Der alte Container wird ersetzt, bis der neue migriert hat und läuft, ist die Seite kurz nicht erreichbar. Startet die neue Version nicht (fehlende Variable, Migration, Absturz), bleibt die Seite offline, bis der Fehler behoben ist oder der Rollback-Workflow eine ältere Version deployt. Ursache steht im Log des Containers (`docker logs speisly-latest`).
 
 **Rollback von Hand:** Actions → „Rollback“ → Run workflow mit dem Commit (7 Zeichen). Der Workflow setzt `latest` auf `sha-<commit>` und deployt. Achtung: Der nächste Push auf `main` deployt wieder den neuesten Stand. Migrationen werden dabei nicht zurückgedreht, ein Rollback über eine Migration hinweg funktioniert also nur, solange die alte Version mit dem neuen Schema zurechtkommt.
 
@@ -240,9 +240,8 @@ Vorlage: `.env.example`, vollständige Liste mit Regeln: `env-schema.mjs`. Bun l
    - `DOKPLOY_API_KEY`: Dokploy → Settings → Profile → API/CLI.
    - `DOKPLOY_COMPOSE_ID`: ID des Compose-Dienstes (Swagger unter `<DOKPLOY_URL>/swagger` → `project.all`, oder aus der URL des Dienstes).
    - Ohne die drei Dokploy-Secrets wird nur gebaut, nicht deployt.
-2. **Zugriff auf das private Image:** In GitHub einen Token (classic) mit nur `read:packages` anlegen und in Dokploy unter Settings → Registry eintragen: Registry `ghcr.io`, Nutzer = GitHub-Login, Passwort = Token. Dokploy ab **v0.29.6** (ältere Versionen reichen die Zugangsdaten im Stack-Modus nicht weiter: Dokploy-Issue #4401).
-3. **Compose-Dienst in Dokploy** anlegen:
-   - Quelle: dieses Repository, Branch `main`, Datei `docker-compose.yml`, Typ **Stack**.
+2. **Zugriff auf das private Image:** In GitHub einen Token (classic) mit nur `read:packages` anlegen und in Dokploy unter Settings → Registry eintragen: Registry `ghcr.io`, Nutzer = GitHub-Login, Passwort = Token.3. **Compose-Dienst in Dokploy** anlegen:
+   - Quelle: dieses Repository, Branch `main`, Datei `docker-compose.yml`, Typ **Docker Compose**.
    - **Autodeploy aus**, sonst deployt Dokploy schon beim Push, bevor das neue Image gebaut ist. Deploys löst CI aus.
    - Environment: alle Variablen aus `.env.example` (Pflichtwerte siehe `env-schema.mjs`). `IMAGE_DIR` und `ASTRO_KEY` werden hier nicht gebraucht (`IMAGE_DIR` ist in `docker-compose.yml` fest `/data/img`). `DATABASE_URL` zeigt auf den Postgres-Dienst im `dokploy-network` (z. B. `prod-db`).
    - Domains: Domain mit Port `4321` und HTTPS eintragen, Dokploy ergänzt die Traefik-Labels (prüfen unter „Preview Compose“).

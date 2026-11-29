@@ -64,11 +64,10 @@ RUN mkdir -p /data/img && chown bun:bun /data/img
 USER bun
 EXPOSE 4321
 VOLUME ["/data/img"]
-# Swarm (Dokploy-Stack) leitet erst auf den neuen Container um, wenn er gesund
-# ist; die Migration läuft vor dem Server, also zählt die Startphase großzügig
+# Status in `docker ps` und Dokploy; die Migration läuft vor dem Server, also
+# zählt die Startphase großzügig
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
   CMD ["bun", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||4321)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 # Env-Prüfung, Migration, Server (scripts/build/runtime-package.ts). Schlägt
-# die Migration fehl, beendet sich der Container, und die alte Version bleibt
-# online (Rollback)
+# ein Schritt fehl, beendet sich der Container mit Exit-Code 1
 CMD ["bun", "run", "start"]

@@ -16,10 +16,10 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 
 - [x] `Dockerfile` (Multi-Stage, Bun, Layer-Cache für `bun.lock`, Nicht-Root-Nutzer, Healthcheck `/api/health`, Start = Env-Prüfung + Migration + Server, Bild-Backfill im Image) und `.dockerignore`
 - [x] Workflow `ci.yml`: bei PRs `biome check` + `astro check`; bei Push auf `main` dieselben Checks, dann Build (linux/amd64), Push nach GHCR (privat, Tags `sha-<commit>` + `latest`), danach Deploy über die Dokploy-API (`compose.deploy`; der Deploy-Webhook ignoriert Aufrufe ohne GitHub-Push-Payload)
-- [x] `docker-compose.yml` für Dokploy-Typ „Stack“: nur die App + Volume `speisly-images`, externes `dokploy-network`, Env aus Dokploy
-- [x] Zero-Downtime und Rollback: `start-first` + `failure_action: rollback`, lokal im Test-Swarm geprüft (kaputtes und gutes Update, keine fehlgeschlagenen Requests)
+- [x] `docker-compose.yml` für Dokploy-Typ „Docker Compose“: nur die App + Volume `speisly-images`, externes `dokploy-network`, Env aus Dokploy, `pull_policy: always` (sonst bleibt `latest` alt)
+- [ ] ~~Zero-Downtime und Rollback per Swarm (`start-first` + `failure_action: rollback`)~~: verworfen, der Dienst läuft als Compose wie das CRM; kurze Downtime beim Deploy, Rollback von Hand
 - [x] Rollback von Hand: Workflow `rollback.yml` (setzt `latest` auf `sha-<commit>`, deployt)
-- [x] Einrichtung auf dem Server (README „Deployment“): GitHub-Secrets, GHCR-Token in Dokploy, Compose-Dienst (Stack, Autodeploy aus), Bilder-Volume, Umstellung von der Application
+- [x] Einrichtung auf dem Server (README „Deployment“): GitHub-Secrets, GHCR-Token in Dokploy, Compose-Dienst (Docker Compose, Autodeploy aus), Bilder-Volume, Umstellung von der Application
 
 ## 1c – Tech-Stack prüfen (Performance)
 

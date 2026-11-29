@@ -1,7 +1,8 @@
-# Produktion in Dokploy: Compose-Dienst vom Typ „Stack“ (Docker Swarm).
-# Nur Swarm kennt `start-first` und Rollback: Die neue Version startet neben
-# der alten und übernimmt erst, wenn ihr Healthcheck grün ist; schlägt die
-# Migration fehl, bleibt die alte online. Einrichtung: README, „Deployment“.
+# Produktion in Dokploy: Compose-Dienst vom Typ „Docker Compose“. Ein Deploy
+# zieht das Image neu (`pull_policy: always`) und ersetzt den Container; bis
+# der neue läuft, ist die Seite kurz weg. Startet die neue Version nicht
+# (fehlende Variable, Migration), bleibt sie offline: dann Rollback-Workflow.
+# Einrichtung: README, „Deployment“.
 #
 # Das Image baut GitHub Actions (.github/workflows/ci.yml), hier wird nichts
 # gebaut. Postgres läuft separat in Dokploy und ist über `dokploy-network`
@@ -11,6 +12,9 @@
 services:
   app:
     image: ghcr.io/wendelino/speisly:${IMAGE_TAG:-latest}
+    # Compose lädt einen lokal vorhandenen Tag sonst nie neu, `latest` bliebe
+    # beim ersten Pull stehen
+    pull_policy: always
     container_name: speisly-${IMAGE_TAG:-latest}
     # Alle Umgebungsvariablen aus Dokploy (Tab „Environment“, als .env neben
     # dieser Datei abgelegt). Liste und Pflichtwerte: env-schema.mjs
@@ -26,19 +30,7 @@ services:
       - dokploy-network
     # Server gibt laufenden Requests 10 s (server/index.mjs)
     stop_grace_period: 15s
-    deploy:
-      replicas: 1
-      update_config:
-        order: start-first
-        failure_action: rollback
-        # so lange muss die neue Version gesund bleiben, bevor die alte geht
-        monitor: 30s
-      rollback_config:
-        order: start-first
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
+    restart: unless-stopped
 
 volumes:
   # Bildvarianten aus dem Sync (WebP). Fester Name, damit der Stack-Name nicht

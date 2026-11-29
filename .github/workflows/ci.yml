@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Dokploy zieht `latest` neu und tauscht den Container per Rolling Update
+      # Dokploy zieht `latest` neu und ersetzt den Container
       # (docker-compose.yml). Ohne Secrets wird nur gebaut, nicht deployt.
       - name: Dokploy-Deploy auslösen
         env:
