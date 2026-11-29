@@ -19,13 +19,14 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 - [x] `docker-compose.yml` für Dokploy-Typ „Stack“: nur die App + Volume `speisly-images`, externes `dokploy-network`, Env aus Dokploy
 - [x] Zero-Downtime und Rollback: `start-first` + `failure_action: rollback`, lokal im Test-Swarm geprüft (kaputtes und gutes Update, keine fehlgeschlagenen Requests)
 - [x] Rollback von Hand: Workflow `rollback.yml` (setzt `latest` auf `sha-<commit>`, deployt)
-- [ ] Einrichtung auf dem Server (README „Deployment“): GitHub-Secrets, GHCR-Token in Dokploy, Compose-Dienst (Stack, Autodeploy aus), Bilder-Volume, Umstellung von der Application
+- [x] Einrichtung auf dem Server (README „Deployment“): GitHub-Secrets, GHCR-Token in Dokploy, Compose-Dienst (Stack, Autodeploy aus), Bilder-Volume, Umstellung von der Application
 
 ## 1c – Tech-Stack prüfen (Performance)
 
-- [ ] Ist-Stand messen (auf dem Image aus 1b): Erstaufruf mobil (TTFB/LCP, gedrosselt, ohne Cache) und wiederkehrende Besuche (Seitenwechsel, Service Worker, Browser-Cache)
-- [ ] Prüfen: Route Cache im Prozess (leer nach Deploy, wie lange bis wieder warm?), Komprimierung/HTTP-Caching hinter Traefik, Bundle/HTML-Größe, Fonts, Bilder, Service-Worker-Strategie
-- [ ] Bericht mit Zahlen und Vergleich zu Alternativen; Wechsel nur bei deutlich messbarem Gewinn
+- [x] Ist-Stand messen (auf dem Image aus 1b): Erstaufruf mobil (TTFB/LCP, gedrosselt, ohne Cache) und wiederkehrende Besuche (Seitenwechsel, Service Worker, Browser-Cache)
+- [x] Prüfen: Route Cache im Prozess (leer nach Deploy, wie lange bis wieder warm?), Komprimierung/HTTP-Caching hinter Traefik, Bundle/HTML-Größe, Fonts, Bilder, Service-Worker-Strategie
+- [x] Bericht mit Zahlen und Vergleich zu Alternativen; Wechsel nur bei deutlich messbarem Gewinn: [`docs/perf-stack.md`](perf-stack.md). Ergebnis: kein Wechsel, Bildpriorität auf Tagesseiten korrigiert
+- [ ] Offen: Dialoge weiter im Leerlauf vorladen (~200 KB JS pro Erstaufruf, LCP unverändert)? Optionen im Bericht unter B2
 - Vorgabe: keine zusätzlichen Dienste (ein Container + Postgres)
 
 ## 2 – Rechtstexte und Moderation
