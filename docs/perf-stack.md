@@ -2,7 +2,7 @@
 
 Messung des Produktions-Images aus 1b aus Nutzersicht (mobil, gedrosselt) und auf dem Server, mit Vergleich zu Alternativen. Vorgabe: keine zusätzlichen Dienste (ein Container + Postgres), Wechsel nur bei deutlich messbarem Gewinn.
 
-**Ergebnis:** Der Stack bleibt, wie er ist. Der Server braucht für eine gecachte Seite ~3 ms, ein ungecachter Render 25–45 ms. Beim Nutzer kommt davon nichts an, die Zeit geht auf der Funkstrecke verloren (Round-Trips, Bandbreite). Kein anderes Framework, keine andere Runtime und kein anderer Cache kann daran etwas ändern. Geändert wurde nur die Bildpriorität auf den Speiseplänen (unten, B1). Offen ist eine Entscheidung zum Vorladen der Dialoge (B2).
+**Ergebnis:** Der Stack bleibt, wie er ist. Der Server braucht für eine gecachte Seite ~3 ms, ein ungecachter Render 25–45 ms. Beim Nutzer kommt davon nichts an, die Zeit geht auf der Funkstrecke verloren (Round-Trips, Bandbreite). Kein anderes Framework, keine andere Runtime und kein anderer Cache kann daran etwas ändern. Geändert wurde nur die Bildpriorität auf den Speiseplänen (unten, B1). Das Vorladen der Dialoge bleibt (B2).
 
 Rohdaten: `docs/perf/1c-*.json`
 
@@ -159,7 +159,7 @@ A/B, 4G langsam, 5 Läufe (`docs/perf/1c-ab-perf.json` gegen `1c-ab-perf-b1.json
 
 Der Gewinn ist klein, aber kostenlos. Eine Einschränkung: Hat jemand die oberste Mensa per Filter ausgeblendet, laden die sichtbaren Bilder lazy. Sie liegen dann im Viewport und kommen trotzdem sofort, nur ohne Vorrang. Das Ergebnis ist dasselbe wie vor der Änderung für alle Mensen ab der zweiten.
 
-## Offene Entscheidung B2: Dialoge im Leerlauf vorladen
+## B2: Dialoge im Leerlauf vorladen (bleibt)
 
 Seit `b2e4226` laden die Seiten nach dem `load`-Event im Leerlauf den Filter- und den Kalenderdialog und rendern sie geschlossen vor, ebenso `motion` für die Wischgeste. Bewertungs- und Cookie-Dialog laden auf den Seiten, die sie haben, ebenfalls im Leerlauf. Damit öffnet sich ein Dialog beim ersten Antippen ohne Wartezeit.
 
@@ -177,7 +177,7 @@ A/B-Messung mit Bildfix: einmal mit, einmal ohne Vorladen im Leerlauf (`1c-ab-pe
 - **Daten:** Es verdoppelt bis vervierfacht das Datenvolumen eines Erstaufrufs. Bei späteren Besuchen kommt es aus dem Cache, bis zum nächsten Deploy, denn neue Hashes heißen neue Dateien.
 - **CPU:** Gedrosselt kostet es kaum Main-Thread-Zeit (TBT bleibt unter ~100 ms).
 
-Mögliche Mittelwege, nicht umgesetzt:
+**Entscheidung (29.11.2026):** Es bleibt beim Vorladen, sofort öffnende Dialoge gehen vor. Erwogene Mittelwege, nicht umgesetzt:
 1. **Nur bei Absicht laden:** `pointerenter`/`touchstart`/`focus` gibt es schon. Der erste Dialog öffnet sich dann nach dem Download, bei 4G langsam ~0,5–1 s.
 2. **Vorladen nur, wenn nichts dagegen spricht:** Kein `navigator.connection.saveData` und kein `effectiveType` von 2G/3G, sonst wie 1.
 3. **Lassen, wie es ist:** Datenvolumen gegen sofort öffnende Dialoge.
