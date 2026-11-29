@@ -100,7 +100,10 @@ const prepared = groups.map((group) => {
   ) : (
     <>
       <div class="container-page space-y-8 pt-2 pb-8 md:pt-6" id="mealslist">
-        {prepared.map(({ group, regular, portion, stats, regularOrder, portionOrder }) => (
+        {/* Vorrang (eager, fetchpriority=high) nur für die ersten Bilder der
+            obersten Mensa: Mit `index < 3` je Mensa liefen ~20 Bilder mit
+            hoher Priorität gegen CSS, Font und das LCP-Bild (docs/perf-stack.md) */}
+        {prepared.map(({ group, regular, portion, stats, regularOrder, portionOrder }, groupIndex) => (
           <section
             aria-labelledby={`${group.slug}-title`}
             class="scroll-mt-16 md:scroll-mt-40"
@@ -129,7 +132,7 @@ const prepared = groups.map((group) => {
                   data-hide-diet={dietList((d) => stats[d].regular === 0)}
                 >
                   {regular.map((meal, index) => (
-                    <MealCard meal={meal} order={regularOrder(meal)} priority={index < 3} />
+                    <MealCard meal={meal} order={regularOrder(meal)} priority={groupIndex === 0 && index < 3} />
                   ))}
                 </div>
               )}

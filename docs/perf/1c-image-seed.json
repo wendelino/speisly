@@ -1,0 +1,195 @@
+{
+  "label": "1c-image-seed",
+  "base": "http://localhost:4321",
+  "browserBase": "http://localhost:4321",
+  "date": "2026-11-29T06:16:40.943Z",
+  "concurrency": 10,
+  "durationS": 15,
+  "pages": {
+    "home": {
+      "path": "/",
+      "server": {
+        "status": 200,
+        "htmlBytes": 39281,
+        "htmlGzipBytes": 9991,
+        "cacheControl": "public, max-age=0, must-revalidate",
+        "dbQueriesPerRequest": 0,
+        "load": {
+          "requests": 50094,
+          "rps": 3339,
+          "ttfbP50": 3,
+          "ttfbP95": 5.3,
+          "ttfbP99": 6.6,
+          "statuses": {
+            "200": 50094
+          }
+        }
+      },
+      "browser": {
+        "loadMs": 673,
+        "jsFiles": 27,
+        "jsBytes": 641985,
+        "jsGzipBytes": 217376,
+        "followUpRequests": [],
+        "dbQueriesPerPageView": 3,
+        "consoleErrors": []
+      },
+      "lighthouse": {
+        "score": 62,
+        "fcpMs": 1336,
+        "lcpMs": 2113,
+        "tbtMs": 6537,
+        "cls": 0,
+        "scriptTransferBytes": 15242
+      }
+    },
+    "day-future": {
+      "path": "/day/2026-11-30",
+      "server": {
+        "status": 200,
+        "htmlBytes": 157883,
+        "htmlGzipBytes": 17041,
+        "cacheControl": "public, max-age=0, must-revalidate",
+        "dbQueriesPerRequest": 0,
+        "load": {
+          "requests": 30500,
+          "rps": 2032,
+          "ttfbP50": 4.2,
+          "ttfbP95": 9.2,
+          "ttfbP99": 14.6,
+          "statuses": {
+            "200": 30500
+          }
+        }
+      },
+      "browser": {
+        "loadMs": 740,
+        "jsFiles": 27,
+        "jsBytes": 641985,
+        "jsGzipBytes": 217376,
+        "followUpRequests": [],
+        "dbQueriesPerPageView": 0,
+        "consoleErrors": []
+      },
+      "lighthouse": {
+        "score": 93,
+        "fcpMs": 1895,
+        "lcpMs": 3032,
+        "tbtMs": 64,
+        "cls": 0,
+        "scriptTransferBytes": 218283
+      }
+    },
+    "day-past": {
+      "path": "/day/2026-10-30",
+      "server": {
+        "status": 200,
+        "htmlBytes": 158029,
+        "htmlGzipBytes": 17090,
+        "cacheControl": "public, max-age=0, must-revalidate",
+        "dbQueriesPerRequest": 0,
+        "load": {
+          "requests": 30325,
+          "rps": 2020,
+          "ttfbP50": 4.2,
+          "ttfbP95": 9.2,
+          "ttfbP99": 16.1,
+          "statuses": {
+            "200": 30325
+          }
+        }
+      },
+      "browser": {
+        "loadMs": 724,
+        "jsFiles": 27,
+        "jsBytes": 641985,
+        "jsGzipBytes": 217376,
+        "followUpRequests": [],
+        "dbQueriesPerPageView": 0,
+        "consoleErrors": []
+      },
+      "lighthouse": {
+        "score": 92,
+        "fcpMs": 1898,
+        "lcpMs": 3050,
+        "tbtMs": 104,
+        "cls": 0,
+        "scriptTransferBytes": 218283
+      }
+    },
+    "meal-detail": {
+      "path": "/meal/meal_0000000000000000000000000sk?mmid=mm_00000000000000000000000000ev0",
+      "server": {
+        "status": 200,
+        "htmlBytes": 35627,
+        "htmlGzipBytes": 8404,
+        "cacheControl": "public, max-age=0, must-revalidate",
+        "dbQueriesPerRequest": 0,
+        "load": {
+          "requests": 45585,
+          "rps": 3039,
+          "ttfbP50": 2.6,
+          "ttfbP95": 6,
+          "ttfbP99": 7.6,
+          "statuses": {
+            "200": 45585
+          }
+        }
+      },
+      "browser": {
+        "loadMs": 633,
+        "jsFiles": 25,
+        "jsBytes": 519599,
+        "jsGzipBytes": 173176,
+        "followUpRequests": [],
+        "dbQueriesPerPageView": 1,
+        "consoleErrors": []
+      },
+      "lighthouse": {
+        "score": 95,
+        "fcpMs": 1749,
+        "lcpMs": 2749,
+        "tbtMs": 41,
+        "cls": 0,
+        "scriptTransferBytes": 174796
+      }
+    },
+    "static": {
+      "path": "/datenschutz",
+      "server": {
+        "status": 200,
+        "htmlBytes": 30914,
+        "htmlGzipBytes": 9037,
+        "cacheControl": "public, max-age=0, must-revalidate",
+        "dbQueriesPerRequest": 0,
+        "load": {
+          "requests": 45901,
+          "rps": 3060,
+          "ttfbP50": 2.6,
+          "ttfbP95": 5.9,
+          "ttfbP99": 7.6,
+          "statuses": {
+            "200": 45901
+          }
+        }
+      },
+      "browser": {
+        "loadMs": 628,
+        "jsFiles": 19,
+        "jsBytes": 478592,
+        "jsGzipBytes": 158224,
+        "followUpRequests": [],
+        "dbQueriesPerPageView": 0,
+        "consoleErrors": []
+      },
+      "lighthouse": {
+        "score": 96,
+        "fcpMs": 1644,
+        "lcpMs": 2638,
+        "tbtMs": 59,
+        "cls": 0,
+        "scriptTransferBytes": 158443
+      }
+    }
+  }
+}
