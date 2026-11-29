@@ -29,7 +29,7 @@ const SYNC_SCOPES = [
 type Range = { from: string; to: string };
 
 type Deps = {
-  token: string;
+  token: string | undefined;
   handleSync: (
     date: string | Range,
     options?: { allowMassRemoval?: boolean }
@@ -61,12 +61,15 @@ function mergeResults(a: SyncResult, b: SyncResult): SyncResult {
 }
 
 /** Bearer-Token prüfen (zeitkonstant); auch für /api/notify */
-export function authorized(request: Request, expectedToken: string): boolean {
+export function authorized(
+  request: Request,
+  expectedToken: string | undefined
+): boolean {
   const header = request.headers.get("authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  const expected = Buffer.from(expectedToken);
+  const expected = Buffer.from(expectedToken ?? "");
   const actual = Buffer.from(token);
-  // leeres Token (Variable gesetzt, aber leer) darf nie passen
+  // ohne Token (astro dev) passt nie etwas
   return (
     expected.length > 0 &&
     actual.length === expected.length &&

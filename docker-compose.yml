@@ -10,7 +10,8 @@
 
 services:
   app:
-    image: ghcr.io/wendelino/speisly:latest
+    image: ghcr.io/wendelino/speisly:${IMAGE_TAG:-latest}
+    container_name: speisly-${IMAGE_TAG:-latest}
     # Alle Umgebungsvariablen aus Dokploy (Tab „Environment“, als .env neben
     # dieser Datei abgelegt). Liste und Pflichtwerte: env-schema.mjs
     env_file: .env
