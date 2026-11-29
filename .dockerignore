@@ -7,14 +7,17 @@
 **/.DS_Store
 node_modules
 dist
+start
 data
 .env*
 coverage
 docs
 tests
 scripts
-# Ausnahme: Bild-Backfill (läuft im Container, README „Bilder“)
+# Ausnahmen: Bild-Backfill (läuft im Container, README „Bilder“) und das
+# package.json der Laufzeit (Dockerfile, Stage `deps`)
 !scripts/images
+!scripts/build
 **/*.test.ts
 *.md
 Dockerfile

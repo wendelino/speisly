@@ -160,6 +160,12 @@ docker build --secret id=astro_key,env=ASTRO_KEY -t speisly .
 docker run --rm --env-file .env -e IMAGE_DIR=/data/img -p 4321:4321 -v speisly-img:/data/img speisly
 ```
 
+**Schlankes Image (~250 MB statt ~590 MB):** Der Server-Build bündelt alle Abhängigkeiten (`vite.ssr.noExternal` in `astro.config.mjs`), die Start-Scripts bündelt `bun build` nach `start/`. In `node_modules` des Images liegen nur noch Pakete mit nativem Code (`sharp`, `@resvg/resvg-js`) und was Migration und Bild-Backfill brauchen (`drizzle-orm`, `pg`), zusammen ~60 MB; die Liste steht in `scripts/build/runtime-package.ts`. Folgen:
+
+- Kommt ein Paket mit nativem Code dazu, gehört es in `vite.ssr.external` **und** in `runtime-package.ts`.
+- Server-Code darf zur Laufzeit keine Dateien aus `node_modules` lesen (`require.resolve`, `readFile` auf Paketpfade), sie fehlen im Image. Dateien beim Build einbinden, z. B. mit `?inline` (so die Schriften des OG-Bilds).
+- Nach Änderungen an Abhängigkeiten das Image bauen und `scripts/e2e/smoke.ts` dagegen laufen lassen.
+
 `bun run start` startet `server/index.mjs`:
 
 - **HTTP-Server** mit dem Handler von `@astrojs/node` (statische Dateien + SSR) auf `HOST`:`PORT` (Default `0.0.0.0:4321`).

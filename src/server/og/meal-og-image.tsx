@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
+import latinMedium from "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-500-normal.woff?inline";
+// Schriften beim Build inline (zusammen ~80 KB, je Schnitt latin und
+// latin-ext): Der Server-Build bündelt alles (astro.config.mjs,
+// `vite.ssr.noExternal`), im Image gibt es @fontsource nicht.
+import latinExtrabold from "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff?inline";
+import latinExtMedium from "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-ext-500-normal.woff?inline";
+import latinExtExtrabold from "@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-ext-800-normal.woff?inline";
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import sharp from "sharp";
@@ -46,11 +52,9 @@ export type MealOgData = {
   ratingCount: number;
 };
 
-// Fontsource exportiert nur CSS; der Ordner wird über LICENSE gefunden.
 // Je Schnitt latin und latin-ext (č, ğ, ł …). Satori sucht fehlende Zeichen
 // nicht in weiteren Dateien desselben Namens, nur über die Liste in
 // `fontFamily`: latin-ext bekommt deshalb einen eigenen Namen als Fallback.
-const FONT_WEIGHTS = [500, 800] as const;
 const FONT_SUBSETS = {
   latin: FONT_NAME,
   "latin-ext": `${FONT_NAME} Ext`,
@@ -59,33 +63,27 @@ const FONT_FAMILY = Object.values(FONT_SUBSETS)
   .map((name) => `"${name}"`)
   .join(", ");
 type FontSubset = keyof typeof FONT_SUBSETS;
-type FontWeight = (typeof FONT_WEIGHTS)[number];
+type FontWeight = 500 | 800;
+const FONT_FILES: Record<FontSubset, Record<FontWeight, string>> = {
+  latin: { 500: latinMedium, 800: latinExtrabold },
+  "latin-ext": { 500: latinExtMedium, 800: latinExtExtrabold },
+};
+/** Data-URL aus `?inline` → Bytes */
+const fromDataUrl = (url: string) =>
+  Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
 let fontsPromise:
   | Promise<{ name: string; weight: FontWeight; data: Buffer }[]>
   | undefined;
 function loadFonts() {
-  fontsPromise ??= (() => {
-    const require = createRequire(import.meta.url);
-    const dir = join(
-      dirname(require.resolve("@fontsource/bricolage-grotesque/LICENSE")),
-      "files"
-    );
-    const load = async (subset: FontSubset, weight: FontWeight) => ({
-      name: FONT_SUBSETS[subset],
-      weight,
-      data: await readFile(
-        join(dir, `bricolage-grotesque-${subset}-${weight}-normal.woff`)
-      ),
-    });
-    return Promise.all(
-      (Object.keys(FONT_SUBSETS) as FontSubset[]).flatMap((subset) =>
-        FONT_WEIGHTS.map((weight) => load(subset, weight))
-      )
-    );
-  })();
-  fontsPromise.catch(() => {
-    fontsPromise = undefined;
-  });
+  fontsPromise ??= Promise.resolve(
+    (Object.keys(FONT_FILES) as FontSubset[]).flatMap((subset) =>
+      ([500, 800] as const).map((weight) => ({
+        name: FONT_SUBSETS[subset],
+        weight,
+        data: fromDataUrl(FONT_FILES[subset][weight]),
+      }))
+    )
+  );
   return fontsPromise;
 }
 

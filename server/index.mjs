@@ -35,7 +35,10 @@ exitOnInvalidEnv(envSchema, process.env);
 // Der Standalone-Server des Adapters soll nicht selbst starten, wir nutzen
 // seinen Handler (statische Dateien + SSR) in unserem Server
 process.env.ASTRO_NODE_AUTOSTART = "disabled";
-const { handler } = await import("../dist/server/entry.mjs");
+// Pfad als Variable: `bun build` (Dockerfile) bündelt dieses Script nach
+// start/, der Astro-Build bleibt daneben in dist/ und wird nicht mitgebündelt
+const entry = new URL("../dist/server/entry.mjs", import.meta.url).href;
+const { handler } = await import(entry);
 
 const port = Number(process.env.PORT || 4321);
 const host = process.env.HOST || "0.0.0.0";
