@@ -31,8 +31,8 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 ## 2 – Rechtstexte und Moderation
 
 - [ ] Impressum `/impressum` + Footer-Link (§ 5 DDG / § 18 MStV): Privatperson, c/o-Anschrift, E-Mail + Kontaktformular, Angaben per Env (Pflicht). **Vorher den c/o-Anschriftservice buchen**, sonst startet die App nach dem Deploy nicht
-- [ ] Datenschutzerklärung überarbeiten: echter Verantwortlicher mit Kontaktdaten (Art. 13), Hoster netcup + Server-Logs, Kontakt-/Feedbackformular, Umami (fehlt bisher ganz), Web-Push mit Drittlandtransfer (Google/Apple, EU-US Data Privacy Framework), Telegram, OIDC, Aufsichtsbehörde Sachsen-Anhalt, OpenAI vormerken. Mit der Live-Seite abgleichen
-- [ ] IP-Hash: HMAC mit festem geheimem Salt (Env) statt SHA-256 ohne Salt; „Alles bleibt anonym“ und Datenschutztexte auf „pseudonym“ korrigieren
+- [x] Datenschutzerklärung überarbeiten: echter Verantwortlicher mit Kontaktdaten (Art. 13), Hoster netcup + Server-Logs, Kontakt-/Feedbackformular, Umami (fehlt bisher ganz), Web-Push mit Drittlandtransfer (Google/Apple, EU-US Data Privacy Framework), Telegram, OIDC, Aufsichtsbehörde Sachsen-Anhalt, OpenAI vormerken (siehe Schritt 4). Mit der Live-Seite abgleichen. Verantwortlicher vorerst optional per Env (`LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_EMAIL`), mit dem Impressum Pflicht
+- [x] IP-Hash: HMAC mit festem geheimem Salt (Env) statt SHA-256 ohne Salt; „Alles bleibt anonym“ und Datenschutztexte auf „pseudonym“ korrigieren; alte ungesalzene Hashes per Migration 0015 geleert
 - [ ] Meldefunktion (DSA): „Melden“ am Kommentar mit Grund, gemeldet = sofort ausgeblendet bis zur Prüfung, Admin-Push, Meldungen im Admin oben, Kontaktstelle im Impressum
 
 ## 3 – Datenpipeline prüfen (vor Schritt 4)
@@ -48,5 +48,5 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 - [ ] URLs: Deutsch ohne Präfix, `/en/…`; Vorschlag per Browsersprache, `hreflang`, Cache und Pre-Warm je Sprache, Service Worker, OG-Bilder
 - [ ] UI-Texte: Wörterbuch-Dateien im Repo (einmal per KI erzeugt)
 - [ ] Zutaten/Allergene/Mensen: feste Liste, einmal übersetzt
-- [ ] Gerichte: OpenAI im Sync (Batch), Schlüssel = Hash von Name + Untertitel (Rückwechsel kostet nichts), bei Fehler Deutsch + erneuter Versuch beim nächsten Sync; ohne API-Key keine Übersetzung
+- [ ] Gerichte: OpenAI im Sync (Batch), Schlüssel = Hash von Name + Untertitel (Rückwechsel kostet nichts), bei Fehler Deutsch + erneuter Versuch beim nächsten Sync; ohne API-Key keine Übersetzung. Datenschutzerklärung ergänzen, sobald OpenAI genutzt wird (nur Gerichtsnamen, keine Nutzerdaten)
 - [ ] Admin: Übersicht der Übersetzungen, neu anstoßen, kein Editieren

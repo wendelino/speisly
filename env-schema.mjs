@@ -34,6 +34,10 @@ export const envSchema = {
   DATABASE_URL: secret(),
   JWT_SECRET: secret(),
   JWT_ALGORITHM: secret({ default: "HS256" }),
+  // Geheimer Schlüssel für IP-Hashes (HMAC-SHA-256, src/server/user.ts), z. B.
+  // `openssl rand -base64 32`. Fest lassen: Ein neuer Wert macht alte Hashes
+  // unvergleichbar. Ohne Schlüssel wäre der Hash per Ausprobieren umkehrbar.
+  IP_HASH_SECRET: secret(),
   // Schutz für /api/sync und /api/notify: setzt server/index.mjs bei jedem
   // Start zufällig (steht im Log). Ohne Wert (astro dev) lehnen beide ab.
   API_BEARER_TOKEN: secret({ optional: true }),
@@ -67,6 +71,13 @@ export const envSchema = {
   VAPID_PRIVATE_KEY: secret({ optional: true }),
   // Kontakt für Push-Dienste (mailto: oder https:), Default SITE_URL
   VAPID_SUBJECT: secret({ optional: true }),
+
+  // Verantwortlicher für Datenschutzerklärung (und später Impressum). Ohne
+  // Name und Anschrift zeigt /datenschutz nur das Kontaktformular.
+  // LEGAL_ADDRESS: eine Zeile, Teile mit Komma, z. B. „c/o …, Straße 1, 06108 Halle (Saale)“
+  LEGAL_NAME: secret({ optional: true }),
+  LEGAL_ADDRESS: secret({ optional: true }),
+  LEGAL_EMAIL: secret({ optional: true }),
 
   // Analytics (Umami, nur im Production-Build). Ohne Script-URL oder
   // Website-ID kein Tracking. Gezählt wird nur auf dem Host von SITE_URL.

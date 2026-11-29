@@ -18,6 +18,10 @@ plugin({
         DATABASE_URL: env.DATABASE_URL,
         JWT_SECRET: env.JWT_SECRET ?? "test-secret",
         JWT_ALGORITHM: env.JWT_ALGORITHM ?? "HS256",
+        IP_HASH_SECRET: env.IP_HASH_SECRET ?? "test-ip-secret",
+        LEGAL_NAME: undefined,
+        LEGAL_ADDRESS: undefined,
+        LEGAL_EMAIL: undefined,
         API_BEARER_TOKEN: env.API_BEARER_TOKEN ?? "test-token",
         MEINE_MENSA_API_URL:
           env.MEINE_MENSA_API_URL ?? "https://api.example.test",
