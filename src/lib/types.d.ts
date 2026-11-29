@@ -46,7 +46,7 @@ declare type MealRatingStats = {
   };
 };
 
-/** Freigegebener Kommentar zu einer Bewertung (anonym) */
+/** Freigegebener Kommentar zu einer Bewertung (ohne Namen, pseudonym) */
 declare type MealComment = {
   id: string;
   value: number;

@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { IP_HASH_SECRET } from "astro:env/server";
+import { createHmac } from "node:crypto";
 import type { AstroCookies } from "astro";
 import { eq } from "drizzle-orm";
 import { user } from "@/lib/db/schema/schema";
@@ -71,10 +72,18 @@ export function clientIp(headers: Headers, clientAddress?: string): string {
   return forwarded?.at(-1) || clientAddress || "unknown";
 }
 
-/** SHA-256 der Client-IP (Rate-Limit, Missbrauchserkennung) */
+/**
+ * HMAC-SHA-256 der Client-IP mit festem geheimem Schlüssel (Rate-Limit,
+ * Missbrauchserkennung). Ein Hash ohne Schlüssel ließe sich bei IPv4 durch
+ * Ausprobieren aller Adressen umkehren; mit Schlüssel geht das nur, wer
+ * IP_HASH_SECRET kennt. Der Wert ist damit pseudonym, nicht anonym.
+ */
+export function hashIp(ip: string, secret: string = IP_HASH_SECRET): string {
+  return createHmac("sha256", secret).update(ip).digest("hex");
+}
+
 export function ipHash(ctx: RequestContext): string {
-  const ip = clientIp(ctx.request.headers, ctx.clientAddress);
-  return createHash("sha256").update(ip).digest("hex");
+  return hashIp(clientIp(ctx.request.headers, ctx.clientAddress));
 }
 
 /**

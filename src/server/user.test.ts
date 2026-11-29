@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { clientIp, RENEW_AFTER_SECONDS, shouldRenew } from "./user";
+import { createHash } from "node:crypto";
+import { clientIp, hashIp, RENEW_AFTER_SECONDS, shouldRenew } from "./user";
+
+const HEX_64 = /^[0-9a-f]{64}$/;
 
 const headers = (xff?: string) =>
   new Headers(xff === undefined ? {} : { "x-forwarded-for": xff });
@@ -35,5 +38,18 @@ describe("shouldRenew", () => {
     expect(shouldRenew(issued(RENEW_AFTER_SECONDS + 1), now)).toBe(true);
     // ohne iat (alte Tokens) immer erneuern
     expect(shouldRenew(0, now)).toBe(true);
+  });
+});
+
+describe("hashIp", () => {
+  test("stable for the same IP and secret", () => {
+    expect(hashIp("203.0.113.7", "a")).toBe(hashIp("203.0.113.7", "a"));
+    expect(hashIp("203.0.113.7", "a")).toMatch(HEX_64);
+  });
+
+  test("depends on the secret, so it is not a plain SHA-256 of the IP", () => {
+    const plain = createHash("sha256").update("203.0.113.7").digest("hex");
+    expect(hashIp("203.0.113.7", "a")).not.toBe(hashIp("203.0.113.7", "b"));
+    expect(hashIp("203.0.113.7", "a")).not.toBe(plain);
   });
 });

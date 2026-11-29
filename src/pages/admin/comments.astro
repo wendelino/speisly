@@ -3,6 +3,8 @@
 // ohne Treffer im Wortfilter sofort öffentlich, mit Treffer zurückgehalten
 // (src/server/ratings.ts). Beide stehen hier als „ungeprüft“, bis sie
 // bestätigt oder abgelehnt werden (comment_moderated_at).
+// Gemeldete Kommentare (src/server/comment-report.ts) stehen in jedem Filter
+// oben; Freigeben oder Ablehnen erledigt ihre Meldungen.
 import { actions } from "astro:actions";
 import { Star } from "@lucide/astro";
 import FilterLinks from "@/components/admin/filter-links.astro";
@@ -11,11 +13,13 @@ import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
 import { formatDateTime } from "@/lib/admin-format";
+import { REPORT_REASONS } from "@/lib/report-reasons";
 import { findFlaggedWords } from "@/server/comment-filter";
 import {
   type CommentFilter,
   type CommentStatus,
   listComments,
+  listReportedComments,
 } from "@/server/queries/admin";
 
 export const prerender = false;
@@ -23,7 +27,10 @@ export const prerender = false;
 const FILTERS = ["pending", "approved", "rejected", "all"] as const;
 const param = Astro.url.searchParams.get("status");
 const filter: CommentFilter = FILTERS.find((f) => f === param) ?? "pending";
-const entries = await listComments(filter);
+const [all, reported] = await Promise.all([listComments(filter), listReportedComments()]);
+// gemeldete nur oben, nicht doppelt
+const reportedIds = new Set(reported.map((entry) => entry.id));
+const entries = all.filter((entry) => !reportedIds.has(entry.id));
 
 type View = "held" | "live" | "approved" | "rejected";
 const VIEW: Record<View, { label: string; tone: "sun" | "sky" | "mint" | "rose" }> = {
@@ -51,6 +58,74 @@ const LINK = "font-semibold underline-offset-4 hover:underline";
 ---
 
 <AdminLayout title="Kommentare">
+  {
+    reported.length > 0 && (
+      <section aria-labelledby="reported-title" class="mb-8">
+        <h2 class="mb-3 font-bold font-display text-lg" id="reported-title">
+          Gemeldet ({reported.length})
+        </h2>
+        <ul class="space-y-3">
+          {reported.map((entry) => (
+            <li class="flex gap-4 rounded-2xl bg-card p-4 shadow-soft ring-2 ring-rose/40">
+              <MealThumb class="hidden sm:block" src={entry.imgPath} />
+              <div class="min-w-0 flex-1">
+                <div class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <a class={LINK} href={`/admin/meal/${entry.mealId}`}>
+                    {entry.mealName}
+                  </a>
+                  <Badge tone="rose">
+                    {entry.reports === 1 ? "1 Meldung" : `${entry.reports} Meldungen`} · ausgeblendet
+                  </Badge>
+                  <span class="inline-flex items-center gap-0.5 text-sm">
+                    <Star aria-hidden="true" class="size-3.5 fill-gold text-gold" />
+                    {entry.value}
+                    <span class="sr-only">von 5 Sternen</span>
+                  </span>
+                </div>
+                <p class="whitespace-pre-line break-words text-sm leading-relaxed">
+                  {entry.comment}
+                </p>
+                <p class="mt-2 text-sm">
+                  <span class="font-semibold">Grund:</span>{" "}
+                  {entry.reasons.map((reason) => REPORT_REASONS[reason]).join(", ")}
+                </p>
+                {entry.notes.length > 0 && (
+                  <ul class="mt-1 space-y-1 text-muted-foreground text-sm">
+                    {entry.notes.map((note) => (
+                      <li class="whitespace-pre-line break-words">„{note}“</li>
+                    ))}
+                  </ul>
+                )}
+                <p class="mt-2 text-muted-foreground text-xs">
+                  {entry.mensaName ?? "Mensa unbekannt"} · gemeldet {formatDateTime(entry.firstReportedAt)}
+                  {" · "}
+                  <a class="underline-offset-4 hover:underline" href={`/admin/search?q=${entry.id}`}>
+                    Details
+                  </a>
+                </p>
+              </div>
+              <div class="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-start">
+                {(
+                  [
+                    ["approved", "Wieder freigeben"],
+                    ["rejected", "Ablehnen"],
+                  ] as const
+                ).map(([next, label]) => (
+                  <form action={actions.admin.setCommentStatus} method="POST">
+                    <input name="id" type="hidden" value={entry.id}>
+                    <input name="status" type="hidden" value={next}>
+                    <Button class="w-full" size="sm" type="submit" variant={next === "rejected" ? "default" : "outline"}>
+                      {label}
+                    </Button>
+                  </form>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
   <FilterLinks
     current={filter}
     options={[

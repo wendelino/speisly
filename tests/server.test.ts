@@ -234,6 +234,7 @@ describe("invalidEnv", () => {
     SITE_URL: "https://speisly.example",
     DATABASE_URL: "postgresql://u:p@localhost/db",
     JWT_SECRET: "s",
+    IP_HASH_SECRET: "i",
     MEINE_MENSA_API_URL: "https://api.example.test/api",
     IMAGE_SOURCE_URL: "https://bilder.example.test/mediathek/",
     ALLERGEN_INFO_URL: "https://allergene.example.test/",

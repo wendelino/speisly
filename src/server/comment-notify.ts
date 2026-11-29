@@ -1,6 +1,7 @@
 import type { APIContext } from "astro";
 import { eq } from "drizzle-orm";
 import { meal, mealRating } from "@/lib/db/schema/schema";
+import { REPORT_REASONS, type ReportReason } from "@/lib/report-reasons";
 import { notifyAdmins } from "./admin-notify";
 import { invalidateTags } from "./cache";
 import { TAG } from "./cache-tags";
@@ -19,6 +20,7 @@ import { type CommentStatus, setCommentStatus } from "./queries/admin";
  * Admins bekommen sofort eine Benachrichtigung (Telegram + Push) mit
  * „Freigeben“/„Ablehnen“, die der Service Worker per POST /api/moderate
  * ausführt. Unauffällige Kommentare sind sofort öffentlich und melden nichts.
+ * Gemeldete Kommentare (src/server/comment-report.ts) melden sich genauso.
  */
 
 const PREVIEW_LENGTH = 160;
@@ -32,7 +34,12 @@ export function notifyHeldComment(input: {
   /** Treffer im Wortfilter */
   words: string[];
 }): void {
-  send(input).catch((error: unknown) => {
+  const { words, ...rest } = input;
+  send({
+    ...rest,
+    heading: "Kommentar prüfen",
+    detail: `Wortfilter: ${words.join(", ")}`,
+  }).catch((error: unknown) => {
     logError({
       message: "Comment notification failed",
       ctx: { ratingId: input.ratingId, error },
@@ -42,13 +49,51 @@ export function notifyHeldComment(input: {
   });
 }
 
+/** Fire-and-forget nach einer Meldung (src/server/comment-report.ts) */
+export function notifyReportedComment(input: {
+  ratingId: string;
+  mealId: string;
+  comment: string;
+  stars: number;
+  reason: ReportReason;
+  note: string | null;
+}): void {
+  const { reason, note, ...rest } = input;
+  send({
+    ...rest,
+    heading: "Kommentar gemeldet",
+    detail: `Grund: ${REPORT_REASONS[reason]}${note ? `\n„${preview(note)}“` : ""}`,
+  }).catch((error: unknown) => {
+    logError({
+      message: "Report notification failed",
+      ctx: { ratingId: input.ratingId, error },
+      source: "ratings",
+      notify: false,
+    });
+  });
+}
+
+function preview(text: string): string {
+  return text.length > PREVIEW_LENGTH
+    ? `${text.slice(0, PREVIEW_LENGTH - 1)}…`
+    : text;
+}
+
 async function send({
   ratingId,
   mealId,
   comment,
   stars,
-  words,
-}: Parameters<typeof notifyHeldComment>[0]): Promise<void> {
+  heading,
+  detail,
+}: {
+  ratingId: string;
+  mealId: string;
+  comment: string;
+  stars: number;
+  heading: string;
+  detail: string;
+}): Promise<void> {
   const [row] = await db
     .select({ name: meal.name })
     .from(meal)
@@ -58,13 +103,9 @@ async function send({
     signModerationToken(ratingId, comment, "approved"),
     signModerationToken(ratingId, comment, "rejected"),
   ]);
-  const preview =
-    comment.length > PREVIEW_LENGTH
-      ? `${comment.slice(0, PREVIEW_LENGTH - 1)}…`
-      : comment;
   await notifyAdmins({
-    title: `Kommentar prüfen${row ? `: „${row.name}“` : ""} (${stars}★)`,
-    body: `${preview}\nWortfilter: ${words.join(", ")}`,
+    title: `${heading}${row ? `: „${row.name}“` : ""} (${stars}★)`,
+    body: `${preview(comment)}\n${detail}`,
     url: "/admin/comments",
     tag: `comment-${ratingId}`,
     actions: [
