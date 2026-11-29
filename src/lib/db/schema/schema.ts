@@ -39,7 +39,11 @@ export const mensa = pgTable("mensa", {
   ),
   ...timeStampUtils,
 });
-// Meal table
+/**
+ * Gerichte, eins je Quell-ID. `name`/`subtitle` sind der Text der neuesten
+ * Ausgabe (Detailseite, Favoriten, Push); welcher Text an einem Tag galt,
+ * steht in `mensa_meal`.
+ */
 export const meal = pgTable(
   "meal",
   {
@@ -63,12 +67,8 @@ export const meal = pgTable(
   },
   (t) => [
     index("meal_sync_run_id_idx").on(t.syncRunId),
-    uniqueIndex("meal_unique").on(
-      t.name,
-      t.dataSourceSlug,
-      t.subtitle,
-      t.imgPath
-    ),
+    // Identität eines Gerichts ist die Quell-ID. Name und Untertitel wechseln
+    // je Tag (docs/datenpipeline.md) und stehen deshalb auch in `mensa_meal`.
     uniqueIndex("meal_src_id_unique").on(t.srcId, t.dataSourceSlug),
   ]
 );
@@ -152,6 +152,12 @@ export const mensaMeal = pgTable(
       .notNull()
       .references(() => meal.id, { onDelete: "cascade" }),
     date: timestamp("date").notNull(),
+    /**
+     * Text, unter dem das Gericht an diesem Tag lief. Die API wandelt Name und
+     * Untertitel einer Quell-ID je Tag ab (Beilagen, Tagessuppe).
+     */
+    name: varchar("name", { length: 255 }).notNull(),
+    subtitle: varchar("subtitle", { length: 255 }).notNull().default(""),
     ingredients: text("ingredients").array().notNull().default([]),
     extras: text("extras").array().notNull().default([]),
     /** Sync-Lauf, der die Ausgabe angelegt hat (null: vor 0009 angelegt) */

@@ -55,10 +55,20 @@ export async function handleSync(
     apiDates: new Set(apiDates),
     allowMassRemoval: options.allowMassRemoval,
   });
-  for (const mealData of plan.invalidMeals) {
+  for (const { meal: mealData, reason } of plan.invalidMeals) {
     logError({
-      message: "Price is 0",
+      message: reason === "price" ? "Price is 0" : "Meal name is empty",
       ctx: { mealData },
+      source: "sync",
+      level: "warn",
+      notify: false,
+    });
+  }
+  if (plan.emptyNames.length > 0) {
+    // bisheriger Text bleibt; nur zur Beobachtung, ob die API das wieder tut
+    logError({
+      message: "API sent servings without a name",
+      ctx: { srcIds: plan.emptyNames },
       source: "sync",
       level: "warn",
       notify: false,

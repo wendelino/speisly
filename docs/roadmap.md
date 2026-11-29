@@ -38,10 +38,11 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 
 ## 3 – Datenpipeline prüfen (vor Schritt 4)
 
-- [ ] Analyse auf einer DB-Kopie (Verbindung per `DATABASE_URL` zu einer Kopie)
-- [ ] Namenswechsel bei gleicher `src_id`: Häufigkeit, Muster, betroffene Bewertungen/Favoriten
-- [ ] Fehlerquellen: Sync-Läufe `failed`/`partial`, `error_log`, Telegram- und Admin-Push-Meldungen (Verdacht: Konflikte auf `meal_unique`)
-- [ ] Vorschlag für die Identität eines Gerichts, danach Entscheidung über Altdaten (Migration ja/nein), Sync und Tests anpassen
+- [x] Analyse auf einer DB-Kopie (Verbindung per `DATABASE_URL` zu einer Kopie): [`docs/datenpipeline.md`](datenpipeline.md)
+- [x] Namenswechsel bei gleicher `src_id`: Häufigkeit, Muster, betroffene Bewertungen/Favoriten
+- [x] Fehlerquellen: Sync-Läufe `failed`/`partial`, `error_log`, Telegram- und Admin-Push-Meldungen (Verdacht: Konflikte auf `meal_unique`, bestätigt)
+- [x] Vorschlag für die Identität eines Gerichts: `src_id` bleibt, Name/Untertitel je Ausgabe, `meal_unique` entfällt
+- [x] Entscheidung: Migration mit Rekonstruktion (exakt ab 28.10. aus `api_response`, davor aus `meal_change`), Sync und Tests angepasst; nur Studierendenpreis 0 verwirft ein Gericht, fehlende Preise als „–“; hängende Sync-Läufe beim Start abgeschlossen; Tests räumen `error_log`/`api_response` auf
 
 ## 4 – Mehrsprachigkeit
 

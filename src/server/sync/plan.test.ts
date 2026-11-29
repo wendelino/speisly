@@ -4,22 +4,34 @@ import type { MealData, MensaMealRecord } from "./types";
 
 const HARZ = { id: "mensa-harz", slug: "harzmensa", name: "Harzmensa" };
 
+/**
+ * API-Gericht; `dish`/`side`: Text an diesem Tag (Default: Name/Untertitel
+ * des Gerichts)
+ */
 function mealData(
   srcId: string,
   overrides: Partial<MealData> = {},
-  days: { date: string; slug?: string; name?: string }[] = [
-    { date: "2026-11-02" },
-  ]
+  days: {
+    date: string;
+    slug?: string;
+    name?: string;
+    dish?: string;
+    side?: string;
+  }[] = [{ date: "2026-11-02" }]
 ): MealData {
+  const name = overrides.name ?? `Gericht ${srcId}`;
+  const subtitle = overrides.subtitle ?? "";
   return {
     src_id: srcId,
-    name: `Gericht ${srcId}`,
-    subtitle: "",
+    name,
+    subtitle,
     imgPath: null,
     priceStud: 2.5,
     priceWork: 4,
     priceGuest: 5.5,
     availability: days.map((d) => ({
+      name: d.dish ?? name,
+      subtitle: d.side ?? subtitle,
       date: d.date,
       src_mensaId: "1",
       mensaSlug: d.slug ?? "harzmensa",
@@ -48,6 +60,8 @@ function serving(mealId: string, date: string, id = `s-${date}`) {
     mealId,
     mensaId: HARZ.id,
     date: new Date(date),
+    name: "Gericht 1",
+    subtitle: "",
     ingredients: ["A:Gluten"],
     extras: [],
   } satisfies MensaMealRecord;
@@ -92,7 +106,12 @@ describe("planSync", () => {
         servingId: "s-2026-11-02",
         mealId: "meal-1",
         date: "2026-11-02",
-        values: { ingredients: ["G:Milch", "A:Gluten"], extras: ["Salat"] },
+        values: {
+          name: "Gericht 1",
+          subtitle: "",
+          ingredients: ["G:Milch", "A:Gluten"],
+          extras: ["Salat"],
+        },
         logs: [
           {
             field: "ingredients",
@@ -168,7 +187,12 @@ describe("planSync", () => {
     expect(plan.mealChanges).toEqual([
       {
         mealId: "meal-1",
-        values: { ...EXISTING, priceStud: 280, imgPath: "https://x/y.jpg" },
+        values: {
+          imgPath: "https://x/y.jpg",
+          priceStud: 280,
+          priceWork: 400,
+          priceGuest: 550,
+        },
         fields: {
           imgPath: "https://x/y.jpg",
           priceStud: 280,
@@ -201,16 +225,28 @@ describe("planSync", () => {
     expect(plan.removedServings).toEqual([gone]);
   });
 
-  test("meals with a price of 0 are skipped (and their servings removed)", () => {
+  test("meals with a student price of 0 are skipped (and their servings removed)", () => {
     const plan = planSync({
       ...base,
-      data: [mealData("1", { priceGuest: 0 })],
+      data: [mealData("1", { priceStud: 0 })],
       existingMeals: [EXISTING],
       existingServings: [serving("meal-1", "2026-11-02")],
     });
-    expect(plan.invalidMeals).toHaveLength(1);
+    expect(plan.invalidMeals).toMatchObject([{ reason: "price" }]);
     expect(plan.mealChanges).toEqual([]);
     expect(plan.removedServings).toHaveLength(1);
+  });
+
+  test("a missing guest or staff price is taken over (shown as –)", () => {
+    const plan = planSync({
+      ...base,
+      data: [mealData("2", { priceGuest: 0 })],
+      existingMeals: [],
+      existingServings: [],
+    });
+    expect(plan.invalidMeals).toEqual([]);
+    expect(plan.newMeals).toMatchObject([{ priceStud: 250, priceGuest: 0 }]);
+    expect(plan.newServings).toHaveLength(1);
   });
 
   test("several API meals with one src_id: data from the first, servings from all", () => {
@@ -226,10 +262,88 @@ describe("planSync", () => {
       existingServings: [],
     });
     expect(plan.mealChanges).toEqual([]);
-    expect(plan.newServings.map((s) => s.date.toISOString())).toEqual([
-      "2026-11-02T00:00:00.000Z",
-      "2026-11-03T00:00:00.000Z",
+    expect(plan.newServings.map((s) => [s.date.toISOString(), s.name])).toEqual(
+      [
+        ["2026-11-02T00:00:00.000Z", "Apfelstrudel"],
+        ["2026-11-03T00:00:00.000Z", "Apfelstrudel mit Soße"],
+      ]
+    );
+  });
+
+  test("each serving keeps the text of its day, the meal itself is not changed", () => {
+    const plan = planSync({
+      ...base,
+      data: [
+        mealData("1", { name: "Gemüsecurry", subtitle: "mit Reis" }, [
+          { date: "2026-11-02", side: "mit Basmatireis" },
+          { date: "2026-11-03", side: "mit Couscous" },
+        ]),
+      ],
+      existingMeals: [{ ...EXISTING, name: "Gemüsecurry", subtitle: "alt" }],
+      existingServings: [],
+    });
+    expect(plan.mealChanges).toEqual([]);
+    expect(plan.newServings.map((s) => [s.name, s.subtitle])).toEqual([
+      ["Gemüsecurry", "mit Basmatireis"],
+      ["Gemüsecurry", "mit Couscous"],
     ]);
+    expect(plan.mealIds).toEqual(["meal-1"]);
+  });
+
+  test("changed text of an existing serving is updated and logged", () => {
+    const plan = planSync({
+      ...base,
+      data: [
+        mealData("1", {}, [
+          { date: "2026-11-02", dish: "Schweinegulasch", side: "dazu Spätzle" },
+        ]),
+      ],
+      existingMeals: [EXISTING],
+      existingServings: [serving("meal-1", "2026-11-02")],
+    });
+    expect(plan.servingChanges).toMatchObject([
+      {
+        servingId: "s-2026-11-02",
+        values: { name: "Schweinegulasch", subtitle: "dazu Spätzle" },
+        logs: [
+          { field: "name", prev: "Gericht 1", next: "Schweinegulasch" },
+          { field: "subtitle", prev: "", next: "dazu Spätzle" },
+        ],
+      },
+    ]);
+  });
+
+  test("a serving without a name keeps its text (or the meal's)", () => {
+    const plan = planSync({
+      ...base,
+      data: [
+        mealData("1", {}, [
+          { date: "2026-11-02", dish: "", side: "" },
+          { date: "2026-11-03", dish: "", side: "" },
+        ]),
+      ],
+      existingMeals: [{ ...EXISTING, name: "Gulasch", subtitle: "mit Klößen" }],
+      existingServings: [
+        { ...serving("meal-1", "2026-11-02"), name: "Rindergulasch" },
+      ],
+    });
+    expect(plan.servingChanges).toEqual([]);
+    expect(plan.newServings).toMatchObject([
+      { name: "Gulasch", subtitle: "mit Klößen" },
+    ]);
+    expect(plan.emptyNames).toEqual(["1"]);
+  });
+
+  test("a new meal without any name is skipped", () => {
+    const plan = planSync({
+      ...base,
+      data: [mealData("2", { name: "" }, [{ date: "2026-11-02", dish: "" }])],
+      existingMeals: [],
+      existingServings: [],
+    });
+    expect(plan.invalidMeals).toMatchObject([{ reason: "name" }]);
+    expect(plan.newMeals).toEqual([]);
+    expect(plan.newServings).toEqual([]);
   });
 
   test("guard: days without any API entries are not touched", () => {

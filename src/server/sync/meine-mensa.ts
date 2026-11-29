@@ -63,7 +63,8 @@ function extractExtras(food: MeineMensaFoodPlanItem["food"]): string[] {
 }
 
 /**
- * Creates a new meal data entry from food data
+ * Creates a new meal data entry from food data. Name und Untertitel ersetzt
+ * `toMealData` am Ende durch die des neuesten Tages.
  */
 function createMealDataFromFood(
   food: MeineMensaFoodPlanItem["food"],
@@ -73,7 +74,7 @@ function createMealDataFromFood(
 
   return {
     src_id: srcId,
-    name: food.name ?? "unbekannt",
+    name: nameOf(food),
     subtitle: food.name_2 ?? "",
     imgPath: food.image_url,
     priceStud: food.price_1,
@@ -81,6 +82,25 @@ function createMealDataFromFood(
     priceGuest: food.price_3,
     availability: [],
   };
+}
+
+/** Name ohne Inhalt (null, leer, nur Leerzeichen) gilt als nicht geliefert */
+function nameOf(food: MeineMensaFoodPlanItem["food"]): string {
+  return food.name?.trim() ? food.name : "";
+}
+
+/**
+ * Text des Gerichts: der des neuesten Tages mit Namen (Tag gleich: die
+ * zuerst gelieferte Ausgabe); undefined ohne solchen Tag
+ */
+function latestText(availability: MealData["availability"]) {
+  let latest: MealData["availability"][number] | undefined;
+  for (const avail of availability) {
+    if (avail.name && (!latest || avail.date > latest.date)) {
+      latest = avail;
+    }
+  }
+  return latest && { name: latest.name, subtitle: latest.subtitle };
 }
 
 /**
@@ -113,6 +133,8 @@ function addAvailabilityToMeal(
   const extras = extractExtras(item.food);
 
   mealData.availability.push({
+    name: nameOf(item.food),
+    subtitle: item.food.name_2 ?? "",
     date: item.date,
     src_mensaId: String(mensaInfo.id),
     mensaSlug: toSlug(mensaInfo.name),
@@ -142,7 +164,14 @@ function toMealData(
     addAvailabilityToMeal(mealData, item, locations, foodPlans.meta);
   }
 
-  return Array.from(mealMap.values());
+  const meals = Array.from(mealMap.values());
+  for (const mealData of meals) {
+    const text = latestText(mealData.availability);
+    if (text) {
+      Object.assign(mealData, text);
+    }
+  }
+  return meals;
 }
 
 /**

@@ -212,6 +212,8 @@ async function main() {
             mensaId: m.id,
             mealId: candidate.id,
             date,
+            name: candidate.name,
+            subtitle: candidate.subtitle,
             ingredients: candidate.ingredients,
             extras: rand() < 0.3 ? ["Tagesangebot"] : [],
           });

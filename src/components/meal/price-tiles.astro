@@ -1,5 +1,6 @@
 ---
-// Preise auf der Detailseite: Studierende hervorgehoben, dazu Mitarbeitende und Gäste
+// Preise auf der Detailseite: Studierende hervorgehoben, dazu Mitarbeitende und Gäste.
+// 0 heißt: Die API hat keinen Preis geliefert (nur Studierendenpreis ist Pflicht).
 import { formatEuro } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,13 @@ const prices = [
       >
         <dt class="text-xs opacity-75">{price.label}</dt>
         <dd class="font-bold font-display text-xl tabular-nums sm:text-2xl">
-          {formatEuro(price.cents)}<small class="ml-0.5 text-[0.7em]">€</small>
+          {price.cents > 0 ? (
+            <>
+              {formatEuro(price.cents)}<small class="ml-0.5 text-[0.7em]">€</small>
+            </>
+          ) : (
+            <span aria-label="kein Preis angegeben">–</span>
+          )}
         </dd>
       </div>
     ))

@@ -61,7 +61,8 @@ if (!meal) {
 }
 Astro.cache.set(mealPolicy(meal.id));
 
-const euro = (cents: number) => `${formatEuro(cents)} €`;
+// 0: kein Preis aus der API (Gäste/Mitarbeitende), dann „–“
+const euro = (cents: number) => (cents > 0 ? `${formatEuro(cents)} €` : "–");
 // Beschreibung (auch og:description): Beilage, Preise, Bewertung nur wenn vorhanden
 const ratingCountText =
   ratingStats.ratingCount === 1

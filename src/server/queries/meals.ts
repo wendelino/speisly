@@ -33,8 +33,9 @@ function selectMealsOfDay(isoDay: string) {
       mensaName: mensa.name,
       mensaSlug: mensa.slug,
       id: meal.id,
-      name: meal.name,
-      subtitle: meal.subtitle,
+      // Text dieser Ausgabe: die API wandelt ihn je Tag ab
+      name: mensaMeal.name,
+      subtitle: mensaMeal.subtitle,
       imgPath: meal.imgPath,
       ingredients: mensaMeal.ingredients,
       extras: mensaMeal.extras,
@@ -50,7 +51,7 @@ function selectMealsOfDay(isoDay: string) {
     .innerJoin(meal, eq(mensaMeal.mealId, meal.id))
     .leftJoin(ratings, eq(ratings.mealId, meal.id))
     .where(eq(mensaMeal.date, day))
-    .orderBy(asc(mensa.name), asc(meal.name));
+    .orderBy(asc(mensa.name), asc(mensaMeal.name));
 }
 
 /**
