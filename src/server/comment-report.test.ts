@@ -24,83 +24,113 @@ const cache = {
   },
 } as unknown as APIContext["cache"];
 
-describe.skipIf(!process.env.DATABASE_URL)("comment reports (integration)", () => {
-  const userId = "test_user_reports_0000000000000";
-  const ratingId = "test_rating_reports_00000000000";
+describe.skipIf(!process.env.DATABASE_URL)(
+  "comment reports (integration)",
+  () => {
+    const userId = "test_user_reports_0000000000000";
+    const ratingId = "test_rating_reports_00000000000";
 
-  afterAll(async () => {
-    await db.delete(user).where(eq(user.id, userId));
-  });
-
-  test("report hides, decision resolves, new report hides again", async () => {
-    const serving = (
-      await db.execute(
-        sql`select meal_id, mensa_id, date from mensa_meal order by id limit 1`
-      )
-    ).rows[0] as { meal_id: string; mensa_id: string; date: Date };
-    await db.insert(user).values({ id: userId, ipHash: "" }).onConflictDoNothing();
-    await db.insert(mealRating).values({
-      id: ratingId,
-      mealId: serving.meal_id,
-      mensaId: serving.mensa_id,
-      servingDate: new Date(serving.date),
-      userId,
-      value: 1,
-      comment: "fieser Kommentar",
-      commentStatus: "approved",
-      commentModeratedAt: new Date(),
+    afterAll(async () => {
+      await db.delete(user).where(eq(user.id, userId));
     });
-    const status = async () =>
-      (
-        await db
-          .select({ status: mealRating.commentStatus, at: mealRating.commentModeratedAt })
-          .from(mealRating)
-          .where(eq(mealRating.id, ratingId))
-      )[0];
-    const open = async () =>
-      (
-        await db
-          .select({ id: commentReport.id })
-          .from(commentReport)
-          .where(and(eq(commentReport.ratingId, ratingId), isNull(commentReport.resolvedAt)))
-      ).length;
 
-    // auch ein schon geprüfter Kommentar ist nach einer Meldung ausgeblendet
-    expect(
-      await reportComment(cache, { ratingId, reason: "hate", note: "  beleidigend  " })
-    ).toEqual({ ok: true, mealId: serving.meal_id, hidden: true });
-    expect(await status()).toEqual({ status: "pending", at: null });
-    expect(invalidated.at(-1)).toEqual([`comments:${serving.meal_id}`]);
-    expect(notified).toHaveLength(1);
-    expect(notified[0]).toMatchObject({ reason: "hate", note: "beleidigend" });
+    test("report hides, decision resolves, new report hides again", async () => {
+      const serving = (
+        await db.execute(
+          sql`select meal_id, mensa_id, date from mensa_meal order by id limit 1`
+        )
+      ).rows[0] as { meal_id: string; mensa_id: string; date: Date };
+      await db
+        .insert(user)
+        .values({ id: userId, ipHash: "" })
+        .onConflictDoNothing();
+      await db.insert(mealRating).values({
+        id: ratingId,
+        mealId: serving.meal_id,
+        mensaId: serving.mensa_id,
+        servingDate: new Date(serving.date),
+        userId,
+        value: 1,
+        comment: "fieser Kommentar",
+        commentStatus: "approved",
+        commentModeratedAt: new Date(),
+      });
+      const status = async () =>
+        (
+          await db
+            .select({
+              status: mealRating.commentStatus,
+              at: mealRating.commentModeratedAt,
+            })
+            .from(mealRating)
+            .where(eq(mealRating.id, ratingId))
+        )[0];
+      const open = async () =>
+        (
+          await db
+            .select({ id: commentReport.id })
+            .from(commentReport)
+            .where(
+              and(
+                eq(commentReport.ratingId, ratingId),
+                isNull(commentReport.resolvedAt)
+              )
+            )
+        ).length;
 
-    // zweite Meldung zum schon ausgeblendeten Kommentar: gespeichert, gemeldet
-    await reportComment(cache, { ratingId, reason: "spam" });
-    expect(await open()).toBe(2);
-    const listed = (await listReportedComments()).find((r) => r.id === ratingId);
-    expect(listed?.reports).toBe(2);
-    expect([...(listed?.reasons ?? [])].sort()).toEqual(["hate", "spam"]);
-    expect(listed?.notes).toEqual(["beleidigend"]);
+      // auch ein schon geprüfter Kommentar ist nach einer Meldung ausgeblendet
+      expect(
+        await reportComment(cache, {
+          ratingId,
+          reason: "hate",
+          note: "  beleidigend  ",
+        })
+      ).toEqual({ ok: true, mealId: serving.meal_id, hidden: true });
+      expect(await status()).toEqual({ status: "pending", at: null });
+      expect(invalidated.at(-1)).toEqual([`comments:${serving.meal_id}`]);
+      expect(notified).toHaveLength(1);
+      expect(notified[0]).toMatchObject({
+        reason: "hate",
+        note: "beleidigend",
+      });
 
-    // „Zurückhalten“ entscheidet nichts, Freigeben erledigt alle Meldungen
-    await setCommentStatus(ratingId, "pending");
-    expect(await open()).toBe(2);
-    await setCommentStatus(ratingId, "approved");
-    expect(await open()).toBe(0);
-    expect((await status())?.status).toBe("approved");
+      // zweite Meldung zum schon ausgeblendeten Kommentar: gespeichert, gemeldet
+      await reportComment(cache, { ratingId, reason: "spam" });
+      expect(await open()).toBe(2);
+      const listed = (await listReportedComments()).find(
+        (r) => r.id === ratingId
+      );
+      expect(listed?.reports).toBe(2);
+      expect([...(listed?.reasons ?? [])].sort()).toEqual(["hate", "spam"]);
+      expect(listed?.notes).toEqual(["beleidigend"]);
 
-    // erneut gemeldet: wieder ausgeblendet
-    await reportComment(cache, { ratingId, reason: "other" });
-    expect((await status())?.status).toBe("pending");
-    await setCommentStatus(ratingId, "rejected");
-    expect(await open()).toBe(0);
+      // „Zurückhalten“ entscheidet nichts, Freigeben erledigt alle Meldungen
+      await setCommentStatus(ratingId, "pending");
+      expect(await open()).toBe(2);
+      await setCommentStatus(ratingId, "approved");
+      expect(await open()).toBe(0);
+      expect((await status())?.status).toBe("approved");
 
-    // abgelehnt: nicht öffentlich, Meldung wird nicht mehr gespeichert
-    expect(await reportComment(cache, { ratingId, reason: "spam" })).toMatchObject({ ok: true });
-    expect(await open()).toBe(0);
-    expect(await reportComment(cache, { ratingId: "gibt-es-nicht", reason: "spam" })).toEqual({
-      ok: false,
-      reason: "not-found",
+      // erneut gemeldet: wieder ausgeblendet
+      await reportComment(cache, { ratingId, reason: "other" });
+      expect((await status())?.status).toBe("pending");
+      await setCommentStatus(ratingId, "rejected");
+      expect(await open()).toBe(0);
+
+      // abgelehnt: nicht öffentlich, Meldung wird nicht mehr gespeichert
+      expect(
+        await reportComment(cache, { ratingId, reason: "spam" })
+      ).toMatchObject({ ok: true });
+      expect(await open()).toBe(0);
+      expect(
+        await reportComment(cache, {
+          ratingId: "gibt-es-nicht",
+          reason: "spam",
+        })
+      ).toEqual({
+        ok: false,
+        reason: "not-found",
+      });
     });
-  });
-});
+  }
+);

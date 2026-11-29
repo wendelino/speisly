@@ -489,7 +489,9 @@ export function listReportedComments(limit = PAGE) {
       status: mealRating.commentStatus,
       updatedAt: mealRating.updatedAt,
       reports: count(commentReport.id),
-      reasons: sql<ReportReason[]>`array_agg(distinct ${commentReport.reason}::text)`,
+      reasons: sql<
+        ReportReason[]
+      >`array_agg(distinct ${commentReport.reason}::text)`,
       notes: sql<
         string[]
       >`coalesce(array_agg(${commentReport.note} order by ${commentReport.createdAt}) filter (where ${commentReport.note} is not null), '{}')`,
