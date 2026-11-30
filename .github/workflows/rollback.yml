@@ -1,12 +1,13 @@
-# Rollback auf ein früheres Image: setzt `latest` auf `sha-<commit>` und
-# deployt neu. Starten unter Actions → Rollback → Run workflow.
+# Rollback (oder gezielter Deploy) auf ein vorhandenes Image: setzt in Dokploy
+# IMAGE_TAG auf das angegebene Tag und deployt. Starten unter Actions →
+# Rollback → Run workflow. `latest` bleibt unverändert.
 name: Rollback
 
 on:
   workflow_dispatch:
     inputs:
-      sha:
-        description: "Commit (kurz, 7 Zeichen) des Images, z. B. 82c8fa3"
+      tag:
+        description: "Image-Tag: Version (z. B. 0.3.1) oder Commit (sha-82c8fa3)"
         required: true
         type: string
 
@@ -17,7 +18,7 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
+  packages: read
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
@@ -27,31 +28,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: latest auf sha-${{ inputs.sha }} setzen
+      - name: Tag prüfen
         env:
-          SHA: ${{ inputs.sha }}
+          TAG: ${{ inputs.tag }}
         run: |
-          case "$SHA" in
-            *[!0-9a-f]*|"") echo "::error::Ungültiger Commit: $SHA"; exit 1 ;;
+          case "$TAG" in
+            *[!0-9A-Za-z._-]*|"") echo "::error::Ungültiges Tag: $TAG"; exit 1 ;;
           esac
-          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:sha-$SHA"
-      - name: Dokploy-Deploy auslösen
+          docker buildx imagetools inspect "$IMAGE:$TAG" > /dev/null
+      - name: ${{ inputs.tag }} deployen
         env:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          TAG: ${{ inputs.tag }}
         run: |
           if [ -z "$DOKPLOY_URL" ] || [ -z "$DOKPLOY_API_KEY" ] || [ -z "$DOKPLOY_COMPOSE_ID" ]; then
             echo "::error::DOKPLOY_URL, DOKPLOY_API_KEY oder DOKPLOY_COMPOSE_ID fehlt"
             exit 1
           fi
-          curl -sS --fail-with-body -X POST "${DOKPLOY_URL%/}/api/compose.deploy" \
-            -H "x-api-key: $DOKPLOY_API_KEY" \
-            -H "Content-Type: application/json" \
-            -d "{\"composeId\":\"$DOKPLOY_COMPOSE_ID\"}"
+          # Versions-Tag: Live-Version muss danach stimmen; sha-…: keine Prüfung
+          case "$TAG" in
+            [0-9]*.[0-9]*.[0-9]*) expect="$TAG" ;;
+            *) expect="" ;;
+          esac
+          bash scripts/ci/dokploy-deploy.sh "$TAG" "$expect"

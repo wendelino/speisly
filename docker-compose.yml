@@ -11,6 +11,8 @@
 
 services:
   app:
+    # IMAGE_TAG setzt CI bei jedem Deploy auf die Release-Version
+    # (scripts/ci/dokploy-deploy.sh), `latest` ist nur der Fallback
     image: ghcr.io/wendelino/speisly:${IMAGE_TAG:-latest}
     # Compose lädt einen lokal vorhandenen Tag sonst nie neu, `latest` bliebe
     # beim ersten Pull stehen

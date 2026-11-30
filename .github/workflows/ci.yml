@@ -1,6 +1,9 @@
-# PRs: Lint + Typecheck. Push auf main: dieselben Checks, dann Image bauen,
-# nach GHCR pushen (Tags: sha-<commit> und latest) und Dokploy deployen.
-# Einrichtung (Secrets, Dokploy): README, „Deployment“.
+# PRs: Lint + Typecheck. Push auf main: dieselben Checks, release-please
+# pflegt den Release-PR, dann Image bauen und nach GHCR pushen
+# (Tags: sha-<commit> und edge). Ist der Push der Merge des Release-PRs,
+# bekommt das Image zusätzlich <version>, <major>.<minor> und latest und
+# wird mit festem Tag in Dokploy deployt. Produktion bekommt nur Releases.
+# Einrichtung (Secrets, Dokploy): README, „Deployment“ und „Releases“.
 name: CI
 
 on:
@@ -34,10 +37,32 @@ jobs:
       - run: bun run lint
       - run: bun run check
 
-  image:
-    name: Image bauen
+  # Release-PR aus den Conventional Commits (feat → Minor, fix → Patch):
+  # Version in package.json, CHANGELOG.md. Beim Merge des PRs: Tag v<version>
+  # und GitHub Release. Konfiguration: release-please-config.json
+  release:
+    name: Release
     needs: check
     if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      version: ${{ steps.rp.outputs.version }}
+      minor: ${{ steps.rp.outputs.major }}.${{ steps.rp.outputs.minor }}
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  image:
+    name: Image bauen
+    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -55,9 +80,16 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.IMAGE }}
+          # latest nie für einen Stand ohne Release
+          flavor: latest=false
           tags: |
             type=sha,prefix=sha-
-            type=raw,value=latest
+            type=raw,value=edge
+            type=raw,value=${{ needs.release.outputs.version || 'none' }},enable=${{ needs.release.outputs.created == 'true' }}
+            type=raw,value=${{ needs.release.outputs.minor }},enable=${{ needs.release.outputs.created == 'true' }}
+            type=raw,value=latest,enable=${{ needs.release.outputs.created == 'true' }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.release.outputs.version || 'edge' }}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -73,23 +105,25 @@ jobs:
 
   deploy:
     name: Deploy (Dokploy)
-    needs: image
+    needs: [release, image]
+    if: needs.release.outputs.created == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      # Dokploy zieht `latest` neu und ersetzt den Container
-      # (docker-compose.yml). Ohne Secrets wird nur gebaut, nicht deployt.
-      - name: Dokploy-Deploy auslösen
+      - uses: actions/checkout@v4
+      # Festes Tag statt latest: Dokploy deployt genau dieses Image, danach
+      # muss /api/health die neue Version melden (scripts/ci/dokploy-deploy.sh).
+      # Ohne die Dokploy-Secrets wird nur gebaut, nicht deployt.
+      - name: Version ${{ needs.release.outputs.version }} deployen
         env:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          VERSION: ${{ needs.release.outputs.version }}
         run: |
           if [ -z "$DOKPLOY_URL" ] || [ -z "$DOKPLOY_API_KEY" ] || [ -z "$DOKPLOY_COMPOSE_ID" ]; then
             echo "::warning::DOKPLOY_URL, DOKPLOY_API_KEY oder DOKPLOY_COMPOSE_ID fehlt, kein Deploy"
             exit 0
           fi
-          curl -sS --fail-with-body -X POST "${DOKPLOY_URL%/}/api/compose.deploy" \
-            -H "x-api-key: $DOKPLOY_API_KEY" \
-            -H "Content-Type: application/json" \
-            -d "{\"composeId\":\"$DOKPLOY_COMPOSE_ID\"}"
+          bash scripts/ci/dokploy-deploy.sh "$VERSION" "$VERSION"

@@ -194,7 +194,7 @@ Der Sync deckt heute bis +7 Tage ab. Für ältere Gerichte (z. B. nach dem Umzug
 IMAGE_SOURCE_URL=… IMAGE_DIR=/data/img bun scripts/images/backfill.ts   # optional: --since 2026-01-01
 ```
 
-Im Container (Produktion) sind alle Variablen schon gesetzt: in Dokploy im Terminal des Containers `bun scripts/images/backfill.ts` ausführen, oder auf dem Server `docker exec -it speisly-latest bun scripts/images/backfill.ts` (Containername `speisly-<IMAGE_TAG>`).
+Im Container (Produktion) sind alle Variablen schon gesetzt: in Dokploy im Terminal des Containers `bun scripts/images/backfill.ts` ausführen, oder auf dem Server `docker exec -it speisly-<version> bun scripts/images/backfill.ts` (Containername `speisly-<IMAGE_TAG>`, `docker ps` zeigt ihn).
 
 ### Umgebungsvariablen
 
@@ -220,17 +220,19 @@ Vorlage: `.env.example`, vollständige Liste mit Regeln: `env-schema.mjs`. Bun l
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | nein | Web-Push für Favoriten und Admin-Meldungen (`bunx web-push generate-vapid-keys`); ohne Schlüssel ist der Bereich „Benachrichtigungen“ ausgeblendet. `VAPID_SUBJECT`: `mailto:` oder `https:`, Default `SITE_URL`. Ungültige Angaben schalten Push ab (Log: `[push] VAPID ungültig`) |
 | `UMAMI_SCRIPT_URL`, `UMAMI_WEBSITE_ID` | nein | Analytics (Umami), nur im Production-Build; ohne beide Werte kein Tracking. Gezählt wird nur auf dem Host von `SITE_URL` |
 | `CRON_DISABLED` | nein | `1` = kein Cron, kein Pre-Warm |
-| `IMAGE_TAG` | nein (Default `latest`) | Tag des Images in `docker-compose.yml`, auch im Containernamen (`speisly-<IMAGE_TAG>`) |
+| `IMAGE_TAG` | nein (Default `latest`) | Tag des Images in `docker-compose.yml`, auch im Containernamen (`speisly-<IMAGE_TAG>`). In Produktion setzt ihn CI bei jedem Deploy auf die Release-Version (siehe „Releases“) |
 
 `API_BEARER_TOKEN` (Schutz für `/api/sync` und `/api/notify`) wird nicht gesetzt: Der Server erzeugt bei jedem Start ein zufälliges Token und schreibt es ins Log (`[server] API_BEARER_TOKEN=…`). Cron und Start-Sync nutzen es intern, für manuelle Aufrufe kopiert man es aus dem Log. Unter `astro dev` gibt es keins, beide Endpunkte antworten dort mit 401.
 
 ### Deployment (GitHub Actions + Dokploy)
 
-**Ablauf:** Ein PR bekommt Lint und Typecheck (`.github/workflows/ci.yml`). Ein Push auf `main` läuft dieselben Checks, baut dann das Image (linux/amd64), pusht es nach GHCR (`ghcr.io/wendelino/speisly`, Tags `sha-<commit>` und `latest`) und löst über die Dokploy-API den Deploy aus. Auf dem Server wird nichts mehr gebaut.
+**Ablauf:** Ein PR bekommt Lint und Typecheck (`.github/workflows/ci.yml`). Ein Push auf `main` läuft dieselben Checks, baut dann das Image (linux/amd64) und pusht es nach GHCR (`ghcr.io/wendelino/speisly`, Tags `sha-<commit>` und `edge`). **Deployt wird nur ein Release** (siehe „Releases“): Dann bekommt das Image zusätzlich `<version>` (z. B. `0.4.0`), `<major>.<minor>` und `latest`, und CI deployt es über die Dokploy-API mit festem Tag. Auf dem Server wird nichts gebaut.
 
-**Update:** Dokploy betreibt `docker-compose.yml` als normalen Compose-Dienst (`docker compose up`). `pull_policy: always` sorgt dafür, dass jeder Deploy `latest` neu aus GHCR zieht; ohne die Zeile bliebe der beim ersten Pull geladene Stand stehen. Der alte Container wird ersetzt, bis der neue migriert hat und läuft, ist die Seite kurz nicht erreichbar. Startet die neue Version nicht (fehlende Variable, Migration, Absturz), bleibt die Seite offline, bis der Fehler behoben ist oder der Rollback-Workflow eine ältere Version deployt. Ursache steht im Log des Containers (`docker logs speisly-latest`).
+**Festes Tag statt `latest`:** Vor dem Deploy setzt `scripts/ci/dokploy-deploy.sh` in der Environment des Dienstes `IMAGE_TAG=<version>` (die übrigen Zeilen bleiben unverändert) und wartet danach, bis `<SITE_URL>/api/health` genau diese Version meldet. Läuft noch die alte Version (Image nicht gezogen, Start gescheitert), wird der CI-Lauf rot, statt still Erfolg zu melden. `latest` zeigt immer auf das letzte Release, Produktion nutzt es aber nicht.
 
-**Rollback von Hand:** Actions → „Rollback“ → Run workflow mit dem Commit (7 Zeichen). Der Workflow setzt `latest` auf `sha-<commit>` und deployt. Achtung: Der nächste Push auf `main` deployt wieder den neuesten Stand. Migrationen werden dabei nicht zurückgedreht, ein Rollback über eine Migration hinweg funktioniert also nur, solange die alte Version mit dem neuen Schema zurechtkommt.
+**Update:** Dokploy betreibt `docker-compose.yml` als normalen Compose-Dienst (`docker compose up`). `pull_policy: always` sorgt dafür, dass jeder Deploy das Image neu aus GHCR zieht; ohne die Zeile bliebe ein lokal schon vorhandener Tag auf dem Stand des ersten Pulls. Der alte Container wird ersetzt, bis der neue migriert hat und läuft, ist die Seite kurz nicht erreichbar. Startet die neue Version nicht (fehlende Variable, Migration, Absturz), bleibt die Seite offline, bis der Fehler behoben ist oder der Rollback-Workflow eine ältere Version deployt. Ursache steht im Log des Containers (`docker logs speisly-<version>`).
+
+**Rollback von Hand:** Actions → „Rollback“ → Run workflow mit einem vorhandenen Image-Tag, einer Version (`0.3.1`) oder einem Commit (`sha-82c8fa3`). Der Workflow prüft, dass es das Image gibt, setzt `IMAGE_TAG` und deployt; bei einer Version prüft er danach die Live-Version. `latest` bleibt unverändert, das nächste Release deployt wieder den neuesten Stand. Migrationen werden dabei nicht zurückgedreht, ein Rollback über eine Migration hinweg funktioniert also nur, solange die alte Version mit dem neuen Schema zurechtkommt.
 
 #### Einmalige Einrichtung
 
@@ -240,13 +242,26 @@ Vorlage: `.env.example`, vollständige Liste mit Regeln: `env-schema.mjs`. Bun l
    - `DOKPLOY_API_KEY`: Dokploy → Settings → Profile → API/CLI.
    - `DOKPLOY_COMPOSE_ID`: ID des Compose-Dienstes (Swagger unter `<DOKPLOY_URL>/swagger` → `project.all`, oder aus der URL des Dienstes).
    - Ohne die drei Dokploy-Secrets wird nur gebaut, nicht deployt.
-2. **Zugriff auf das private Image:** In GitHub einen Token (classic) mit nur `read:packages` anlegen und in Dokploy unter Settings → Registry eintragen: Registry `ghcr.io`, Nutzer = GitHub-Login, Passwort = Token.3. **Compose-Dienst in Dokploy** anlegen:
+   - **Variable** (Tab „Variables“, kein Secret) `SITE_URL`: öffentliche URL der Seite. Damit prüft der Deploy die Live-Version, ohne sie gibt es nur eine Warnung.
+   - Settings → Actions → General → „Allow GitHub Actions to create and approve pull requests“ einschalten, sonst kann release-please keinen Release-PR anlegen.
+2. **Zugriff auf das private Image:** In GitHub einen Token (classic) mit nur `read:packages` anlegen und in Dokploy unter Settings → Registry eintragen: Registry `ghcr.io`, Nutzer = GitHub-Login, Passwort = Token.
+3. **Compose-Dienst in Dokploy** anlegen:
    - Quelle: dieses Repository, Branch `main`, Datei `docker-compose.yml`, Typ **Docker Compose**.
    - **Autodeploy aus**, sonst deployt Dokploy schon beim Push, bevor das neue Image gebaut ist. Deploys löst CI aus.
    - Environment: alle Variablen aus `.env.example` (Pflichtwerte siehe `env-schema.mjs`). `IMAGE_DIR` und `ASTRO_KEY` werden hier nicht gebraucht (`IMAGE_DIR` ist in `docker-compose.yml` fest `/data/img`). `DATABASE_URL` zeigt auf den Postgres-Dienst im `dokploy-network` (z. B. `prod-db`).
    - Domains: Domain mit Port `4321` und HTTPS eintragen, Dokploy ergänzt die Traefik-Labels (prüfen unter „Preview Compose“).
 4. **Bilder übernehmen:** Das Volume heißt `speisly-images`. Entweder die Dateien des bisherigen Volumes hineinkopieren oder nach dem ersten Deploy den Backfill im Container laufen lassen (siehe „Bilder“). Bis dahin zeigen die Seiten die Originalbilder.
 5. **Umstellen:** Den Compose-Dienst deployen, prüfen (`curl -sI "$SITE_URL/" -H 'Accept-Encoding: br'` zeigt `content-encoding: br`, nach dem zweiten Aufruf `x-astro-cache: HIT`), dann die Domain von der alten Application nehmen und die Application stoppen. Nicht beide gleichzeitig laufen lassen, sonst laufen Cron-Syncs und Pushes doppelt (oder in einer der beiden `CRON_DISABLED=1` setzen).
+
+### Releases
+
+Versionen folgen [SemVer](https://semver.org) und entstehen mit [release-please](https://github.com/googleapis/release-please) aus den Commit-Nachrichten ([Conventional Commits](https://www.conventionalcommits.org/de/)):
+
+1. Jeder Push auf `main` aktualisiert einen offenen PR „chore(main): release x.y.z“. Er erhöht die Version in `package.json` und ergänzt `CHANGELOG.md`: `feat:` → Minor, `fix:`/`perf:` → Patch, `feat!:` bzw. `BREAKING CHANGE:` → Major (vor 1.0: Minor). `docs:`, `build:`, `chore:` usw. lösen allein kein Release aus.
+2. **Release = diesen PR mergen.** Danach legt CI den Tag `v<version>` und ein GitHub Release mit den Änderungen an, baut das Image mit den Versions-Tags und deployt es (siehe „Deployment“).
+3. Die Version steht in der Fußzeile (Link auf das Release), in `/api/health` (`version`) und als `data-release` bei Umami.
+
+Version von Hand vorgeben (z. B. für 1.0.0): leeren Commit mit `Release-As: 1.0.0` in der Nachricht auf `main` pushen. Konfiguration: `release-please-config.json`, aktuelle Version: `.release-please-manifest.json`. Den Release-PR legt der `GITHUB_TOKEN` an, deshalb laufen darauf keine CI-Checks; geprüft wird nach dem Merge auf `main`, vor dem Image-Build.
 
 Gegen eine Staging-Instanz mit Seed-Daten (Token aus deren Log): `API_BEARER_TOKEN=… bun scripts/e2e/smoke.ts --base https://staging…`. Der Test schreibt Testdaten, also **nicht gegen Produktion** laufen lassen. Der Umstieg von der früheren Next-Version ist in [`migrate-to-astro.md`](migrate-to-astro.md) beschrieben.
 
