@@ -1,11 +1,23 @@
+import { DEFAULT_LOCALE, LOCALES } from "@/i18n/locales";
+import { localizePath } from "@/i18n/path";
 import { addDays, todayBerlin } from "@/lib/dates";
 
-/** Seiten, die nach Sync, Mitternacht und Neustart vorgerendert werden */
+/**
+ * Seiten, die nach Sync, Mitternacht und Neustart vorgerendert werden: in
+ * jeder Sprache dieselben (jede ist ein eigener Cache-Eintrag), Deutsch zuerst
+ */
 function prewarmPaths(today: string = todayBerlin()): string[] {
-  return [
+  const paths = [
     "/",
     ...Array.from({ length: 8 }, (_, i) => `/day/${addDays(today, i)}`),
   ];
+  const locales = [
+    DEFAULT_LOCALE,
+    ...LOCALES.filter((locale) => locale !== DEFAULT_LOCALE),
+  ];
+  return locales.flatMap((locale) =>
+    paths.map((path) => localizePath(path, locale))
+  );
 }
 
 /**

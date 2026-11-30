@@ -1,14 +1,18 @@
 import type { APIRoute } from "astro";
 
-// Web-App-Manifest (Browser-Cache: server/index.mjs)
-export const GET: APIRoute = () =>
+// Web-App-Manifest je Sprache (/manifest.webmanifest, /en/manifest.webmanifest
+// …): Die App startet in der Sprache, in der sie installiert wurde
+// (Browser-Cache: server/index.mjs)
+export const GET: APIRoute = ({ locals: { i18n } }) =>
   Response.json(
     {
       name: "Speisly",
       short_name: "Speisly",
-      description:
-        "Speisly - Mensa-Speiseplan der Martin-Luther-Universität Halle-Wittenberg",
-      start_url: "/",
+      description: i18n.t.common.meta.manifestDescription,
+      lang: i18n.tag,
+      dir: i18n.dir,
+      id: "/",
+      start_url: i18n.href("/"),
       display: "standalone",
       background_color: "#901C4B",
       theme_color: "#000000",

@@ -20,10 +20,15 @@ import { getMealRatingStats } from "@/server/queries/ratings";
  * ausgedacht) leitet auf die aktuelle URL um. Sonst würde jeder neue
  * `v`-Wert ein teures Rendern und einen eigenen Cache-Eintrag auslösen
  * (Query-Parameter zählen zum Cache-Schlüssel).
+ *
+ * Jede Sprache hat eine eigene URL (`/en/og/meal/…`) und damit einen eigenen
+ * Cache-Eintrag mit denselben Tags; die Sprache geht auch in `v` ein.
+ * Sprachen ohne passende Schrift zeigen die Texte auf Englisch
+ * (`ogTextLocale`).
  */
 export const prerender = false;
 
-export const GET: APIRoute = async ({ params, url, cache }) => {
+export const GET: APIRoute = async ({ params, url, cache, locals }) => {
   const mealId = params.mealId ?? "";
   const meal = await findMeal(mealId);
   if (!meal) {
@@ -32,13 +37,15 @@ export const GET: APIRoute = async ({ params, url, cache }) => {
   // Bewertungen zum Schlüssel der neuesten Ausgabe
   const stats = await getMealRatingStats(meal.dishKey);
 
-  const data = mealOgData(meal, stats);
+  // Sprache aus dem Präfix (`/en/og/meal/…`, src/middleware.ts)
+  const { locale, href } = locals.i18n;
+  const data = mealOgData(meal, stats, locale);
   if (url.searchParams.get("v") !== mealOgVersion(data)) {
     // nicht cachen (kein cache.set), sonst wieder ein Eintrag je `v`
     return new Response(null, {
       status: 302,
       headers: {
-        Location: mealOgImageUrl(meal.id, data),
+        Location: href(mealOgImageUrl(meal.id, data)),
         "Cache-Control": "no-store",
       },
     });
@@ -50,7 +57,7 @@ export const GET: APIRoute = async ({ params, url, cache }) => {
   } catch (error) {
     logError({
       message: "OG image render failed",
-      ctx: { mealId, error },
+      ctx: { mealId, locale, error },
       source: "og",
     });
     return new Response(null, { status: 500 });

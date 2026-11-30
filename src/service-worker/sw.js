@@ -4,11 +4,17 @@
  *
  * Offline-Modus:
  *  - Seiten (Speisepläne, Gerichte): Network-first mit Timeout, bei
- *    fehlendem Netz die zuletzt geladene Fassung, sonst /offline
+ *    fehlendem Netz die zuletzt geladene Fassung, sonst die Offline-Seite in
+ *    der Sprache der Seite (/offline, /en/offline …)
  *  - /_astro/* (Dateinamen mit Hash): Cache-first
  *  - /img/* (Gerichtsbilder): Cache-first, begrenzt
  *  - „warm“ (Nachricht der Seite, lib/service-worker.ts): heute und die
- *    nächsten Tage samt CSS/JS vorhalten, höchstens stündlich
+ *    nächsten Tage samt CSS/JS vorhalten, höchstens stündlich, in der
+ *    Sprache der Seite (dazu ihre Offline-Seite)
+ *
+ * Sprachen: Deutsch ohne Präfix, alle anderen mit (`/en/day/…`, src/i18n).
+ * Die Regeln unten gelten für den Pfad ohne Präfix. Texte zeigt der Service
+ * Worker selbst nicht, die Benachrichtigungen kommen fertig vom Server.
  *
  * Push: zeigt Benachrichtigungen zu Favoriten (src/server/push.ts) und
  * öffnet beim Antippen den Speiseplan des Tages. Admin-Meldungen
@@ -25,7 +31,14 @@ const IMAGES = "speisly-images-v1";
 const OFFLINE = `speisly-offline-${VERSION}`;
 const KEEP = [PAGES, ASSETS, IMAGES, OFFLINE];
 
-const OFFLINE_URL = "/offline";
+/** Sprachen mit URL-Präfix (src/pages/sw.js.ts setzt sie ein) */
+const LOCALES = "__SW_LOCALES__";
+/**
+ * Offline-Seiten vorab: Deutsch (ohne sie keine Installation) und Englisch
+ * als Rückfall für Sprachen, deren Seite noch nicht im Cache liegt
+ */
+const FALLBACK_LOCALE = "en";
+const OFFLINE_PATH = "/offline";
 const MAX_PAGES = 40;
 const MAX_IMAGES = 250;
 const NETWORK_TIMEOUT_MS = 4000;
@@ -39,11 +52,36 @@ const PAGE = /^\/(?:$|day\/|meal\/|offline$|favoriten$|meine-daten$)/;
 const STATIC =
   /^\/(?:favicon\.ico|apple-touch-icon\.png|manifest\.webmanifest|icons\/)/;
 const ASSET_IN_HTML = /(?:href|src)="(\/_astro\/[^"]+)"/g;
+const LOCALE_PREFIX = /^\/([a-z]{2})(\/.*)?$/;
+
+/** `/en/day/x` → `{ locale: "en", path: "/day/x" }`, ohne Präfix Deutsch */
+function splitLocale(pathname) {
+  const match = LOCALE_PREFIX.exec(pathname);
+  if (match && LOCALES.includes(match[1])) {
+    return { locale: match[1], path: match[2] || "/" };
+  }
+  return { locale: "de", path: pathname };
+}
+
+/** Pfad in einer Sprache: `/day/x` → `/en/day/x`, `/` → `/en` */
+function localize(path, locale) {
+  if (!LOCALES.includes(locale)) {
+    return path;
+  }
+  return path === "/" ? `/${locale}` : `/${locale}${path}`;
+}
+
+const offlineUrl = (locale) => localize(OFFLINE_PATH, locale);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      await cachePage(new Request(OFFLINE_URL), OFFLINE);
+      await Promise.all([
+        cachePage(new Request(offlineUrl("de")), OFFLINE),
+        cachePage(new Request(offlineUrl(FALLBACK_LOCALE)), OFFLINE).catch(
+          () => null
+        ),
+      ]);
       await self.skipWaiting();
     })()
   );
@@ -65,7 +103,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "warm") {
-    event.waitUntil(warm());
+    const locale = String(event.data.locale ?? "de");
+    event.waitUntil(warm(LOCALES.includes(locale) ? locale : "de"));
   }
 });
 
@@ -75,7 +114,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || SKIP.test(url.pathname)) {
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+  const { path } = splitLocale(url.pathname);
+  if (SKIP.test(url.pathname) || SKIP.test(path)) {
     return;
   }
   if (request.mode === "navigate") {
@@ -84,7 +127,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request, ASSETS));
   } else if (url.pathname.startsWith("/img/")) {
     event.respondWith(cacheFirst(request, IMAGES, MAX_IMAGES));
-  } else if (STATIC.test(url.pathname)) {
+  } else if (STATIC.test(path)) {
     event.respondWith(cacheFirst(request, ASSETS));
   }
 });
@@ -92,7 +135,8 @@ self.addEventListener("fetch", (event) => {
 /** Navigation: Netz zuerst, nach Timeout oder ohne Netz aus dem Cache */
 async function page(event) {
   const { request } = event;
-  const cacheable = PAGE.test(new URL(request.url).pathname);
+  const { locale, path } = splitLocale(new URL(request.url).pathname);
+  const cacheable = PAGE.test(path);
   const network = fetch(request).then(async (response) => {
     if (cacheable && isCacheable(response)) {
       await putPage(request, response.clone());
@@ -115,13 +159,21 @@ async function page(event) {
     try {
       return await network;
     } catch {
-      return (
-        cached ??
-        (await caches.match(OFFLINE_URL, { cacheName: OFFLINE })) ??
-        Response.error()
-      );
+      return cached ?? (await offlinePage(locale)) ?? Response.error();
     }
   }
+}
+
+/** Offline-Seite in der Sprache, sonst Englisch, sonst Deutsch */
+async function offlinePage(locale) {
+  const cache = await caches.open(OFFLINE);
+  for (const candidate of [locale, FALLBACK_LOCALE, "de"]) {
+    const response = await cache.match(offlineUrl(candidate));
+    if (response) {
+      return response;
+    }
+  }
+  return;
 }
 
 function cachedToday(response) {
@@ -245,15 +297,25 @@ function nextWeekdays(count) {
 
 let warming = null;
 
-/** Speisepläne von heute und den nächsten Tagen vorhalten */
-function warm() {
+/** Speisepläne von heute und den nächsten Tagen in `locale` vorhalten */
+function warm(locale) {
   warming ??= (async () => {
     try {
+      // Offline-Seite dieser Sprache (Deutsch und Englisch liegen schon da)
+      const offline = await caches.open(OFFLINE);
+      if (!(await offline.match(offlineUrl(locale)))) {
+        await cachePage(new Request(offlineUrl(locale)), OFFLINE).catch(
+          () => null
+        );
+      }
       if (self.navigator.connection?.saveData) {
         return;
       }
       const cache = await caches.open(PAGES);
-      const urls = ["/", ...nextWeekdays(WARM_DAYS).map((d) => `/day/${d}`)];
+      const urls = [
+        "/",
+        ...nextWeekdays(WARM_DAYS).map((d) => `/day/${d}`),
+      ].map((path) => localize(path, locale));
       for (const url of urls) {
         const cached = await cache.match(url);
         const at = Number(cached?.headers.get(CACHED_AT) ?? 0);

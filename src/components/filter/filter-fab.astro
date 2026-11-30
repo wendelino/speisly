@@ -7,50 +7,52 @@
 import { ShieldBan, SlidersHorizontal } from "@lucide/astro";
 import Icon from "@/components/icons/icon.astro";
 import { INGREDIENT_ICONS } from "@/components/icons/sprite-icons";
-import { INGREDIENT_LABELS } from "@/lib/ingredients";
+import { fmt } from "@/i18n";
 
 type Props = { mensen: Mensa[] };
 const { mensen } = Astro.props;
+const { t } = Astro.locals.i18n;
+const fab = t.filter.fab;
 
 const CHIP =
-  "items-center gap-1.5 rounded-full px-3 py-2 font-semibold text-xs shadow-lift ring-1 ring-black/5 backdrop-blur-md transition-[translate,scale] hover:-translate-x-0.5 active:scale-95 animate-pop-in";
+  "items-center gap-1.5 rounded-full px-3 py-2 font-semibold text-xs shadow-lift ring-1 ring-black/5 backdrop-blur-md transition-[translate,scale] hover:-translate-x-0.5 rtl:hover:translate-x-0.5 active:scale-95 animate-pop-in";
 ---
 
 <!-- right-scroll-bar-position: Radix gleicht damit die ausgeblendete Scrollbar
      aus, solange ein Dialog offen ist -->
 <div
-  class="right-scroll-bar-position pointer-events-none fixed right-0 bottom-0 z-40 flex flex-col items-end gap-2 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+  class="right-scroll-bar-position pointer-events-none fixed end-0 bottom-0 z-40 flex flex-col items-end gap-2 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
 >
   <button
-    aria-label="Mensa-Filter entfernen"
+    aria-label={fab.removeMensen}
     class={`${CHIP} pointer-events-auto bg-card/90 text-foreground`}
     data-chip="mensen"
     type="button"
   ><span data-chip-label></span><Icon class="size-3.5 opacity-60" name="x" /></button>
   <button
-    aria-label="Allergen-Filter entfernen"
+    aria-label={fab.removeAllergens}
     class={`${CHIP} pointer-events-auto bg-rose-soft text-rose`}
     data-chip="allergens"
     type="button"
-  ><ShieldBan class="size-3.5" />Ohne <span data-chip-label></span><Icon class="size-3.5 opacity-60" name="x" /></button>
+  ><ShieldBan class="size-3.5" /><span data-chip-label></span><Icon class="size-3.5 opacity-60" name="x" /></button>
   {
     (["vegan", "veggie"] as const).map((type) => (
       <button
-        aria-label={`Filter „${INGREDIENT_LABELS[type]}“ entfernen`}
+        aria-label={fmt(fab.removeDiet, { diet: t.food.diet[type] })}
         class={`${CHIP} pointer-events-auto ib ib-${type}`}
         data-chip={type}
         type="button"
-      ><Icon class="size-3.5" name={INGREDIENT_ICONS[type]} />Nur {INGREDIENT_LABELS[type]}<Icon class="size-3.5 opacity-60" name="x" /></button>
+      ><Icon class="size-3.5" name={INGREDIENT_ICONS[type]} />{fmt(fab.onlyDiet, { diet: t.food.diet[type] })}<Icon class="size-3.5 opacity-60" name="x" /></button>
     ))
   }
   <button
     aria-haspopup="dialog"
-    class="group pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full bg-card/90 pr-5 pl-4 font-semibold text-foreground text-sm shadow-lift ring-1 ring-border outline-none backdrop-blur-md transition-[translate,scale,background-color,color] duration-200 hover:-translate-y-0.5 hover:ring-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring active:scale-95"
+    class="group pointer-events-auto inline-flex h-12 items-center gap-2 rounded-full bg-card/90 ps-4 pe-5 font-semibold text-foreground text-sm shadow-lift ring-1 ring-border outline-none backdrop-blur-md transition-[translate,scale,background-color,color] duration-200 hover:-translate-y-0.5 hover:ring-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring active:scale-95"
     data-filter-fab
     type="button"
   >
     <SlidersHorizontal class="size-[1.1rem] text-primary transition-[rotate,color] duration-300 group-hover:rotate-12" />
-    Filter
+    {fab.button}
   </button>
 </div>
 <script

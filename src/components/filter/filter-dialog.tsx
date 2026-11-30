@@ -28,7 +28,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { ALLERGENS, type AllergenCode } from "@/lib/allergens";
+import { clientI18n, count, fmt } from "@/i18n/client";
+import type { ClientMessages as Texts } from "@/i18n/client-namespaces";
+import { ALLERGEN_CODES, type AllergenCode } from "@/lib/allergens";
 import { cn } from "@/lib/utils";
 import {
   $filters,
@@ -44,27 +46,28 @@ import { useAtom } from "@/stores/use-atom";
 
 type Diet = "all" | "veggie" | "vegan";
 
+/** Ernährungsformen; Bezeichnungen aus `food.diet` und `filter.dialog` */
 const DIETS: {
   value: Diet;
-  label: string;
+  label: (t: Texts) => string;
   Icon: ComponentType<{ className?: string }>;
   tint: string;
 }[] = [
   {
     value: "all",
-    label: "Alles",
+    label: (t) => t.filter.dialog.dietAll,
     Icon: Utensils,
     tint: "text-primary",
   },
   {
     value: "veggie",
-    label: "Vegetarisch",
+    label: (t) => t.food.diet.veggie,
     Icon: EggFried,
     tint: "text-sun",
   },
   {
     value: "vegan",
-    label: "Vegan",
+    label: (t) => t.food.diet.vegan,
     Icon: Leaf,
     tint: "text-mint",
   },
@@ -72,13 +75,13 @@ const DIETS: {
 
 const SORTS: {
   value: SortMode;
-  label: string;
+  key: keyof Texts["filter"]["dialog"]["sorts"];
   Icon: ComponentType<{ className?: string }>;
 }[] = [
-  { value: "default", label: "Standard", Icon: ArrowUpDown },
-  { value: "price-asc", label: "Günstigste zuerst", Icon: ArrowUpNarrowWide },
-  { value: "price-desc", label: "Teuerste zuerst", Icon: ArrowDownWideNarrow },
-  { value: "rating", label: "Beste Bewertung", Icon: Star },
+  { value: "default", key: "default", Icon: ArrowUpDown },
+  { value: "price-asc", key: "priceAsc", Icon: ArrowUpNarrowWide },
+  { value: "price-desc", key: "priceDesc", Icon: ArrowDownWideNarrow },
+  { value: "rating", key: "rating", Icon: Star },
 ];
 
 /**
@@ -94,11 +97,12 @@ function DietAndSort({
   onDiet: (value: Diet) => void;
   sort: SortMode;
 }) {
+  const { t } = clientI18n();
   return (
     <section className="grid grid-cols-2 gap-3">
       <div className="min-w-0 space-y-2">
         <h3 className="font-display font-semibold text-sm" id="diet-label">
-          Ernährung
+          {t.filter.dialog.diet}
         </h3>
         <Select onValueChange={(value) => onDiet(value as Diet)} value={diet}>
           <SelectTrigger
@@ -111,7 +115,7 @@ function DietAndSort({
             {DIETS.map(({ value, label, Icon, tint }) => (
               <SelectItem key={value} value={value}>
                 <Icon className={cn("size-4 shrink-0", tint)} />
-                {label}
+                {label(t)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -119,7 +123,7 @@ function DietAndSort({
       </div>
       <div className="min-w-0 space-y-2">
         <h3 className="font-display font-semibold text-sm" id="sort-label">
-          Sortierung
+          {t.filter.dialog.sort}
         </h3>
         <Select
           onValueChange={(value) => setSort(value as SortMode)}
@@ -132,10 +136,10 @@ function DietAndSort({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {SORTS.map(({ value, label, Icon }) => (
+            {SORTS.map(({ value, key, Icon }) => (
               <SelectItem key={value} value={value}>
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
-                {label}
+                {t.filter.dialog.sorts[key]}
               </SelectItem>
             ))}
           </SelectContent>
@@ -150,9 +154,11 @@ function DietAndSort({
  * die Kopfzeile fasst die Auswahl zusammen.
  */
 function AllergenSection({ hidden }: { hidden: AllergenCode[] }) {
+  const { t } = clientI18n();
+  const a = t.filter.dialog.allergens;
   const [expanded, setExpanded] = useState(hidden.length > 0);
-  const labels = ALLERGENS.filter((a) => hidden.includes(a.code)).map(
-    (a) => a.label
+  const labels = ALLERGEN_CODES.filter((code) => hidden.includes(code)).map(
+    (code) => t.food.allergens[code].label
   );
   const toggle = (code: AllergenCode) =>
     setHiddenAllergens(
@@ -166,7 +172,7 @@ function AllergenSection({ hidden }: { hidden: AllergenCode[] }) {
       <button
         aria-controls="allergen-list"
         aria-expanded={expanded}
-        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none transition-colors hover:bg-card/70 focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start outline-none transition-colors hover:bg-card/70 focus-visible:ring-[3px] focus-visible:ring-ring"
         onClick={() => setExpanded((v) => !v)}
         type="button"
       >
@@ -182,12 +188,12 @@ function AllergenSection({ hidden }: { hidden: AllergenCode[] }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-display font-semibold text-sm">
-            Allergene ausblenden
+            {a.title}
           </span>
           <span className="block truncate text-muted-foreground text-xs">
             {labels.length === 0
-              ? "Nichts ausgeblendet"
-              : `Ohne ${labels.join(", ")}`}
+              ? a.none
+              : fmt(a.without, { list: labels.join(a.separator) })}
           </span>
         </span>
         <ChevronDown
@@ -200,20 +206,18 @@ function AllergenSection({ hidden }: { hidden: AllergenCode[] }) {
       {expanded ? (
         <div className="space-y-2 p-1.5 pt-2" id="allergen-list">
           <p className="px-1 text-muted-foreground text-xs leading-relaxed">
-            Gerichte, die eines der gewählten Allergene enthalten, verschwinden
-            aus dem Speiseplan. Grundlage sind die Angaben des Studentenwerks,
-            ohne Gewähr: Der Filter ist keine Garantie. Frag im Zweifel in der
-            Mensa nach.
+            {a.disclaimer}
           </p>
           <ul className="grid grid-cols-2 gap-1.5">
-            {ALLERGENS.map(({ code, label, hint }) => {
+            {ALLERGEN_CODES.map((code) => {
+              const { label, hint } = t.food.allergens[code];
               const checked = hidden.includes(code);
               return (
                 <li key={code}>
                   <button
                     aria-pressed={checked}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left outline-none ring-1 transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98]",
+                      "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-start outline-none ring-1 transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98]",
                       checked
                         ? "bg-rose-soft text-rose ring-rose/30"
                         : "bg-card text-foreground ring-transparent hover:bg-accent"
@@ -257,7 +261,7 @@ function AllergenSection({ hidden }: { hidden: AllergenCode[] }) {
               size="sm"
               variant="outline"
             >
-              Allergene zurücksetzen
+              {a.reset}
             </Button>
           ) : null}
         </div>
@@ -271,6 +275,8 @@ function AllergenSection({ hidden }: { hidden: AllergenCode[] }) {
  * wenn jemand den Filter-Button benutzt (filter-fab.astro).
  */
 export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
+  const { t, locale } = clientI18n();
+  const d = t.filter.dialog;
   const { selectedMensen, showVeggie, showVegan, hiddenAllergens, sort } =
     useAtom($filters);
   const open = useAtom($filterDialogOpen);
@@ -293,10 +299,8 @@ export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
     <Drawer onOpenChange={(v) => $filterDialogOpen.set(v)} open={open}>
       <DrawerContent returnFocus="[data-filter-fab]">
         <DrawerHeader>
-          <DrawerTitle>Filter</DrawerTitle>
-          <DrawerDescription>
-            Wähle Ernährungsform, Allergene, Sortierung und Lieblingsmensen.
-          </DrawerDescription>
+          <DrawerTitle>{d.title}</DrawerTitle>
+          <DrawerDescription>{d.description}</DrawerDescription>
         </DrawerHeader>
         <DrawerBody className="space-y-6">
           <DietAndSort
@@ -309,11 +313,13 @@ export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
 
           <section className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="font-display font-semibold text-sm">Mensen</h3>
+              <h3 className="font-display font-semibold text-sm">
+                {d.mensen.title}
+              </h3>
               <p className="text-muted-foreground text-xs">
                 {selectedMensen.length === 0
-                  ? "Keine Auswahl = alle Mensen"
-                  : `${selectedMensen.length} ausgewählt`}
+                  ? d.mensen.none
+                  : count(d.mensen.selected, selectedMensen.length, locale)}
               </p>
             </div>
             <ul className="space-y-1.5 rounded-2xl bg-muted/60 p-1.5">
@@ -346,7 +352,7 @@ export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
                 size="sm"
                 variant="outline"
               >
-                Alle auswählen
+                {d.mensen.selectAll}
               </Button>
               <Button
                 className="flex-1"
@@ -354,7 +360,7 @@ export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
                 size="sm"
                 variant="outline"
               >
-                Alle abwählen
+                {d.mensen.deselectAll}
               </Button>
             </div>
           </section>

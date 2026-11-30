@@ -9,7 +9,7 @@ import StatusBadge from "@/components/admin/status-badge.astro";
 import Card from "@/components/ui/card.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
 import { formatBytes, formatDateTime, formatDuration } from "@/lib/admin-format";
-import { formatDay } from "@/lib/format";
+import { formatDayDe } from "@/lib/format";
 import { getSyncRun } from "@/server/queries/admin";
 import { listRunDishTexts } from "@/server/queries/admin-dishes";
 
@@ -71,7 +71,7 @@ const facts = [
         {removals.map((r) => (
           <li>
             <a class="text-primary underline-offset-4 hover:underline" href={`/admin/change/${r.id}`}>
-              {formatDay(r.date, "EEE, dd.MM.yy")}
+              {formatDayDe(r.date, "EEE, dd.MM.yy")}
             </a>{" "}
             · {r.mensaName ?? "Mensa unbekannt"} ·{" "}
             <a class="text-primary underline-offset-4 hover:underline" href={`/admin/meal/${r.mealId}`}>

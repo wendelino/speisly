@@ -373,6 +373,8 @@ export const pushSubscription = pgTable("push_subscription", {
     .default([]),
   /** Tag (`YYYY-MM-DD`), für den zuletzt benachrichtigt wurde (keine Doppelten) */
   lastNotifiedFor: date("last_notified_for"),
+  /** Sprache der Seite beim Abonnieren (src/i18n), darin kommen die Texte */
+  locale: varchar("locale", { length: 8 }).notNull().default("de"),
   ...timeStampUtils,
 });
 

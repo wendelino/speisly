@@ -148,6 +148,13 @@
       "when": 1796013056192,
       "tag": "0020_dish_text",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796017510069,
+      "tag": "0021_push_locale",
+      "breakpoints": true
     }
   ]
 }

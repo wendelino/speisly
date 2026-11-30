@@ -81,6 +81,8 @@ declare namespace App {
   interface Locals {
     /** angemeldeter Admin (src/middleware.ts), nur unter /admin gesetzt */
     admin?: import("@/server/admin-auth").AdminSession;
+    /** Sprache der Anfrage und ihre Texte (src/middleware.ts, src/i18n) */
+    i18n: import("@/i18n").I18n;
   }
 }
 

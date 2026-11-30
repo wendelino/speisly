@@ -6,11 +6,12 @@ import Chip from "@/components/ui/chip.astro";
 
 type Props = { mensen: Mensa[] };
 const { mensen } = Astro.props;
+const { t } = Astro.locals.i18n;
 ---
 
 {
   mensen.length > 1 && (
-    <nav aria-label="Zu Mensa springen" data-mensa-nav>
+    <nav aria-label={t.plan.mensaNav} data-mensa-nav>
       <ul class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6">
         {mensen.map((mensa) => (
           <li data-mensa-id={mensa.id} data-mensa-jump>

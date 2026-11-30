@@ -1,6 +1,7 @@
 import { Cookie } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { clientI18n } from "@/i18n/client";
 import { type ConsentState, readConsent } from "@/lib/cookies";
 import { ConsentDialog } from "./consent-dialog";
 
@@ -29,21 +30,18 @@ export function ConsentProvider({ children }: { children: ReactNode }) {
 }
 
 function ConsentRequired({ onReset }: { onReset: () => void }) {
+  const r = clientI18n().t.consent.required;
   return (
     <div className="w-full space-y-5 text-center">
       <div className="mx-auto inline-flex size-16 rotate-6 items-center justify-center rounded-blob bg-rose-soft text-rose">
         <Cookie className="size-8" />
       </div>
       <div className="space-y-1.5">
-        <h2 className="font-bold font-display text-xl">
-          Zustimmung erforderlich
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          Um Gerichte zu bewerten, brauchen wir deine Zustimmung für Cookies.
-        </p>
+        <h2 className="font-bold font-display text-xl">{r.title}</h2>
+        <p className="text-muted-foreground text-sm">{r.text}</p>
       </div>
       <Button className="w-full" onClick={onReset}>
-        Cookie-Einstellungen öffnen
+        {r.open}
       </Button>
     </div>
   );

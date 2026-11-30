@@ -18,89 +18,85 @@ import BackLayout from "@/layouts/back-layout.astro";
 import { cn } from "@/lib/utils";
 import { staticPolicy } from "@/server/cache-policy";
 
+const { t, href } = Astro.locals.i18n;
+const m = t.pages.myData;
 const outline = buttonVariants({ variant: "outline", size: "sm" });
 const destructive = buttonVariants({ variant: "destructive", size: "sm" });
 
 Astro.cache.set(staticPolicy());
 ---
 
-<BackLayout
-  description="Deine Bewertungen, Kommentare, Likes und Favoriten bei Speisly – ansehen, exportieren oder löschen."
-  title="Meine Daten"
->
+<BackLayout description={m.description} title={m.title}>
   <PageHeader
-    intro="Alles, was Speisly zu diesem Browser gespeichert hat. Ein Konto gibt es nicht: Wir erkennen dich nur an einem Cookie."
-    title="Meine Daten"
+    intro={m.intro}
+    title={m.heading}
     tone="sky"
   >
     <CircleUserRound slot="icon" />
   </PageHeader>
 
-  <div class="space-y-6">
+  <div class="space-y-6" data-my-data data-texts={JSON.stringify(m.script)}>
     <a
       class="flex items-center gap-4 rounded-3xl bg-card p-5 shadow-soft ring-1 ring-border/70 outline-none transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-lift focus-visible:ring-[3px] focus-visible:ring-ring sm:p-6"
-      href="/favoriten"
+      href={href("/favoriten")}
     >
       <span class="grid size-10 shrink-0 place-items-center rounded-full bg-rose-soft text-rose">
         <Heart class="size-5" />
       </span>
       <span class="min-w-0 flex-1">
-        <span class="block font-display font-semibold">Favoriten & Benachrichtigungen</span>
+        <span class="block font-display font-semibold">{m.favoritesTitle}</span>
         <span class="block text-muted-foreground text-sm" data-favorites-count>
-          Deine gemerkten Gerichte
+          {m.favoritesHint}
         </span>
       </span>
-      <ChevronRight class="size-5 shrink-0 text-muted-foreground" />
+      <ChevronRight class="size-5 shrink-0 text-muted-foreground rtl:-scale-x-100" />
     </a>
 
     <section aria-labelledby="my-ratings">
-      <h2 class="mb-3 font-display font-semibold text-lg" id="my-ratings">Bewertungen</h2>
+      <h2 class="mb-3 font-display font-semibold text-lg" id="my-ratings">{m.ratings}</h2>
       <div aria-busy="true" aria-live="polite" data-ratings>
-        <p class="text-center text-muted-foreground text-sm">Lade deine Daten…</p>
+        <p class="text-center text-muted-foreground text-sm">{m.loading}</p>
       </div>
     </section>
 
     <section aria-labelledby="my-likes" data-likes-section hidden>
-      <h2 class="mb-3 font-display font-semibold text-lg" id="my-likes">„Gefällt mir“</h2>
+      <h2 class="mb-3 font-display font-semibold text-lg" id="my-likes">{m.likes}</h2>
       <ul class="divide-y divide-border/70 rounded-2xl bg-card px-4 shadow-soft ring-1 ring-border/60" data-likes></ul>
     </section>
 
     <Card>
-      <h2 class="font-display font-semibold">Daten exportieren</h2>
+      <h2 class="font-display font-semibold">{m.exportTitle}</h2>
       <p class="mt-1 text-muted-foreground text-sm">
-        Lädt alles oben Gezeigte als JSON-Datei herunter, inklusive deiner Favoriten.
+        {m.exportText}
       </p>
       <button class={cn(outline, "mt-4")} data-export type="button">
         <Download class="size-4" />
-        Als JSON herunterladen
+        {m.exportButton}
       </button>
     </Card>
 
     <Card class="ring-destructive/30">
-      <h2 class="font-display font-semibold">Alle meine Daten löschen</h2>
+      <h2 class="font-display font-semibold">{m.deleteTitle}</h2>
       <p class="mt-1 text-muted-foreground text-sm">
-        Löscht deine Bewertungen und Kommentare, deine Likes, deine Favoriten
-        und die Benachrichtigungen auf diesem Gerät. Das lässt sich nicht
-        rückgängig machen.
+        {m.deleteText}
       </p>
       <div class="mt-4 flex flex-wrap items-center gap-2">
         <button class={outline} data-delete-all type="button">
           <Trash2 class="size-4" />
-          Alles löschen
+          {m.deleteAll}
         </button>
         <button class={destructive} data-delete-confirm hidden type="button">
-          Ja, endgültig löschen
+          {m.deleteConfirm}
         </button>
         <button class={buttonVariants({ variant: "ghost", size: "sm" })} data-delete-cancel hidden type="button">
-          Abbrechen
+          {m.cancel}
         </button>
       </div>
       <p aria-live="polite" class="mt-3 text-sm empty:hidden" data-delete-status></p>
     </Card>
 
     <p class="px-1 text-muted-foreground text-xs leading-relaxed" data-since>
-      Deine Daten hängen an diesem Browser. In einem anderen Browser, im
-      privaten Fenster oder nach dem Löschen der Cookies startest du ohne sie.
+      {m.browserNote}
     </p>
   </div>
 
@@ -121,9 +117,9 @@ Astro.cache.set(staticPolicy());
         <p class="whitespace-pre-line break-words text-sm leading-relaxed" data-comment></p>
       </div>
       <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
-        <a class={buttonVariants({ variant: "ghost", size: "sm" })} data-edit>Bearbeiten</a>
+        <a class={buttonVariants({ variant: "ghost", size: "sm" })} data-edit>{m.edit}</a>
         <button class={buttonVariants({ variant: "ghost", size: "sm" })} data-remove type="button">
-          Löschen
+          {m.remove}
         </button>
       </div>
     </li>
@@ -132,16 +128,24 @@ Astro.cache.set(staticPolicy());
 
 <script>
   import { actions } from "astro:actions";
+  import { clientI18n, count, fmt, formatNumber } from "@/i18n/client";
+  import type { Messages } from "@/i18n/types";
   import { clearFavorites, readFavorites } from "@/lib/favorites";
   import { migrateFavorites } from "@/lib/favorites-migrate";
   import { disablePush } from "@/lib/push-client";
+  import { formatDay } from "@/lib/format";
   import type { MyData, MyRating } from "@/server/my-data";
 
+  const { t, href: localHref, locale } = clientI18n();
+  const s: Messages["pages"]["myData"]["script"] = JSON.parse(
+    document.querySelector<HTMLElement>("[data-my-data]")?.dataset.texts ?? "{}"
+  );
+
   const STATUS: Record<string, { label: string; className: string }> = {
-    pending: { label: "Wird geprüft", className: "bg-sun-soft text-sun" },
-    approved: { label: "Veröffentlicht", className: "bg-mint-soft text-mint" },
+    pending: { label: s.status.pending, className: "bg-sun-soft text-sun" },
+    approved: { label: s.status.approved, className: "bg-mint-soft text-mint" },
     rejected: {
-      label: "Nicht veröffentlicht",
+      label: s.status.rejected,
       className: "bg-rose-soft text-rose",
     },
   };
@@ -153,13 +157,8 @@ Astro.cache.set(staticPolicy());
   let current: MyData | null = null;
 
   const dateText = (iso: string) =>
-    new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("de-DE", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-  const stars = (value: number) => value.toLocaleString("de-DE");
+    formatDay(iso.slice(0, 10), "dayMonthShortYear", locale);
+  const stars = (value: number) => formatNumber(value, locale);
 
   function message(text: string) {
     if (!ratingsBox) {
@@ -175,12 +174,10 @@ Astro.cache.set(staticPolicy());
 
   function showFavorites() {
     const label = document.querySelector("[data-favorites-count]");
-    const count = readFavorites().length;
+    const n = readFavorites().length;
     if (label) {
       label.textContent =
-        count === 0
-          ? "Noch keine Gerichte gemerkt"
-          : `${count} ${count === 1 ? "Gericht" : "Gerichte"} gemerkt`;
+        n === 0 ? s.noFavorites : count(s.favoritesCount, n, locale);
     }
   }
 
@@ -193,9 +190,11 @@ Astro.cache.set(staticPolicy());
     }
     // ohne Ausgabe (vom Sync entfernt) nur die Detailseite: löschen ja,
     // bearbeiten erst wieder, wenn es das Gericht erneut gibt
-    const href = rating.mensaMealId
-      ? `/meal/${rating.mealId}?mmid=${rating.mensaMealId}`
-      : `/meal/${rating.mealId}`;
+    const href = localHref(
+      rating.mensaMealId
+        ? `/meal/${rating.mealId}?mmid=${rating.mensaMealId}`
+        : `/meal/${rating.mealId}`
+    );
     const link = item.querySelector<HTMLAnchorElement>("[data-link]");
     const edit = item.querySelector<HTMLAnchorElement>("[data-edit]");
     if (link) {
@@ -203,7 +202,7 @@ Astro.cache.set(staticPolicy());
     }
     if (edit && rating.mensaMealId) {
       edit.href = href;
-      edit.setAttribute("aria-label", `${rating.mealName}: Bewertung bearbeiten`);
+      edit.setAttribute("aria-label", fmt(s.editLabel, { meal: rating.mealName }));
     } else {
       edit?.remove();
     }
@@ -223,7 +222,7 @@ Astro.cache.set(staticPolicy());
         box.hidden = false;
         status.textContent =
           rating.commentStatus === "approved" && rating.likes > 0
-            ? `${info.label} · ${rating.likes} „Gefällt mir“`
+            ? count(s.statusLikes, rating.likes, locale, { status: info.label })
             : info.label;
         status.classList.add(...info.className.split(" "));
       }
@@ -231,12 +230,12 @@ Astro.cache.set(staticPolicy());
     }
 
     const remove = item.querySelector<HTMLButtonElement>("[data-remove]");
-    remove?.setAttribute("aria-label", `${rating.mealName}: Bewertung löschen`);
+    remove?.setAttribute("aria-label", fmt(s.removeLabel, { meal: rating.mealName }));
     remove?.addEventListener("click", async () => {
       // zweiter Klick bestätigt
       if (remove.dataset.armed !== "true") {
         remove.dataset.armed = "true";
-        remove.textContent = "Wirklich löschen?";
+        remove.textContent = s.confirmRemove;
         return;
       }
       remove.disabled = true;
@@ -245,7 +244,7 @@ Astro.cache.set(staticPolicy());
       });
       if (error || !data?.success) {
         remove.disabled = false;
-        remove.textContent = data?.message ?? "Fehler – nochmal?";
+        remove.textContent = data?.message ?? s.retry;
         return;
       }
       if (current) {
@@ -253,7 +252,7 @@ Astro.cache.set(staticPolicy());
       }
       item.remove();
       if (current?.ratings.length === 0) {
-        message("Du hast noch nichts bewertet.");
+        message(s.noRatings);
       }
     });
     return item;
@@ -272,7 +271,7 @@ Astro.cache.set(staticPolicy());
         li.className = "flex items-center justify-between gap-3 py-2.5 text-sm";
         const a = document.createElement("a");
         a.className = "min-w-0 truncate font-medium hover:underline";
-        a.href = `/meal/${like.mealId}`;
+        a.href = localHref(`/meal/${like.mealId}`);
         a.textContent = like.mealName;
         const time = document.createElement("span");
         time.className = "shrink-0 text-muted-foreground text-xs";
@@ -292,13 +291,13 @@ Astro.cache.set(staticPolicy());
       message(
         error.code === "TOO_MANY_REQUESTS"
           ? error.message
-          : "Deine Daten konnten nicht geladen werden. Bist du online?"
+          : s.loadFailed
       );
       return;
     }
     current = data;
     if (!data || data.ratings.length === 0) {
-      message("Du hast noch nichts bewertet.");
+      message(s.noRatings);
     } else if (ratingsBox) {
       const list = document.createElement("ul");
       list.className = "space-y-3";
@@ -314,15 +313,14 @@ Astro.cache.set(staticPolicy());
     renderLikes(data?.likes ?? []);
     const since = document.querySelector("[data-since]");
     if (data && since) {
-      since.prepend(`Gespeichert seit ${dateText(data.since)}. `);
+      since.prepend(`${fmt(s.since, { date: dateText(data.since) })} `);
     }
   }
 
   document.querySelector("[data-export]")?.addEventListener("click", () => {
     const payload = {
       exportiertAm: new Date().toISOString(),
-      hinweis:
-        "Daten, die Speisly zur pseudonymen Kennung dieses Browsers gespeichert hat.",
+      hinweis: s.exportNote,
       gespeichertSeit: current?.since ?? null,
       bewertungen: current?.ratings ?? [],
       gefaelltMir: current?.likes ?? [],
@@ -365,19 +363,19 @@ Astro.cache.set(staticPolicy());
     if (error || !data?.success) {
       confirmButton.disabled = false;
       status.textContent =
-        data?.message ?? "Das hat nicht geklappt. Bitte versuch es später noch einmal.";
+        data?.message ?? t.errors.failedLater;
       return;
     }
     // Daten auf diesem Gerät
     await disablePush().catch(() => false);
     clearFavorites();
     current = null;
-    message("Du hast noch nichts bewertet.");
+    message(s.noRatings);
     renderLikes([]);
     showFavorites();
     arm(false);
     confirmButton.disabled = false;
-    status.textContent = "Alles gelöscht.";
+    status.textContent = s.deleted;
   });
 
   load();

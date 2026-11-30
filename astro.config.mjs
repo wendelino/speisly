@@ -4,6 +4,7 @@ import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, fontProviders, memoryCache } from "astro/config";
 import { envSchema } from "./env-schema.mjs";
+import { localizedRoutes } from "./src/i18n/integration.mjs";
 
 /**
  * Kennung dieses Builds (Service-Worker-Version, src/pages/sw.js.ts). Die
@@ -24,7 +25,8 @@ export default defineConfig({
   // mit der Request-URL, die hinter dem Proxy http:// und der Host aus SITE_URL ist, und
   // lehnt deshalb jedes Formular ab (src/server/origin-check.ts)
   security: { checkOrigin: false },
-  integrations: [react()],
+  // Sprachen: Deutsch ohne Präfix, alle anderen mit (src/i18n/integration.mjs)
+  integrations: [react(), localizedRoutes()],
   // Route Cache: gerenderte Seiten und Server Islands liegen im Speicher des
   // Server-Prozesses (Cache-HIT = kein Render, keine DB). TTLs und Tags setzen
   // die Seiten selbst (src/server/cache-policy.ts); invalidiert wird gezielt

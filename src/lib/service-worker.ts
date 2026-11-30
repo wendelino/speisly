@@ -1,3 +1,5 @@
+import { clientI18n } from "@/i18n/client";
+
 /**
  * Registriert den Service Worker (/sw.js aus src/service-worker/sw.js:
  * Offline-Modus und Push-Benachrichtigungen). Im Dev-Server nicht automatisch, damit kein
@@ -26,8 +28,12 @@ export function bootServiceWorker(): void {
   }
   const start = async () => {
     const registration = await registerServiceWorker();
-    // heute und die nächsten Tage für offline vorhalten (sw.js „warm“)
-    registration?.active?.postMessage({ type: "warm" });
+    // heute und die nächsten Tage für offline vorhalten (sw.js „warm“), in
+    // der Sprache dieser Seite samt ihrer Offline-Seite
+    registration?.active?.postMessage({
+      type: "warm",
+      locale: clientI18n().locale,
+    });
   };
   if (document.readyState === "complete") {
     start();

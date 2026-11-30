@@ -1,0 +1,24 @@
+---
+// <link rel="alternate" hreflang> und canonical: dieselbe Seite in allen
+// Sprachen (Rechtstexte nur Deutsch und Englisch, i18n/locales.ts)
+import { SITE_URL } from "astro:env/server";
+import { DEFAULT_LOCALE, LOCALE_INFO, LOCALES, localizePath, splitLocale } from "@/i18n";
+import { isLegalPath } from "@/i18n/path";
+import { LEGAL_LOCALES } from "@/i18n/locales";
+
+const { path } = splitLocale(Astro.url.pathname);
+// nur Parameter, die den Inhalt bestimmen (wie der Cache-Key, astro.config.mjs)
+const mmid = Astro.url.searchParams.get("mmid");
+const search = mmid ? `?mmid=${encodeURIComponent(mmid)}` : "";
+const locales = isLegalPath(path) ? LEGAL_LOCALES : LOCALES;
+const absolute = (locale: (typeof LOCALES)[number]) =>
+  new URL(localizePath(path, locale) + search, SITE_URL).href;
+---
+
+<link href={absolute(Astro.locals.i18n.locale)} rel="canonical">
+{
+  locales.map((locale) => (
+    <link href={absolute(locale)} hreflang={LOCALE_INFO[locale].tag} rel="alternate" />
+  ))
+}
+<link href={absolute(DEFAULT_LOCALE)} hreflang="x-default" rel="alternate">

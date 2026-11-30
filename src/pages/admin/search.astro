@@ -7,7 +7,7 @@ import Badge from "@/components/ui/badge.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
 import { FIELD_LABEL, formatDateTime, STATUS_LABEL, STATUS_TONE } from "@/lib/admin-format";
 import { toIsoDay } from "@/lib/dates";
-import { formatDay } from "@/lib/format";
+import { formatDayDe } from "@/lib/format";
 import { searchById } from "@/server/queries/admin";
 
 export const prerender = false;
@@ -17,7 +17,7 @@ const result = query ? await searchById(query) : null;
 const total = result ? Object.values(result).reduce((sum, rows) => sum + rows.length, 0) : 0;
 
 const day = (date: Date | string) =>
-  formatDay(typeof date === "string" ? date : toIsoDay(date), "EEE, dd.MM.yy");
+  formatDayDe(typeof date === "string" ? date : toIsoDay(date), "EEE, dd.MM.yy");
 const LINK = "text-primary underline-offset-4 hover:underline";
 const ITEM = "rounded-2xl bg-card p-4 shadow-soft ring-1 ring-border/70";
 const HEADING = "mb-3 font-bold font-display text-xl";

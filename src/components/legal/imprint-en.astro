@@ -1,0 +1,38 @@
+---
+// Impressum, englische Übersetzung. Verbindlich ist die deutsche Fassung
+// (imprint-de.astro); Änderungen dort hier nachziehen.
+const { href } = Astro.locals.i18n;
+---
+
+<p class="muted">
+  This is a translation; in case of doubt the{" "}
+  <a href="/impressum" hreflang="de" lang="de">German version</a> prevails.
+</p>
+<section>
+  <h2>Contact</h2>
+  <p>
+    You can reach us using the contact form on this page. Please include your
+    email address so that we can reply to you.
+  </p>
+</section>
+<section>
+  <h2>Point of contact under the Digital Services Act</h2>
+  <p>
+    The contact form is our single point of contact for the authorities of
+    the EU Member States, the European Commission and the European Board for
+    Digital Services (Art. 11 DSA) as well as for users (Art. 12 DSA). You can
+    write to us in German or English.
+  </p>
+  <p>
+    The quickest way to report illegal or inappropriate comments is directly
+    on the comment via “Report”. The comment is then hidden immediately until
+    we have reviewed it.
+  </p>
+</section>
+<section>
+  <h2>Data protection</h2>
+  <p>
+    How we handle your data is described in our{" "}
+    <a href={href("/datenschutz")}>privacy policy</a>.
+  </p>
+</section>

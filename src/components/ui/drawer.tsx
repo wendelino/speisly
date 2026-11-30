@@ -31,6 +31,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { clientI18n } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -324,11 +325,11 @@ function DrawerContent({
                 </div>
                 {showCloseButton ? (
                   <DialogClose
-                    className="absolute top-4 right-4 inline-flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring sm:top-5 sm:right-5 [&_svg]:size-4"
+                    className="absolute end-4 top-4 inline-flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring sm:end-5 sm:top-5 [&_svg]:size-4"
                     data-slot="drawer-close"
                   >
                     <XIcon />
-                    <span className="sr-only">Schließen</span>
+                    <span className="sr-only">{clientI18n().t.ui.close}</span>
                   </DialogClose>
                 ) : null}
               </m.div>
@@ -344,7 +345,7 @@ function DrawerHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-col gap-1.5 pr-10 text-left",
+        "flex shrink-0 flex-col gap-1.5 pe-10 text-start",
         className
       )}
       data-slot="drawer-header"

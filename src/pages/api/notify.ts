@@ -1,14 +1,13 @@
 import { API_BEARER_TOKEN } from "astro:env/server";
 import type { APIRoute } from "astro";
 import { addDays, isIsoDay, todayBerlin } from "@/lib/dates";
-import { formatDay } from "@/lib/format";
 import { logError } from "@/server/log";
 import { notifyFavorites } from "@/server/push";
 import { authorized } from "@/server/sync-endpoint";
 
 /**
  * Push-Benachrichtigungen für Favoriten (src/server/push.ts), abends per Cron
- * (server/cron.mjs, Scope „notify“).
+ * (server/cron.mjs, Scope „notify“). Jedes Abo in seiner Sprache.
  *
  *   POST /api/notify            für morgen
  *   POST /api/notify?day=YYYY-MM-DD
@@ -27,8 +26,9 @@ export const POST: APIRoute = async ({ request, url }) => {
     return Response.json({ error: "Invalid day" }, { status: 400 });
   }
   try {
-    const label = day === tomorrow ? "Morgen" : `Am ${formatDay(day, "EEEE")}`;
-    return Response.json(await notifyFavorites(day, label));
+    return Response.json(
+      await notifyFavorites(day, { tomorrow: day === tomorrow })
+    );
   } catch (error) {
     logError({
       message: "Favorite notifications failed",

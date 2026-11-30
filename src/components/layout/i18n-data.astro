@@ -1,0 +1,14 @@
+---
+// Texte für Scripts im Browser (i18n/client.ts): Sprache und die Namespaces
+// aus i18n/client-namespaces.ts als JSON
+import { clientMessages } from "@/i18n";
+import { I18N_DATA_ID } from "@/i18n/client";
+
+const { locale } = Astro.locals.i18n;
+const json = JSON.stringify({ locale, t: clientMessages(locale) }).replaceAll(
+  "<",
+  "\\u003c"
+);
+---
+
+<script id={I18N_DATA_ID} is:inline set:html={json} type="application/json" />

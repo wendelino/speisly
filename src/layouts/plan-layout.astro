@@ -7,7 +7,8 @@ import DaySwipe from "@/components/day/day-swipe.astro";
 import MealList from "@/components/meal/meal-list.astro";
 import PlanToolbar from "@/components/meal/plan-toolbar.astro";
 import { favoritesBoot } from "@/lib/favorites";
-import { filterBoot } from "@/lib/filters/boot";
+import { fmt } from "@/i18n";
+import { filterBoot, filterBootTexts } from "@/lib/filters/boot";
 import { formatLongDay } from "@/lib/format";
 import BaseLayout from "./base-layout.astro";
 
@@ -21,20 +22,25 @@ type Props = {
 };
 
 const { date, today, groups, mensen } = Astro.props;
-const dayLabel = formatLongDay(date);
-const filterScript = `(${filterBoot.toString()})(${mensen.length});`;
+const { t, locale } = Astro.locals.i18n;
+const dayLabel = formatLongDay(date, locale);
+const filterTexts = JSON.stringify(filterBootTexts(Astro.locals.i18n)).replaceAll(
+  "<",
+  "\\u003c"
+);
+const filterScript = `(${filterBoot.toString()})(${mensen.length},${filterTexts});`;
 const favoritesScript = `(${favoritesBoot.toString()})();`;
 // nach einem Wisch (day-swipe.astro) vor dem ersten Paint die Richtung der
 // Enter-Animation setzen
 const swipeEnterScript = `try{var d=sessionStorage.getItem("speisly-swipe");if(d){sessionStorage.removeItem("speisly-swipe");document.documentElement.dataset.swipeEnter=d}}catch(e){}`;
 ---
 
-<BaseLayout mealAssets title={date === today ? undefined : `Speiseplan ${dayLabel}`}>
+<BaseLayout mealAssets title={date === today ? undefined : fmt(t.plan.title, { day: dayLabel })}>
   <script is:inline set:html={filterScript} slot="head" />
   <script is:inline set:html={favoritesScript} slot="head" />
   <script is:inline set:html={swipeEnterScript} slot="head" />
   <main class="overflow-x-clip">
-    <h1 class="sr-only">{`Speiseplan für ${dayLabel}`}</h1>
+    <h1 class="sr-only">{fmt(t.plan.heading, { day: dayLabel })}</h1>
     <PlanToolbar date={date} mensen={groups} today={today} />
     <div class="relative">
       <div data-swipe-surface>

@@ -8,6 +8,7 @@ type Props = {
   vt?: boolean;
 };
 const { cents, vt = false } = Astro.props;
+const { locale } = Astro.locals.i18n;
 ---
 
-<span class="m-price" data-vt={vt ? "price" : undefined}>{formatEuro(cents)}<small class="text-[0.75em]">€</small></span>
+<span class="m-price" data-vt={vt ? "price" : undefined}>{formatEuro(cents, locale)}<small class="text-[0.75em]">€</small></span>

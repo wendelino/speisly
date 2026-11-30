@@ -1,0 +1,1 @@
+ALTER TABLE "push_subscription" ADD COLUMN "locale" varchar(8) DEFAULT 'de' NOT NULL;

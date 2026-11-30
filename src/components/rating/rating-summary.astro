@@ -10,7 +10,8 @@
 import Icon from "@/components/icons/icon.astro";
 import Meter from "@/components/ui/meter.astro";
 import Stars from "@/components/ui/stars.astro";
-import { TIME_ZONE, toIsoDay } from "@/lib/dates";
+import { count } from "@/i18n";
+import { todayBerlin, toIsoDay } from "@/lib/dates";
 import { formatDay, formatDecimal } from "@/lib/format";
 import RatingButton from "./rating-button.astro";
 
@@ -29,41 +30,39 @@ type Props = {
 
 const { mealId, dishKey, stats, breakdown, comments = [], mensaMealId } =
   Astro.props;
+const { t, locale } = Astro.locals.i18n;
+const r = t.rating;
+const s = r.summary;
 /** Wofür der Kommentar abgegeben wurde, z. B. „Spaghetti Napoli · 10.11. · Harzmensa“ */
 const ratedFor = (entry: MealComment) =>
   [
     `${entry.ratedName} ${entry.ratedSubtitle}`.trim(),
-    formatDay(toIsoDay(entry.servingDate), "d.M.yy"),
+    formatDay(toIsoDay(entry.servingDate), "numericShort", locale),
     entry.mensaName,
   ]
     .filter(Boolean)
     .join(" · ");
+/** Tag in Berlin, z. B. „7. Oktober 2026“ */
 const commentDate = (value: Date) =>
-  value.toLocaleDateString("de-DE", {
-    timeZone: TIME_ZONE,
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  formatDay(todayBerlin(value), "dayMonthYear", locale);
 const { ratingCount, avgRating } = stats;
 
 const categories = [
-  { label: "Preis-Leistung", value: avgRating.value_price },
-  { label: "Menge", value: avgRating.value_quantity },
-  { label: "Geschmack", value: avgRating.value_taste },
+  { label: r.criteria.price, value: avgRating.value_price },
+  { label: r.criteria.quantity, value: avgRating.value_quantity },
+  { label: r.criteria.taste, value: avgRating.value_taste },
 ].filter(
   (item): item is { label: string; value: number } => item.value !== null
 );
 
-const plural = (n: number) => `${n} ${n === 1 ? "Bewertung" : "Bewertungen"}`;
 // Aufschlüsselung nur, wenn es etwas zu vergleichen gibt
 const byMensa = (breakdown?.byMensa.length ?? 0) > 1 ? breakdown?.byMensa : [];
 const byServing =
   (breakdown?.servingCount ?? 0) > 1 ? breakdown?.byServing : [];
 const hasBreakdown = (byMensa?.length ?? 0) > 0 || (byServing?.length ?? 0) > 0;
 const breakdownHint = [
-  (byMensa?.length ?? 0) > 0 && "Nach Mensa",
-  (byServing?.length ?? 0) > 0 && "Letzte Ausgaben",
+  (byMensa?.length ?? 0) > 0 && s.byMensa,
+  (byServing?.length ?? 0) > 0 && s.recent,
 ]
   .filter(Boolean)
   .join(" · ");
@@ -74,21 +73,21 @@ const breakdownHint = [
     {
       ratingCount === 0 || avgRating.value === null ? (
         <div class="rounded-2xl bg-muted/60 p-5 text-center">
-          <p class="font-display font-semibold">Noch keine Bewertungen</p>
+          <p class="font-display font-semibold">{s.empty}</p>
           <p class="mt-1 text-muted-foreground text-sm">
-            Schon probiert? Sag uns, wie’s geschmeckt hat!
+            {s.emptyHint}
           </p>
         </div>
       ) : (
         <div class="space-y-5">
           <div class="flex items-center gap-4">
             <p class="font-display font-extrabold text-5xl text-primary tabular-nums leading-none">
-              {formatDecimal(avgRating.value)}
+              {formatDecimal(avgRating.value, locale)}
             </p>
             <div class="space-y-1">
               <Stars value={avgRating.value} />
               <p class="text-muted-foreground text-sm">
-                {`aus ${plural(ratingCount)}`}
+                {count(s.fromCount, ratingCount, locale)}
               </p>
             </div>
           </div>
@@ -98,7 +97,7 @@ const breakdownHint = [
                 <li class="grid grid-cols-[7.5rem_1fr_2.25rem] items-center gap-3 text-sm">
                   <span class="text-muted-foreground">{item.label}</span>
                   <Meter tone="sun" value={item.value / 5} />
-                  <span class="text-right font-bold font-display tabular-nums">{formatDecimal(item.value)}</span>
+                  <span class="text-end font-bold font-display tabular-nums">{formatDecimal(item.value, locale)}</span>
                 </li>
               ))}
             </ul>
@@ -107,8 +106,8 @@ const breakdownHint = [
             <details class="group rounded-2xl ring-1 ring-border/70">
               <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 font-medium text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                 <span>
-                  <span class="group-open:hidden">Mehr anzeigen</span>
-                  <span class="hidden group-open:inline">Weniger anzeigen</span>
+                  <span class="group-open:hidden">{s.showMore}</span>
+                  <span class="hidden group-open:inline">{s.showLess}</span>
                   <span class="block font-normal text-muted-foreground text-xs">{breakdownHint}</span>
                 </span>
                 <Icon class="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" name="chevron-down" />
@@ -117,17 +116,17 @@ const breakdownHint = [
                 {byMensa && byMensa.length > 0 && (
                   <section aria-labelledby="rating-by-mensa">
                     <h3 class="mb-2 font-display font-semibold text-sm" id="rating-by-mensa">
-                      Nach Mensa
+                      {s.byMensa}
                     </h3>
                     <ul class="space-y-2.5">
                       {byMensa.map((item) => (
                         <li class="grid grid-cols-[7.5rem_1fr_2.25rem] items-center gap-3 text-sm">
                           <span class="truncate text-muted-foreground" title={item.mensaName}>
                             {item.mensaName}
-                            <span class="sr-only">{`, ${plural(item.count)}`}</span>
+                            <span class="sr-only">{count(s.mensaCount, item.count, locale)}</span>
                           </span>
                           <Meter tone="primary" value={item.value / 5} />
-                          <span class="text-right font-bold font-display tabular-nums">{formatDecimal(item.value)}</span>
+                          <span class="text-end font-bold font-display tabular-nums">{formatDecimal(item.value, locale)}</span>
                         </li>
                       ))}
                     </ul>
@@ -136,20 +135,20 @@ const breakdownHint = [
                 {byServing && byServing.length > 0 && (
                   <section aria-labelledby="rating-by-serving">
                     <h3 class="mb-2 font-display font-semibold text-sm" id="rating-by-serving">
-                      Letzte Ausgaben
+                      {s.recent}
                     </h3>
                     <ul class="divide-y divide-border/70 rounded-2xl bg-muted/60 px-4">
                       {byServing.map((item) => (
                         <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
                           <span class="min-w-0">
-                            <span class="block font-medium">{formatDay(item.date, "EEE, d. MMM yyyy")}</span>
+                            <span class="block font-medium">{formatDay(item.date, "medium", locale)}</span>
                             <span class="block truncate text-muted-foreground text-xs">
-                              {`${item.mensaName} · ${plural(item.count)}`}
+                              {`${item.mensaName} · ${count(s.count, item.count, locale)}`}
                             </span>
                           </span>
                           <span class="inline-flex shrink-0 items-center gap-1 font-bold font-display tabular-nums">
                             <Icon class="size-4 fill-gold text-gold" name="star" />
-                            {formatDecimal(item.value)}
+                            {formatDecimal(item.value, locale)}
                           </span>
                         </li>
                       ))}
@@ -168,7 +167,7 @@ const breakdownHint = [
     {comments.length > 0 && (
       <section aria-labelledby="rating-comments" class="mt-6 border-border/70 border-t pt-5">
         <h3 class="mb-3 font-display font-semibold" id="rating-comments">
-          Kommentare
+          {s.comments}
         </h3>
         <p aria-live="polite" class="mb-3 rounded-xl bg-rose-soft px-3 py-2 text-rose text-sm empty:hidden" data-like-status></p>
         <ul class="space-y-3">
@@ -180,7 +179,7 @@ const breakdownHint = [
                   {commentDate(entry.updatedAt)}
                 </time>
               </div>
-              <p class="whitespace-pre-line break-words text-sm leading-relaxed">{entry.comment}</p>
+              <p class="whitespace-pre-line break-words text-sm leading-relaxed" dir="auto">{entry.comment}</p>
               <p class="mt-1.5 text-muted-foreground text-xs">{ratedFor(entry)}</p>
               <div class="mt-2 flex items-center justify-between gap-2">
                 <button
@@ -188,9 +187,9 @@ const breakdownHint = [
                   class="c-report"
                   data-report={entry.id}
                   type="button"
-                ><Icon class="size-3.5" name="flag" />Melden</button>
+                ><Icon class="size-3.5" name="flag" />{s.report}</button>
                 <button
-                  aria-label="Gefällt mir"
+                  aria-label={r.likes.label}
                   aria-pressed="false"
                   class="c-like"
                   data-like={entry.id}

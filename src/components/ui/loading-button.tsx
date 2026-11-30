@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react";
 import type { ComponentProps } from "react";
+import { clientI18n } from "@/i18n/client";
 import { Button } from "./button";
 
 type LoadingButtonProps = ComponentProps<typeof Button> & {
@@ -7,10 +8,10 @@ type LoadingButtonProps = ComponentProps<typeof Button> & {
   loadingText?: string;
 };
 
-/** Button mit Ladezustand (Spinner + Text, deaktiviert) */
+/** Button mit Ladezustand (Spinner + Text, deaktiviert; Standard: „Laden...“) */
 export function LoadingButton({
   loading,
-  loadingText = "Laden...",
+  loadingText,
   disabled,
   children,
   ...props
@@ -20,7 +21,7 @@ export function LoadingButton({
       {loading ? (
         <>
           <Loader2 className="size-4 animate-spin" />
-          {loadingText}
+          {loadingText ?? clientI18n().t.ui.loading}
         </>
       ) : (
         children

@@ -1,4 +1,6 @@
 import { and, arrayOverlaps, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { count, fmt, i18nFor } from "@/i18n";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/locales";
 import { toUtcDate } from "@/lib/dates";
 import { mensa, mensaMeal, pushSubscription } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
@@ -18,6 +20,7 @@ import {
  * ein Lieblingsgericht am nächsten Tag auf dem Plan steht (POST /api/notify,
  * Cron in server/cron.mjs). Favoriten sind Gerichtsschlüssel
  * (src/server/pipeline/dish/key.ts). Ohne VAPID-Schlüssel abgeschaltet.
+ * Texte und Link in der Sprache des Abos (`locale`, Namespace `push`).
  */
 
 export type SubscriptionInput = {
@@ -26,15 +29,18 @@ export type SubscriptionInput = {
   /** Gerichtsschlüssel (von älteren Seiten noch Gericht-IDs) */
   favorites: string[];
   mensaIds: string[];
+  /** Sprache der Seite beim Abonnieren bzw. letzten Abgleich */
+  locale: Locale;
 };
 
-/** Legt ein Abo an oder aktualisiert Schlüssel, Favoriten und Mensen */
+/** Legt ein Abo an oder aktualisiert Schlüssel, Favoriten, Mensen und Sprache */
 export async function upsertSubscription(input: SubscriptionInput) {
   const values = {
     p256dh: input.keys.p256dh,
     auth: input.keys.auth,
     favorites: await toFavoriteKeys(input.favorites),
     mensaIds: [...new Set(input.mensaIds)],
+    locale: input.locale,
   };
   await db
     .insert(pushSubscription)
@@ -60,6 +66,8 @@ type Subscriber = {
   id: string;
   favorites: string[];
   mensaIds: string[];
+  /** aus der DB; unbekannte Werte gelten als Deutsch */
+  locale: string;
 };
 
 export type Notification = {
@@ -71,16 +79,21 @@ export type Notification = {
 
 /**
  * Baut je Abo höchstens eine Benachrichtigung: Favoriten, die am Tag in einer
- * der gewählten Mensen (leer = alle) angeboten werden. Pure Funktion.
+ * der gewählten Mensen (leer = alle) angeboten werden, in der Sprache des
+ * Abos. `tomorrow`: „Morgen gibt’s …“ statt „Am Freitag gibt’s …“. Pure
+ * Funktion.
  */
 export function buildNotifications(
   subscribers: Subscriber[],
   servings: Serving[],
   day: string,
-  dayLabel: string
+  { tomorrow }: { tomorrow: boolean }
 ): Notification[] {
   const notifications: Notification[] = [];
   for (const sub of subscribers) {
+    const locale = isLocale(sub.locale) ? sub.locale : DEFAULT_LOCALE;
+    const { t, href } = i18nFor(locale);
+    const texts = t.push.favorites;
     const favorites = new Set(sub.favorites);
     const mensen = new Set(sub.mensaIds);
     // je Gerichtsschlüssel die Mensen sammeln
@@ -105,21 +118,22 @@ export function buildNotifications(
       continue;
     }
     const [first, ...rest] = [...matches.values()];
-    const where = first.mensen.join(", ");
-    const more =
-      rest.length === 0
-        ? ""
-        : rest.length === 1
-          ? ` und „${rest[0].name}“`
-          : ` und ${rest.length} weitere Favoriten`;
+    const params = { name: first.name, mensen: first.mensen.join(", ") };
+    let body = fmt(texts.body, params);
+    if (rest.length === 1) {
+      body = fmt(texts.bodyAndOne, { ...params, other: rest[0].name });
+    } else if (rest.length > 1) {
+      body = count(texts.bodyAndMore, rest.length, locale, params);
+    }
     notifications.push({
       subscriptionId: sub.id,
-      title:
-        matches.size === 1
-          ? `${dayLabel} gibt’s deinen Favoriten`
-          : `${dayLabel} gibt’s ${matches.size} deiner Favoriten`,
-      body: `„${first.name}“ (${where})${more}`,
-      url: `/day/${day}`,
+      title: tomorrow
+        ? count(texts.titleTomorrow, matches.size, locale)
+        : count(texts.titleOnDay, matches.size, locale, {
+            weekday: formatDay(day, "weekday", locale),
+          }),
+      body,
+      url: href(`/day/${day}`),
     });
   }
   return notifications;
@@ -140,7 +154,7 @@ export type NotifyResult = {
  */
 export async function notifyFavorites(
   day: string,
-  dayLabel = formatDay(day, "EEEE")
+  { tomorrow }: { tomorrow: boolean }
 ): Promise<NotifyResult> {
   const result: NotifyResult = {
     day,
@@ -177,6 +191,7 @@ export async function notifyFavorites(
       auth: pushSubscription.auth,
       favorites: pushSubscription.favorites,
       mensaIds: pushSubscription.mensaIds,
+      locale: pushSubscription.locale,
     })
     .from(pushSubscription)
     .where(
@@ -193,12 +208,9 @@ export async function notifyFavorites(
   result.subscribers = subscribers.length;
 
   const byId = new Map(subscribers.map((sub) => [sub.id, sub]));
-  const notifications = buildNotifications(
-    subscribers,
-    servings,
-    day,
-    dayLabel
-  );
+  const notifications = buildNotifications(subscribers, servings, day, {
+    tomorrow,
+  });
 
   const delivered: string[] = [];
   const expired: string[] = [];

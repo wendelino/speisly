@@ -1,0 +1,554 @@
+---
+// Datenschutzerklärung, englische Übersetzung. Verbindlich ist die deutsche
+// Fassung (privacy-de.astro); Änderungen dort hier nachziehen.
+import CookiePreferencesButton from "@/components/consent/cookie-preferences-button.astro";
+import type { Controller } from "./controller";
+
+type Props = { controller: Controller | null };
+
+const { controller } = Astro.props;
+const { href } = Astro.locals.i18n;
+---
+
+<p class="muted">
+  This is a translation; in case of doubt the{" "}
+  <a href="/datenschutz" hreflang="de" lang="de">German version</a> prevails.
+</p>
+
+<section>
+  <h2>1. Controller</h2>
+  <p>
+    The controller responsible for data processing on this website within the
+    meaning of the General Data Protection Regulation (GDPR) is:
+  </p>
+  {
+    controller ? (
+      <p>
+        <strong>{controller.name}</strong>
+        {controller.address.map((line) => (
+          <>
+            <br />
+            {line}
+          </>
+        ))}
+        {controller.email && (
+          <>
+            <br />
+            Email: <a href={`mailto:${controller.email}`}>{controller.email}</a>
+          </>
+        )}
+      </p>
+    ) : (
+      <p>
+        <strong>Speisly</strong>
+      </p>
+    )
+  }
+  <p class="muted">
+    If you have any questions about data protection, you can reach us
+    {controller?.email ? " by email or" : ""} via our{" "}
+    <a href={href("/kontakt")}>contact form</a>. We have not appointed a data
+    protection officer because we are not required to do so.
+  </p>
+</section>
+
+<section>
+  <h2>2. Overview</h2>
+  <p>
+    Speisly shows the menus of the university canteens (Mensen) in Halle and
+    the surrounding area. You do not need an account to read the menus, and we
+    do not ask for your name. We process personal data in the following cases:
+  </p>
+  <ul>
+    <li>when you visit the website (server logs, section 3)</li>
+    <li>for settings in your browser (filters, favourites, section 4)</li>
+    <li>
+      when you rate or comment on dishes or report comments (sections 5 and 6)
+    </li>
+    <li>when you write to us using a form (section 7)</li>
+    <li>when you turn on notifications (section 9)</li>
+    <li>for audience measurement without cookies (section 10)</li>
+  </ul>
+  <p>
+    Personal data means any information that can be related to you as a
+    person, directly or indirectly, for example via an IP address or an
+    identifier in a cookie.
+  </p>
+</section>
+
+<section>
+  <h2>3. Hosting and server logs</h2>
+  <p>
+    Speisly runs on a server provided by netcup GmbH, Emmy-Noether-Straße 10,
+    76131 Karlsruhe, in a data centre in Germany. netcup processes the data on
+    our behalf; we have concluded a data processing agreement with netcup
+    pursuant to Art. 28 GDPR.
+  </p>
+  <p>
+    Each time you access the website, your browser transmits technically
+    necessary information to our server. The web server (reverse proxy)
+    records the following in an access log:
+  </p>
+  <ul>
+    <li>IP address</li>
+    <li>date and time</li>
+    <li>requested address (URL) and request method</li>
+    <li>status code and amount of data transferred</li>
+    <li>referrer (the previously visited page, if transmitted)</li>
+    <li>browser and operating system (user agent)</li>
+  </ul>
+  <p>
+    <strong>Purpose:</strong> delivering the website, detecting and fixing
+    errors, defending against attacks.
+    <br />
+    <strong>Legal basis:</strong> Art. 6(1)(f) GDPR (legitimate interest in
+    secure and properly functioning operation).
+    <br />
+    <strong>Storage period:</strong> The logs are deleted after 90 days at the
+    latest, unless an entry has to be kept longer to investigate a specific
+    attack.
+  </p>
+</section>
+
+<section>
+  <h2>4. Cookies and browser storage</h2>
+  <p>
+    Speisly stores cookies and entries in your browser's storage. Anything
+    that is strictly necessary for the functions you have requested is stored
+    without consent (Section 25(2) no. 2 of the German Telecommunications
+    Digital Services Data Protection Act, TDDDG). We only set the identifier
+    for ratings with your consent (Section 25(1) TDDDG). There are no
+    third-party or advertising cookies.
+  </p>
+
+  <h3>4.1 Without consent</h3>
+  <h4>Menu settings</h4>
+  <ul>
+    <li>
+      <strong>Cookies:</strong> speisly_mensa_preferences (selected canteens),
+      speisly_veggie_filter, speisly_vegan_filter, speisly_allergen_filter
+      (filters), speisly_sort (sorting)
+    </li>
+    <li>
+      <strong>Purpose:</strong> Speisly displays the menus the way you have set
+      them up. The server only reads the cookies to deliver the page
+      accordingly and does not store them.
+    </li>
+    <li><strong>Storage period:</strong> 365 days</li>
+  </ul>
+  <h4>Your cookie choice</h4>
+  <ul>
+    <li>
+      <strong>Cookie:</strong> speisly-cookie-consent
+    </li>
+    <li>
+      <strong>Purpose:</strong> stores whether you have consented to the
+      identifier for ratings (yes/no and time)
+    </li>
+    <li><strong>Storage period:</strong> 365 days</li>
+  </ul>
+  <h4>Favourites and the “Speisly as an app” hint</h4>
+  <ul>
+    <li>
+      <strong>Local storage (localStorage):</strong>
+      speisly-favorite-dishes (formerly speisly-favorites),
+      speisly-install-hint
+    </li>
+    <li>
+      <strong>Purpose:</strong> the dishes you have saved as favourites, and
+      how often the installation hint has been shown to you. To display the
+      upcoming dates, your browser sends the identifiers of the dishes to our
+      server; they are not stored there unless you have turned on
+      notifications (section 9).
+    </li>
+    <li>
+      <strong>Storage period:</strong> until you remove the favourites or
+      delete the site data in your browser
+    </li>
+  </ul>
+  <h4>Language</h4>
+  <ul>
+    <li>
+      <strong>Local storage (localStorage):</strong>
+      speisly-locale, speisly-locale-hint
+    </li>
+    <li>
+      <strong>Purpose:</strong> speisly-locale stores the language you have
+      chosen in the language menu (or via the “also available in …” hint).
+      When you come to Speisly from elsewhere, for example via a bookmark or a
+      shared link, Speisly opens in that language. speisly-locale-hint
+      remembers that you have dismissed this hint. Both entries remain in your
+      browser and are not transmitted to our server.
+    </li>
+    <li>
+      <strong>Storage period:</strong> until you delete the site data in your
+      browser
+    </li>
+  </ul>
+  <h4>Offline storage and page transitions</h4>
+  <ul>
+    <li>
+      <strong>Cache storage (service worker):</strong>
+      speisly-pages-*, speisly-assets-*, speisly-images-*, speisly-offline-*;
+      <strong>session storage:</strong> speisly-swipe
+    </li>
+    <li>
+      <strong>Purpose:</strong> So that Speisly works without an internet
+      connection, your browser keeps the most recently loaded menus, the next
+      few days, images and program files. The content is the same for all
+      visitors and contains no information about you. speisly-swipe briefly
+      remembers the direction when you swipe between two days.
+    </li>
+    <li>
+      <strong>Storage period:</strong> until the next version of Speisly or
+      until you delete the site data; speisly-swipe only until the next page
+      load
+    </li>
+  </ul>
+  <p>
+    <strong>Legal basis</strong> for the associated processing: Art. 6(1)(f)
+    GDPR (legitimate interest in a functioning website configured according to
+    your preferences).
+  </p>
+
+  <h3>4.2 With consent</h3>
+  <h4>Identifier for ratings</h4>
+  <ul>
+    <li>
+      <strong>Cookie:</strong> speisly_user_id
+    </li>
+    <li>
+      <strong>Content:</strong> a random identifier, signed by us so that it
+      cannot be forged
+    </li>
+    <li>
+      <strong>Purpose:</strong> to associate your ratings, comments and likes
+      with your browser, so that each rating only counts once per dish and you
+      can change or delete it later
+    </li>
+    <li>
+      <strong>Storage period:</strong> 365 days from the last use (renewed at
+      most once a month during active use); “Delete all my data” removes it
+      immediately
+    </li>
+    <li>
+      <strong>Legal basis:</strong> Art. 6(1)(a) GDPR and Section 25(1) TDDDG
+      (consent)
+    </li>
+  </ul>
+
+  <h3>4.3 Changing your settings</h3>
+  <p>
+    You can change your decision at any time and withdraw your consent with
+    effect for the future. You can also delete cookies and site data in your
+    browser settings; this resets your filters and favourites.
+  </p>
+  <CookiePreferencesButton />
+</section>
+
+<section>
+  <h2>5. IP addresses in the application</h2>
+  <p>
+    Apart from the access log (section 3), Speisly does not store IP addresses
+    in plain text. For two purposes, we derive a hash value from the IP
+    address (HMAC-SHA-256 with a secret key that is held only on our server).
+    Without this key, the IP address cannot be recovered from the hash value.
+    Because we know the key, however, the hash value is not anonymous but
+    <strong>pseudonymous</strong> data.
+  </p>
+  <ul>
+    <li>
+      <strong>Protection against abuse:</strong> We limit how often ratings,
+      likes, reports or form submissions can be made from one IP address. The
+      counters are kept only in the server's memory and expire after ten
+      minutes at most.
+    </li>
+    <li>
+      <strong>Abuse detection for ratings:</strong> When you rate for the first
+      time, we store the hash value together with your pseudonymous
+      identifier. We do not use it to recognise you. It is deleted when you
+      choose “Delete all my data”.
+    </li>
+  </ul>
+  <p>
+    <strong>Legal basis:</strong> Art. 6(1)(f) GDPR (legitimate interest in
+    protecting the rating system and the forms against abuse).
+  </p>
+</section>
+
+<section>
+  <h2>6. Ratings, comments and likes</h2>
+  <p>
+    When you rate dishes, we recognise you by the identifier in the cookie
+    (section 4.2), not by your name.
+  </p>
+  <h4>Data processed</h4>
+  <ul>
+    <li>pseudonymous identifier and time of the first rating</li>
+    <li>hash value of the IP address (section 5)</li>
+    <li>
+      rating (stars), optionally a comment, the dish, the canteen and the day
+      it was served, timestamps
+    </li>
+    <li>likes on comments (which comment, time)</li>
+  </ul>
+  <p>
+    Comments are published without a name. The number of likes is public, but
+    not who gave them. An automatic word filter holds back comments containing
+    offensive terms until we have reviewed them; in that case we receive the
+    comment as a notification (section 8). All other comments appear
+    immediately and are read by us afterwards.
+  </p>
+  <h4>Reporting comments</h4>
+  <p>
+    Using “Report” on a comment, you can notify us of illegal or inappropriate
+    content (Art. 16 Digital Services Act), even without consenting to
+    cookies. We store the reason you selected, your optional explanation and
+    the time, but nothing that refers to you; as described above, we limit
+    the number of reports via the hash value of the IP address (section 5).
+    The reported comment is hidden immediately, and we receive a notification
+    (section 8). Reports remain stored so that our decision can be traced, and
+    are deleted together with the comment.
+  </p>
+  <p>
+    <strong>Legal basis:</strong> Art. 6(1)(a) GDPR (consent via the cookie)
+    and Art. 6(1)(b) GDPR (the function you use); for reviewing comments,
+    Art. 6(1)(f) GDPR (legitimate interest in respectful interaction on the
+    website); for reports, Art. 6(1)(c) GDPR (obligations under Art. 16 DSA).
+    <br />
+    <strong>Storage period:</strong> until you delete ratings on the{" "}
+    <a href={href("/meine-daten")}>“My data”</a> page or ask us to delete
+    them.
+  </p>
+</section>
+
+<section>
+  <h2>7. Contact and feedback forms</h2>
+  <p>
+    We store messages from the <a href={href("/kontakt")}>contact form</a> and
+    the <a href={href("/feedback")}>feedback form</a> in our database, together
+    with the time. For the contact form, this includes your email address so
+    that we can reply; the feedback form does not ask for contact details. We
+    receive a copy of the message as a notification (section 8).
+  </p>
+  <p>
+    <strong>Legal basis:</strong> Art. 6(1)(b) GDPR insofar as your enquiry
+    relates to the use of Speisly, otherwise Art. 6(1)(f) GDPR (legitimate
+    interest in handling enquiries and feedback).
+    <br />
+    <strong>Storage period:</strong> We delete enquiries as soon as they have
+    been dealt with and no further questions are to be expected.
+  </p>
+</section>
+
+<section>
+  <h2>8. Notifications to us (Telegram, web push)</h2>
+  <p>
+    So that we can respond quickly, the server sends us notifications. They
+    contain messages from the forms (for the contact form including the email
+    address), comments held back by the word filter, reported comments
+    including the reason and explanation given in the report, and technical
+    error messages.
+  </p>
+  <ul>
+    <li>
+      <strong>Telegram:</strong> via the Telegram messenger of Telegram FZ-LLC,
+      Dubai (United Arab Emirates). The messages are processed on Telegram's
+      servers, including outside the EU. There is no adequacy decision of the
+      European Commission for the United Arab Emirates; a level of data
+      protection comparable to that in the EU is not ensured there.
+    </li>
+    <li>
+      <strong>Web push to our own devices:</strong> via the push service of the
+      respective browser (see section 9), with encrypted content.
+    </li>
+  </ul>
+  <p>
+    <strong>Legal basis:</strong> Art. 6(1)(f) GDPR (legitimate interest in
+    handling enquiries, comments and errors promptly). If you do not want your
+    message to go through Telegram, please write to us
+    {controller?.email ? " directly by email" : " without using the form"}.
+  </p>
+</section>
+
+<section>
+  <h2>9. Push notifications for favourites</h2>
+  <p>
+    On the “Favourites” page, you can turn on notifications. We will then
+    notify you the evening before if one of your favourite dishes is on offer
+    the next day.
+  </p>
+  <h4>Data processed</h4>
+  <ul>
+    <li>
+      push address (endpoint) and keys generated by your browser when you turn
+      notifications on
+    </li>
+    <li>your favourites (identifiers of the dishes) and the selected canteens</li>
+    <li>date of the last notification</li>
+  </ul>
+  <p>
+    The messages are delivered via your browser's push service: for Chrome and
+    Android, Firebase Cloud Messaging by Google LLC; for Safari and on
+    iPhone/iPad, the Apple Push Notification service by Apple Inc.; for
+    Firefox, the Mozilla Push Service by Mozilla Corporation. These providers
+    are based in the USA, and data (push address, your device's IP address,
+    time) is transferred to the USA in the process. Google and Apple are
+    certified under the EU-U.S. Data Privacy Framework, for which the European
+    Commission has adopted an adequacy decision (Art. 45 GDPR). We encrypt the
+    content of the message; the push service cannot read it.
+  </p>
+  <p>
+    <strong>Legal basis:</strong> Art. 6(1)(a) GDPR (consent by turning
+    notifications on and granting permission in the browser).
+    <br />
+    <strong>Storage period:</strong> If you turn off notifications on the
+    “Favourites” page, we delete the data immediately. If you turn them off in
+    your browser settings, we only find out when the push service reports the
+    address as invalid on the next attempt; we then delete it automatically.
+  </p>
+</section>
+
+<section>
+  <h2>10. Audience measurement (Umami)</h2>
+  <p>
+    To see which pages are used and where errors occur, we use Umami. We run
+    Umami ourselves on a separate server at netcup (section 3); the data is
+    not passed on to any third party. Umami does not set cookies and does not
+    store anything in your browser.
+  </p>
+  <h4>The following is collected</h4>
+  <ul>
+    <li>page visited, referrer, time</li>
+    <li>browser, operating system, device type, screen size, language</li>
+    <li>
+      country and region, derived from the IP address; Umami does not store
+      the IP address itself
+    </li>
+    <li>page load times and JavaScript error messages</li>
+  </ul>
+  <p>
+    To count visits, Umami creates an identifier from the IP address, browser
+    information and a regularly changing random value. This identifier does
+    not allow any conclusions to be drawn about you and can no longer be
+    linked once the value has changed.
+  </p>
+  <p>
+    <strong>Legal basis:</strong> Art. 6(1)(f) GDPR (legitimate interest in a
+    data-minimising measurement of how Speisly is used and where errors
+    occur). You have the right to object (section 13); technically, it is
+    sufficient to block stats.speisly.de in your browser or ad blocker.
+  </p>
+</section>
+
+<section>
+  <h2>11. Images and links</h2>
+  <p>
+    The images of the dishes come from meine-mensa.de, the source of the
+    menus. We download them to our server and serve them ourselves. Only if
+    this fails for an image does your browser load the original image directly
+    from meine-mensa.de; in that case, its operator receives your IP address.
+    Fonts and program files are served exclusively from our server.
+  </p>
+  <p>
+    Links to other websites, for example to information about allergens, open
+    third-party pages. The respective operator is responsible for the data
+    processing on those pages.
+  </p>
+</section>
+
+<section>
+  <h2>12. Login for administration</h2>
+  <p>
+    The administration area (/admin) is only for the Speisly team. Login is
+    handled by our own authentication service (OpenID Connect). In the
+    process, we process the name, username, email address, profile picture
+    and group memberships of the person logging in and set session cookies
+    (speisly_admin, speisly_admin_flow, speisly_admin_refresh). Visitors to
+    Speisly are not affected by this.
+  </p>
+</section>
+
+<section>
+  <h2>13. Your rights</h2>
+  <p>Under the GDPR, you have the following rights:</p>
+  <ul>
+    <li>access to your data (Art. 15)</li>
+    <li>rectification of inaccurate data (Art. 16)</li>
+    <li>erasure (Art. 17)</li>
+    <li>restriction of processing (Art. 18)</li>
+    <li>
+      data portability in a commonly used, machine-readable format (Art. 20)
+    </li>
+    <li>
+      <strong>objection</strong> to processing based on legitimate interests
+      (Art. 6(1)(f)), on grounds relating to your particular situation
+      (Art. 21)
+    </li>
+    <li>
+      withdrawal of consent at any time with effect for the future
+      (Art. 7(3)); processing carried out before the withdrawal remains lawful
+    </li>
+  </ul>
+  <h4>Exercising your rights yourself: “My data”</h4>
+  <p>
+    On the <a href={href("/meine-daten")}>“My data”</a> page, you can see all
+    ratings, comments (including their review status) and likes stored under
+    your browser's identifier. There you can download them as a JSON file,
+    delete individual ratings or delete all data at once. Because we only
+    recognise you by the cookie, this applies to the browser you use to open
+    the page.
+  </p>
+  <h4>Requests to us</h4>
+  <p>
+    For all other matters, please contact the controller (section 1). Please
+    state which data is concerned and which right you wish to exercise.
+  </p>
+  <h4>Complaint to a supervisory authority (Art. 77)</h4>
+  <p>
+    You have the right to lodge a complaint with a data protection supervisory
+    authority. The authority responsible for us is:
+  </p>
+  <p>
+    Die Landesbeauftragte für den Datenschutz Sachsen-Anhalt (State
+    Commissioner for Data Protection of Saxony-Anhalt)
+    <br />
+    Otto-von-Guericke-Straße 34a, 39104 Magdeburg
+    <br />
+    PO Box 1947, 39009 Magdeburg
+    <br />
+    <a href="https://datenschutz.sachsen-anhalt.de" rel="noopener" target="_blank">datenschutz.sachsen-anhalt.de</a>
+  </p>
+</section>
+
+<section>
+  <h2>14. Obligation to provide data</h2>
+  <p>
+    You are not obliged to provide us with any data. However, without the
+    technically necessary connection data (section 3) the website cannot be
+    delivered, without the identifier (section 4.2) you cannot rate dishes,
+    and without an email address we cannot reply to a contact request. No
+    automated decision-making or profiling within the meaning of Art. 22 GDPR
+    takes place.
+  </p>
+</section>
+
+<section>
+  <h2>15. Data security</h2>
+  <ul>
+    <li>connections exclusively encrypted (HTTPS)</li>
+    <li>
+      IP addresses in the application only as a hash value with a secret key
+      (section 5)
+    </li>
+    <li>cookies containing identifiers are signed, session cookies “HttpOnly”</li>
+  </ul>
+</section>
+
+<section>
+  <h2>16. Changes</h2>
+  <p>
+    We update this privacy policy when Speisly or the legal requirements
+    change. The version published here applies.
+  </p>
+</section>

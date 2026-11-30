@@ -9,6 +9,7 @@
  * `meal-<rolle>-<mmid>` entsteht erst hier: auf der Liste innerhalb der Karte
  * mit dieser mmid, auf der Detailseite aus der mmid der URL. Das spart pro
  * Karte ~150 Byte gegenüber fertigen Namen im HTML.
+ * Die Detailseite erkennt `isMealPage` auch mit Sprach-Präfix (`/en/meal/…`).
  * Alle anderen Navigationen (z. B. Tag → Tag) laufen ohne Transition: Das
  * Überblenden der ganzen Seite ließ dort die Bilder kurz verschwinden.
  * Die Funktion läuft als Inline-Script im <head>, damit `pagereveal` vor dem
@@ -16,8 +17,11 @@
  * (wird per toString eingebettet).
  */
 export function viewTransitionBoot() {
+  // Detailseite mit oder ohne Sprach-Präfix (`/meal/…`, `/en/meal/…`; wie
+  // `splitLocale` in i18n/path.ts, hier in sich geschlossen)
   const isMealPage = (url: string | undefined) =>
-    Boolean(url && new URL(url).pathname.startsWith("/meal/"));
+    // biome-ignore lint/performance/useTopLevelRegex: Funktion muss in sich geschlossen sein (toString)
+    Boolean(url && /^(\/[a-z]{2})?\/meal\//.test(new URL(url).pathname));
   const mmidOf = (url: string) => new URL(url).searchParams.get("mmid");
 
   const nameWithin = (root: ParentNode | null, mmid: string | null) => {

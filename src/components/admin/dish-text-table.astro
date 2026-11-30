@@ -4,7 +4,7 @@
 import { actions } from "astro:actions";
 import Button from "@/components/ui/button.astro";
 import { formatDateTime } from "@/lib/admin-format";
-import { formatDecimal } from "@/lib/format";
+import { formatDecimalDe } from "@/lib/format";
 import type { AdminDishText } from "@/server/queries/admin-dishes";
 import DishSourceBadge from "./dish-source-badge.astro";
 
@@ -69,7 +69,7 @@ const scopeLabel = (scope: string) =>
                   <DishSourceBadge source={entry.source} />
                   {entry.similarity !== null && (
                     <span class="text-muted-foreground text-xs">
-                      {formatDecimal(entry.similarity * 100)} %
+                      {formatDecimalDe(entry.similarity * 100)} %
                     </span>
                   )}
                 </span>

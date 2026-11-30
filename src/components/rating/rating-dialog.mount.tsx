@@ -10,10 +10,15 @@ import { RatingDialog, type RatingDialogProps } from "./rating-dialog";
  * `existing` nur beim ersten Rendern.
  */
 export function mountRatingDialog(props: RatingDialogProps): void {
+  // von rechts nach links (Arabisch): Toasts oben links
+  const rtl = document.documentElement.dir === "rtl";
   mountOnce("rating-dialog", () => (
     <ConfirmProvider>
       <RatingDialog {...props} />
-      <Toaster position="top-right" />
+      <Toaster
+        dir={rtl ? "rtl" : "ltr"}
+        position={rtl ? "top-left" : "top-right"}
+      />
     </ConfirmProvider>
   ));
 }

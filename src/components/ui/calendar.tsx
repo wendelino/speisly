@@ -1,4 +1,3 @@
-import { de } from "date-fns/locale";
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -20,10 +19,15 @@ const NAV_BUTTON = cn(
 );
 
 /**
- * Kalender zur Auswahl eines Tages (react-day-picker, deutsch, Woche ab
- * Montag), mit Monats-/Jahresauswahl im Kopf.
+ * Kalender zur Auswahl eines Tages (react-day-picker, Woche ab Montag wie die
+ * Mensa-Woche), mit Monats-/Jahresauswahl im Kopf. Sprache über `locale`
+ * (react-day-picker/locale), Richtung über `dir`.
  */
-function Calendar({ className, ...props }: ComponentProps<typeof DayPicker>) {
+function Calendar({
+  className,
+  locale,
+  ...props
+}: ComponentProps<typeof DayPicker>) {
   const defaults = getDefaultClassNames();
 
   return (
@@ -60,7 +64,7 @@ function Calendar({ className, ...props }: ComponentProps<typeof DayPicker>) {
           defaults.dropdown
         ),
         caption_label: cn(
-          "flex h-8 select-none items-center gap-1 rounded-md pr-1 pl-2 font-medium text-sm [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
+          "flex h-8 select-none items-center gap-1 rounded-md ps-2 pe-1 font-medium text-sm [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
           defaults.caption_label
         ),
         table: "w-full border-collapse",
@@ -91,9 +95,9 @@ function Calendar({ className, ...props }: ComponentProps<typeof DayPicker>) {
       }}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString("de", { month: "short" }),
+          date.toLocaleString(locale?.code ?? "de", { month: "short" }),
       }}
-      locale={de}
+      locale={locale}
       showOutsideDays
       weekStartsOn={1}
       {...props}

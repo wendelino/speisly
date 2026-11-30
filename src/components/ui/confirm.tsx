@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { clientI18n } from "@/i18n/client";
 import {
   Drawer,
   DrawerContent,
@@ -47,6 +48,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     setPending(null);
   };
   const options = pending?.options;
+  const { t } = clientI18n();
 
   return (
     <>
@@ -56,9 +58,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         open={pending !== null}
       >
         <DrawerContent className="sm:max-w-sm" showCloseButton={false}>
-          <DrawerHeader className="pr-0">
+          <DrawerHeader className="pe-0">
             <DrawerTitle className={options?.title ? "" : "sr-only"}>
-              {options?.title ?? "Bestätigung"}
+              {options?.title ?? t.ui.confirm.title}
             </DrawerTitle>
             <DrawerDescription className={options?.title ? "" : "text-base"}>
               {options?.message}
@@ -70,7 +72,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               onClick={() => close(false)}
               variant="outline"
             >
-              {options?.cancelText ?? "Abbrechen"}
+              {options?.cancelText ?? t.ui.confirm.cancel}
             </Button>
             <Button
               autoFocus
@@ -78,7 +80,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               onClick={() => close(true)}
               variant={options?.variant ?? "default"}
             >
-              {options?.confirmText ?? "OK"}
+              {options?.confirmText ?? t.ui.confirm.ok}
             </Button>
           </DrawerFooter>
         </DrawerContent>

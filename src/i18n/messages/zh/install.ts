@@ -1,0 +1,50 @@
+import type { Messages } from "@/i18n/types";
+
+export default {
+  title: "Speisly App",
+  descriptionIos:
+    "把 Speisly 添加到主屏幕——轻点一下就能打开菜单，全屏显示，就像真正的 App。",
+  descriptionAndroid:
+    "把 Speisly 添加到主屏幕——轻点一下就能打开菜单，全屏显示，就像真正的 App。",
+  native: "轻点一下，Speisly 就会作为 App 出现在你的主屏幕上。",
+  later: "稍后",
+  install: "安装",
+  gotIt: "知道了",
+  openElsewhere:
+    "很遗憾，此浏览器不支持此操作。请在 {browser} 中打开 {host}，我们会在那里告诉你怎么做。",
+  copyLink: "复制链接",
+  linkCopied: "链接已复制！",
+  keys: {
+    share: "共享",
+    addHome: "添加到主屏幕",
+    add: "添加",
+    installApp: "安装应用",
+    addStart: "添加到主屏幕",
+    install: "安装",
+    addPageTo: "添加页面至",
+    startScreen: "主屏幕",
+  },
+  steps: {
+    safariShareTablet: "轻点地址栏右侧的{share}。",
+    safariSharePhone: "轻点底部的{share}（iOS 26 起需先轻点{more}）。",
+    safariAddHome: "向下滑动一点，选择{addHome}。",
+    tapAddTopRight: "轻点右上角的{add}，完成！",
+    chromeShare: "轻点右上角地址栏中的{share}。",
+    edgeShare: "轻点底部的{more}，然后轻点{share}。",
+    firefoxShare: "轻点右下角的{menu}，然后轻点{share}。",
+    chooseAddHome: "选择{addHome}。",
+    tapAdd: "轻点{add}，完成！",
+    tapMenu: "轻点{menu}。",
+    tapMenuTopRight: "轻点右上角的{menu}。",
+    tapMenuBottom: "轻点底部的{menu}。",
+    tapMenuBottomRight: "轻点右下角的{menu}。",
+    chooseInstallApp: "选择{installApp}或{addStart}。",
+    confirmInstall: "轻点{install}确认，完成！",
+    samsungChoose: "选择{addPageTo}，然后选择{startScreen}。",
+    firefoxChoose: "选择{install}或{addStart}。",
+    confirmAdd: "轻点{add}确认，完成！",
+    openMenu: "打开浏览器的菜单。",
+    chooseAddStart: "选择{addStart}或{installApp}。",
+    confirm: "确认一下，完成！",
+  },
+} satisfies Messages["install"];

@@ -4,7 +4,9 @@
 // die Detailseite dafür kein zusätzliches JS lädt. Der gemeldete Kommentar
 // ist sofort ausgeblendet (src/server/comment-report.ts), hier verschwindet
 // er auch aus der offenen Seite. Kein Cookie-Consent nötig.
-import { REPORT_NOTE_MAX, REPORT_REASONS } from "@/lib/report-reasons";
+import { REPORT_NOTE_MAX, REPORT_REASON_KEYS } from "@/lib/report-reasons";
+
+const r = Astro.locals.i18n.t.rating.report;
 
 const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
 ---
@@ -16,38 +18,38 @@ const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm 
 >
   <form class="space-y-4 p-6" data-report-form>
     <div>
-      <h2 class="font-bold font-display text-lg" id="report-title">Kommentar melden</h2>
+      <h2 class="font-bold font-display text-lg" id="report-title">{r.title}</h2>
       <p class="mt-1 text-muted-foreground text-sm leading-relaxed">
-        Der Kommentar wird sofort ausgeblendet, bis wir ihn geprüft haben.
+        {r.intro}
       </p>
     </div>
     <fieldset class="space-y-2">
-      <legend class="mb-2 font-semibold text-sm">Warum meldest du ihn?</legend>
+      <legend class="mb-2 font-semibold text-sm">{r.question}</legend>
       {
-        Object.entries(REPORT_REASONS).map(([value, label], index) => (
+        REPORT_REASON_KEYS.map((value, index) => (
           <label class="flex cursor-pointer items-start gap-3 rounded-2xl px-3 py-2 text-sm hover:bg-muted/60 has-checked:bg-muted">
             <input class="mt-0.5 size-4 accent-primary" name="reason" required type="radio" value={value} checked={index === 0} />
-            <span>{label}</span>
+            <span>{r.reasons[value]}</span>
           </label>
         ))
       }
     </fieldset>
     <label class="block space-y-1.5">
-      <span class="font-semibold text-sm">Begründung <span class="font-normal text-muted-foreground">(optional)</span></span>
+      <span class="font-semibold text-sm">{r.note} <span class="font-normal text-muted-foreground">{r.optional}</span></span>
       <textarea
         class:list={[FIELD, "block min-h-24 w-full resize-y"]}
         maxlength={REPORT_NOTE_MAX}
         name="note"
-        placeholder="Was ist an dem Kommentar falsch?"
+        placeholder={r.notePlaceholder}
       ></textarea>
     </label>
     <p aria-live="polite" class="rounded-xl bg-rose-soft px-3 py-2 text-rose text-sm empty:hidden" data-report-error></p>
     <div class="flex justify-end gap-2">
       <button class="inline-flex h-10 items-center rounded-full px-4 font-semibold text-sm hover:bg-muted" data-report-cancel type="button">
-        Abbrechen
+        {r.cancel}
       </button>
       <button class="inline-flex h-10 items-center rounded-full bg-primary px-5 font-semibold text-primary-foreground text-sm disabled:opacity-60" type="submit">
-        Melden
+        {r.submit}
       </button>
     </div>
   </form>
@@ -55,7 +57,10 @@ const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm 
 
 <script>
   import { actions } from "astro:actions";
+  import { clientI18n } from "@/i18n/client";
   import { REPORT_REASON_KEYS, type ReportReason } from "@/lib/report-reasons";
+
+  const texts = clientI18n().t.rating.report;
 
   const dialog = document.querySelector<HTMLDialogElement>(
     "[data-report-dialog]"
@@ -77,8 +82,7 @@ const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm 
     item.replaceChildren(
       Object.assign(document.createElement("p"), {
         className: "text-muted-foreground text-sm",
-        textContent:
-          "Danke für deine Meldung. Der Kommentar ist ausgeblendet, bis wir ihn geprüft haben.",
+        textContent: texts.thanks,
       })
     );
   }
@@ -143,7 +147,7 @@ const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm 
       } catch (caught) {
         error.textContent =
           (caught instanceof Error && caught.message) ||
-          "Das hat nicht geklappt. Bitte versuch es noch einmal.";
+          texts.failed;
       } finally {
         if (submit) {
           submit.disabled = false;

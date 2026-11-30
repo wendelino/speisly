@@ -1,0 +1,39 @@
+/**
+ * Gewählte Sprache im Browser (localStorage, keine Daten an den Server).
+ * Gesetzt über die Sprachwahl im Kopf (components/layout/language-menu.astro).
+ */
+export const LOCALE_STORAGE_KEY = "speisly-locale";
+/** Hinweis „gibt es auch auf …“ geschlossen */
+export const SUGGESTION_DISMISSED_KEY = "speisly-locale-hint";
+
+/**
+ * Inline-Script im <head> deutscher Seiten: Wer eine andere Sprache gewählt
+ * hat und von außen (Lesezeichen, geteilter Link, App-Start) auf eine
+ * deutsche Seite kommt, landet vor dem ersten Paint in seiner Sprache.
+ * Navigationen innerhalb der Seite bleiben, wie sie sind. In sich
+ * geschlossen (wird per toString eingebettet), `prefixes`: alle Sprachen
+ * außer Deutsch.
+ */
+export function localeRedirectBoot(prefixes: string[], legalPaths: string[]) {
+  try {
+    const chosen = localStorage.getItem("speisly-locale");
+    if (!(chosen && prefixes.includes(chosen))) {
+      return;
+    }
+    const internal =
+      document.referrer &&
+      new URL(document.referrer).origin === location.origin;
+    if (internal) {
+      return;
+    }
+    const path = location.pathname;
+    // biome-ignore lint/performance/useTopLevelRegex: Funktion muss in sich geschlossen sein (toString)
+    const legal = legalPaths.includes(path.replace(/\/+$/, ""));
+    const target = legal ? "en" : chosen;
+    location.replace(
+      `/${target}${path === "/" ? "" : path}${location.search}${location.hash}`
+    );
+  } catch {
+    // kein Speicher: deutsche Seite
+  }
+}

@@ -1,4 +1,5 @@
 import { actions } from "astro:actions";
+import { clientI18n } from "@/i18n/client";
 import { readFavorites } from "./favorites";
 import { migrateFavorites } from "./favorites-migrate";
 import { vapidPublicKey } from "./public-config";
@@ -8,7 +9,8 @@ import { registerServiceWorker } from "./service-worker";
  * Web-Push im Browser: Benachrichtigung, wenn ein Favorit morgen auf dem
  * Speiseplan steht (Versand: src/server/push.ts). Das Abo samt Favoriten und
  * gewählten Mensen liegt auf dem Server und wird bei Änderungen
- * aktualisiert.
+ * aktualisiert. Die Sprache der Seite geht mit: Darin schreibt der Server
+ * die Benachrichtigungen.
  */
 const MENSA_COOKIE = "speisly_mensa_preferences";
 
@@ -74,6 +76,7 @@ async function save(subscription: PushSubscription): Promise<boolean> {
     keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" },
     favorites: readFavorites(),
     mensaIds: selectedMensen(),
+    locale: clientI18n().locale,
   });
   return Boolean(data?.success) && !error;
 }

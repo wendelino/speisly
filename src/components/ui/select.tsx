@@ -19,7 +19,15 @@ import { cn } from "@/lib/utils";
  * Typeahead und ARIA kommen von Radix, das Aussehen passt zu den übrigen
  * Bedienelementen.
  */
-const Select = SelectPrimitiveRoot;
+/** Leserichtung der Seite (Arabisch: rtl), Radix setzt sonst immer ltr */
+function Select(props: ComponentProps<typeof SelectPrimitiveRoot>) {
+  return (
+    <SelectPrimitiveRoot
+      dir={document.documentElement.dir === "rtl" ? "rtl" : "ltr"}
+      {...props}
+    />
+  );
+}
 const SelectValue = SelectPrimitiveValue;
 
 function SelectTrigger({
@@ -30,7 +38,7 @@ function SelectTrigger({
   return (
     <SelectPrimitiveTrigger
       className={cn(
-        "flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl bg-muted/60 px-3 py-2.5 text-left font-semibold text-sm outline-none ring-1 ring-transparent transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-muted [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&>span]:truncate",
+        "flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl bg-muted/60 px-3 py-2.5 text-start font-semibold text-sm outline-none ring-1 ring-transparent transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-muted [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&>span]:truncate",
         className
       )}
       data-slot="select-trigger"
@@ -76,7 +84,7 @@ function SelectItem({
   return (
     <SelectPrimitiveItem
       className={cn(
-        "relative flex cursor-pointer select-none items-center gap-2 rounded-xl py-2.5 pr-8 pl-3 font-medium text-sm outline-none transition-colors data-disabled:pointer-events-none data-highlighted:bg-accent data-[state=checked]:font-semibold data-disabled:opacity-50",
+        "relative flex cursor-pointer select-none items-center gap-2 rounded-xl py-2.5 ps-3 pe-8 font-medium text-sm outline-none transition-colors data-disabled:pointer-events-none data-highlighted:bg-accent data-[state=checked]:font-semibold data-disabled:opacity-50",
         className
       )}
       data-slot="select-item"
@@ -85,7 +93,7 @@ function SelectItem({
       <SelectPrimitiveItemText>
         <span className="flex items-center gap-2">{children}</span>
       </SelectPrimitiveItemText>
-      <span className="absolute right-2.5 grid size-4 place-items-center">
+      <span className="absolute end-2.5 grid size-4 place-items-center">
         <SelectPrimitiveItemIndicator>
           <Check className="size-4 text-primary" />
         </SelectPrimitiveItemIndicator>

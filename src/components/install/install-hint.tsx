@@ -8,7 +8,7 @@ import {
   Smartphone,
   SquarePlus,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -19,6 +19,8 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import { clientI18n } from "@/i18n/client";
+import type { Messages } from "@/i18n/types";
 import { markInstalled } from "@/lib/install-hint";
 import type { InstallPlatform } from "@/lib/install-platform";
 import { clearInstallPrompt, takeInstallPrompt } from "@/lib/install-prompt";
@@ -46,114 +48,92 @@ function Key({
   );
 }
 
-const ADD_HOME = <Key icon={SquarePlus}>Zum Home-Bildschirm</Key>;
-const ADD = <Key>Hinzufügen</Key>;
+type InstallMessages = Messages["install"];
 
-/** Chrome und Edge auf Android: gleiche Schritte, Menü an anderer Stelle */
-function chromiumSteps(where: string, menu: LucideIcon): ReactNode[] {
-  return [
-    <>
-      Tippe {where} auf <Key icon={menu} />.
-    </>,
-    <>
-      Wähle <Key>App installieren</Key> oder{" "}
-      <Key>Zum Startbildschirm hinzufügen</Key>.
-    </>,
-    <>
-      Bestätige mit <Key>Installieren</Key> – fertig!
-    </>,
-  ];
+const PLACEHOLDER = /\{(\w+)\}/;
+
+/**
+ * Satz aus dem Wörterbuch mit Buttons an den Platzhaltern
+ * (`„Wähle {addHome}.“`), die Wortstellung bestimmt die Sprache
+ */
+function rich(template: string, parts: Record<string, ReactNode>): ReactNode {
+  return template.split(PLACEHOLDER).map((piece, index) =>
+    // ungerade Stellen sind Platzhalter
+    index % 2 === 1 ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: feste Reihenfolge
+      <Fragment key={index}>{parts[piece] ?? `{${piece}}`}</Fragment>
+    ) : (
+      piece
+    )
+  );
 }
 
+/** Buttons und Menüpunkte des Browsers, wie sie auf dem Gerät aussehen */
+function keyParts(
+  keys: InstallMessages["keys"],
+  menu: LucideIcon = Menu
+): Record<string, ReactNode> {
+  return {
+    share: <Key icon={Share}>{keys.share}</Key>,
+    more: <Key icon={Ellipsis} />,
+    menu: <Key icon={menu} />,
+    addHome: <Key icon={SquarePlus}>{keys.addHome}</Key>,
+    add: <Key>{keys.add}</Key>,
+    installApp: <Key>{keys.installApp}</Key>,
+    addStart: <Key>{keys.addStart}</Key>,
+    install: <Key>{keys.install}</Key>,
+    addPageTo: <Key>{keys.addPageTo}</Key>,
+    startScreen: <Key>{keys.startScreen}</Key>,
+  };
+}
+
+type StepKey = keyof InstallMessages["steps"];
+
 /** Schritte je Browser; `null`: nur im anderen Browser möglich */
-function steps({ kind, tablet }: InstallPlatform): ReactNode[] | null {
+function stepKeys({ kind, tablet }: InstallPlatform): StepKey[] | null {
   switch (kind) {
     case "ios-safari":
       return [
-        tablet ? (
-          <>
-            Tippe oben rechts neben der Adresszeile auf{" "}
-            <Key icon={Share}>Teilen</Key>.
-          </>
-        ) : (
-          <>
-            Tippe unten auf <Key icon={Share}>Teilen</Key> (ab iOS 26 erst auf{" "}
-            <Key icon={Ellipsis} />
-            ).
-          </>
-        ),
-        <>Scrolle etwas nach unten und wähle {ADD_HOME}.</>,
-        <>Tippe oben rechts auf {ADD} – fertig!</>,
+        tablet ? "safariShareTablet" : "safariSharePhone",
+        "safariAddHome",
+        "tapAddTopRight",
       ];
     case "ios-chrome":
-      return [
-        <>
-          Tippe oben rechts in der Adresszeile auf{" "}
-          <Key icon={Share}>Teilen</Key>.
-        </>,
-        <>Wähle {ADD_HOME}.</>,
-        <>Tippe auf {ADD} – fertig!</>,
-      ];
+      return ["chromeShare", "chooseAddHome", "tapAdd"];
     case "ios-edge":
-      return [
-        <>
-          Tippe unten auf <Key icon={Ellipsis} /> und dann auf{" "}
-          <Key icon={Share}>Teilen</Key>.
-        </>,
-        <>Wähle {ADD_HOME}.</>,
-        <>Tippe auf {ADD} – fertig!</>,
-      ];
+      return ["edgeShare", "chooseAddHome", "tapAdd"];
     case "ios-firefox":
-      return [
-        <>
-          Tippe unten rechts auf <Key icon={Menu} /> und dann auf{" "}
-          <Key icon={Share}>Teilen</Key>.
-        </>,
-        <>Wähle {ADD_HOME}.</>,
-        <>Tippe auf {ADD} – fertig!</>,
-      ];
+      return ["firefoxShare", "chooseAddHome", "tapAdd"];
+    // Chrome und Edge auf Android: gleiche Schritte, Menü an anderer Stelle
     case "android-chrome":
-      return chromiumSteps("oben rechts", EllipsisVertical);
+      return ["tapMenuTopRight", "chooseInstallApp", "confirmInstall"];
     case "android-edge":
-      return chromiumSteps("unten", Ellipsis);
+      return ["tapMenuBottom", "chooseInstallApp", "confirmInstall"];
     case "android-samsung":
-      return [
-        <>
-          Tippe unten rechts auf <Key icon={Menu} />.
-        </>,
-        <>
-          Wähle <Key>Seite hinzufügen zu</Key> und dann{" "}
-          <Key>Startbildschirm</Key>.
-        </>,
-        <>
-          Tippe auf <Key>Hinzufügen</Key> – fertig!
-        </>,
-      ];
+      return ["tapMenuBottomRight", "samsungChoose", "tapAdd"];
     case "android-firefox":
-      return [
-        <>
-          Tippe auf <Key icon={EllipsisVertical} />.
-        </>,
-        <>
-          Wähle <Key>Installieren</Key> oder{" "}
-          <Key>Zum Startbildschirm hinzufügen</Key>.
-        </>,
-        <>
-          Bestätige mit <Key>Hinzufügen</Key> – fertig!
-        </>,
-      ];
+      return ["tapMenu", "firefoxChoose", "confirmAdd"];
     case "android-other":
-      return [
-        <>Öffne das Menü deines Browsers.</>,
-        <>
-          Wähle <Key>Zum Startbildschirm hinzufügen</Key> oder{" "}
-          <Key>App installieren</Key>.
-        </>,
-        <>Bestätige – fertig!</>,
-      ];
+      return ["openMenu", "chooseAddStart", "confirm"];
     default:
       return null;
   }
+}
+
+/** Menü-Symbol des Browsers (Drei Punkte oben, unten oder Hamburger) */
+function menuIcon(kind: InstallPlatform["kind"]): LucideIcon {
+  if (kind === "android-chrome" || kind === "android-firefox") {
+    return EllipsisVertical;
+  }
+  return kind === "android-edge" ? Ellipsis : Menu;
+}
+
+function steps(
+  platform: InstallPlatform,
+  t: InstallMessages
+): ReactNode[] | null {
+  const parts = keyParts(t.keys, menuIcon(platform.kind));
+  return stepKeys(platform)?.map((key) => rich(t.steps[key], parts)) ?? null;
 }
 
 function StepList({ items }: { items: ReactNode[] }) {
@@ -173,7 +153,13 @@ function StepList({ items }: { items: ReactNode[] }) {
 }
 
 /** In-App-Browser & Co.: Link kopieren und im richtigen Browser öffnen */
-function OpenElsewhere({ browser }: { browser: string }) {
+function OpenElsewhere({
+  browser,
+  t,
+}: {
+  browser: string;
+  t: InstallMessages;
+}) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -186,13 +172,14 @@ function OpenElsewhere({ browser }: { browser: string }) {
   return (
     <div className="space-y-4 pb-1 text-sm leading-relaxed">
       <p>
-        In diesem Browser klappt das leider nicht. Öffne{" "}
-        <strong>{location.host}</strong> in {browser} – dort zeigen wir dir, wie
-        es geht.
+        {rich(t.openElsewhere, {
+          host: <strong>{location.host}</strong>,
+          browser,
+        })}
       </p>
       <Button className="w-full" onClick={copy} variant="outline">
         <Copy />
-        {copied ? "Link kopiert!" : "Link kopieren"}
+        {copied ? t.linkCopied : t.copyLink}
       </Button>
     </div>
   );
@@ -201,7 +188,8 @@ function OpenElsewhere({ browser }: { browser: string }) {
 export function InstallHint({ open, platform, onClose }: InstallHintProps) {
   // Nativer Dialog (Chrome, Edge, Samsung auf Android), falls angeboten
   const [nativePrompt] = useState(takeInstallPrompt);
-  const items = steps(platform);
+  const t = clientI18n().t.install;
+  const items = steps(platform, t);
 
   const install = async () => {
     if (!nativePrompt) {
@@ -218,17 +206,14 @@ export function InstallHint({ open, platform, onClose }: InstallHintProps) {
 
   let body: ReactNode;
   if (nativePrompt) {
-    body = (
-      <p className="text-sm leading-relaxed">
-        Ein Tipp genügt – Speisly landet als App auf deinem Startbildschirm.
-      </p>
-    );
+    body = <p className="text-sm leading-relaxed">{t.native}</p>;
   } else if (items) {
     body = <StepList items={items} />;
   } else {
     body = (
       <OpenElsewhere
         browser={platform.kind === "ios-unsupported" ? "Safari" : "Chrome"}
+        t={t}
       />
     );
   }
@@ -243,18 +228,15 @@ export function InstallHint({ open, platform, onClose }: InstallHintProps) {
       open={open}
     >
       <DrawerContent>
-        <DrawerHeader className="items-center gap-3 pr-0 text-center">
+        <DrawerHeader className="items-center gap-3 pe-0 text-center">
           <div className="-rotate-6 inline-flex size-20 animate-float items-center justify-center rounded-blob bg-sky-soft text-sky">
             <Smartphone className="size-10" />
           </div>
-          <DrawerTitle className="text-2xl">Speisly als App</DrawerTitle>
+          <DrawerTitle className="text-2xl">{t.title}</DrawerTitle>
           <DrawerDescription className="leading-relaxed">
-            Leg Speisly auf deinen{" "}
             {platform.kind.startsWith("ios")
-              ? "Home-Bildschirm"
-              : "Startbildschirm"}{" "}
-            – dann ist der Speiseplan mit einem Tipp da, im Vollbild wie eine
-            echte App.
+              ? t.descriptionIos
+              : t.descriptionAndroid}
           </DrawerDescription>
         </DrawerHeader>
         <DrawerBody>{body}</DrawerBody>
@@ -266,15 +248,15 @@ export function InstallHint({ open, platform, onClose }: InstallHintProps) {
                 onClick={() => onClose(false)}
                 variant="outline"
               >
-                Später
+                {t.later}
               </Button>
               <Button className="flex-1" onClick={install}>
-                Installieren
+                {t.install}
               </Button>
             </>
           ) : (
             <Button onClick={() => onClose(false)} variant="outline">
-              {items ? "Verstanden" : "Später"}
+              {items ? t.gotIt : t.later}
             </Button>
           )}
         </DrawerFooter>
