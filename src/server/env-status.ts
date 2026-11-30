@@ -11,6 +11,7 @@ import {
   VAPID_PUBLIC_KEY,
 } from "astro:env/server";
 import { aiConfig } from "./pipeline/dish/ai";
+import { translateConfig } from "./translations";
 
 /**
  * Stand der Umgebung für die Admin-Übersicht: welche optionalen Dienste
@@ -53,6 +54,14 @@ export function envStatus(): EnvStatusItem[] {
         ? `${aiConfig.model} · ${host(aiConfig.url)}`
         : undefined,
       offHint: "Grenzfälle werden ohne KI zu neuen Gerichten",
+    },
+    {
+      label: "KI-Übersetzung",
+      active: translateConfig !== null,
+      detail: translateConfig
+        ? `${translateConfig.model} · ${host(translateConfig.url)}`
+        : undefined,
+      offHint: "Gerichtsnamen bleiben in allen Sprachen deutsch",
     },
     {
       label: "Telegram-Alarme",

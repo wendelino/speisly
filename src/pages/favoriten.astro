@@ -158,6 +158,10 @@ Astro.cache.set(staticPolicy());
       }
       link.href = href(`/meal/${meal.mealId}?mmid=${meal.mensaMealId}`);
       name.textContent = `${meal.name} ${meal.subtitle}`.trim();
+      // ohne Übersetzung deutscher Text auf einer anderen Sprachseite
+      if (meal.lang) {
+        name.setAttribute("lang", meal.lang);
+      }
       if (meal.next) {
         when.textContent = fmt(s.next, {
           day: dayLabel(meal.next.date),

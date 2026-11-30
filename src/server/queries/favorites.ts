@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import type { Locale } from "@/i18n/locales";
 import { addDays, toIsoDay, toUtcDate } from "@/lib/dates";
 import { meal, mensa, mensaMeal } from "@/lib/db/schema/schema";
 import { db } from "../db";
 import { resolveAliases } from "../pipeline/dish/curate";
+import { localizeTexts } from "../translations/localize";
 
 /**
  * Favoriten sind Gerichtsschlüssel (src/server/pipeline/dish/key.ts), wie die
@@ -27,6 +29,8 @@ export type FavoriteMeal = {
   next: { date: string; mensen: string[] } | null;
   /** letzter Termin vor heute */
   last: string | null;
+  /** "de": Name nicht übersetzt (src/server/translations/localize.ts) */
+  lang?: "de";
 };
 
 /** Wie weit „nächster Termin“ in die Zukunft schaut (Sync: heute bis +7) */
@@ -40,7 +44,9 @@ const LOOKAHEAD_DAYS = 14;
  */
 export async function getFavoriteMeals(
   requested: string[],
-  today: string
+  today: string,
+  /** Sprache der Namen (src/server/translations), sonst deutsch */
+  locale: Locale = "de"
 ): Promise<FavoriteMeal[]> {
   if (requested.length === 0) {
     return [];
@@ -111,7 +117,12 @@ export async function getFavoriteMeals(
     }
   }
   const last = new Map(past.map((row) => [row.key, toIsoDay(row.date)]));
-  const byKey = new Map(latest.map((row) => [row.key, row]));
+  const byKey = new Map(
+    (await localizeTexts(latest, locale)).map(
+      // `original` braucht die Liste nicht
+      ({ original: _original, ...row }) => [row.key, row]
+    )
+  );
 
   return requested.flatMap((requestedKey) => {
     const key = resolve(requestedKey);

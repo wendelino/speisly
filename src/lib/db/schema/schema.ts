@@ -226,6 +226,31 @@ export const dishText = pgTable(
 );
 
 /**
+ * Übersetzte Gerichtstexte (src/server/translations, Anleitung:
+ * docs/gerichte-uebersetzen.md). Schlüssel ist der exakte Originaltext
+ * (gehasht), nicht das Gericht: Dieselbe Übersetzung gilt für jede Ausgabe
+ * mit diesem Text, eine neue Sprache braucht keine neue Spalte.
+ */
+export const dishTranslation = pgTable(
+  "dish_translation",
+  {
+    /** sha256 von `${kind}\n${name}\n${subtitle}` (translations/text.ts) */
+    sourceHash: varchar("source_hash", { length: 64 }).notNull(),
+    locale: varchar("locale", { length: 8 }).notNull(),
+    /** "dish" (Name + Untertitel) oder "extra" (Beilage, subtitle leer) */
+    kind: varchar("kind", { length: 8 }).notNull(),
+    name: varchar("name", { length: 255 }).notNull(),
+    subtitle: varchar("subtitle", { length: 255 }).notNull().default(""),
+    /** Modell (AI_MODEL) zum Zeitpunkt der Übersetzung */
+    model: varchar("model", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.sourceHash, table.locale] })]
+);
+
+/**
  * Im Admin zusammengelegte Schlüssel: alter → neuer. Favoriten im Browser
  * kennen noch den alten; /favoriten löst ihn hierüber auf
  * (src/server/queries/favorites.ts).

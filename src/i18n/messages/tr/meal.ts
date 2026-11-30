@@ -12,6 +12,7 @@ export default {
     }),
   },
   extras: "Yanında",
+  original: "Orijinal: {name}",
   tabs: {
     label: "Yemek ayrıntıları",
     ratings: "Değerlendirmeler",

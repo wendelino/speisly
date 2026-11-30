@@ -1,4 +1,5 @@
 import { AI_API_TOKEN, AI_API_URL, AI_MODEL } from "astro:env/server";
+import { type AiConfig, chatCompletion, parseJsonObject } from "../../ai-chat";
 import { logError } from "../../log";
 import type { OpenCase } from "./match";
 import { dishTextOf } from "./text";
@@ -61,21 +62,7 @@ export const RESPONSE_FORMAT = {
   },
 } as const;
 
-type Config = {
-  url: string;
-  token: string;
-  model: string;
-  /** zum Testen austauschbar */
-  fetch?: (url: string, init: RequestInit) => Promise<Response>;
-};
-
-const TRAILING_SLASHES = /\/+$/;
-
-/** `AI_API_URL` als Basis (`…/v1`) oder schon mit `/chat/completions` */
-export function completionsUrl(url: string): string {
-  const base = url.replace(TRAILING_SLASHES, "");
-  return base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
-}
+type Config = AiConfig;
 
 /**
  * Nachricht an das Modell: Fälle und Kandidaten nummeriert (die Fall-Nummer
@@ -100,11 +87,7 @@ export function buildPrompt(cases: OpenCase[]): string {
  * darin steht.
  */
 export function parseAnswers(content: string, cases: OpenCase[]): AiAnswers {
-  const json = content.slice(
-    content.indexOf("{"),
-    content.lastIndexOf("}") + 1
-  );
-  const parsed: unknown = JSON.parse(json);
+  const parsed = parseJsonObject(content);
   const list =
     parsed && typeof parsed === "object" && "antworten" in parsed
       ? parsed.antworten
@@ -127,34 +110,14 @@ export function parseAnswers(content: string, cases: OpenCase[]): AiAnswers {
 }
 
 /** Ein Aufruf an das Modell; wirft bei HTTP-Fehler, Timeout oder ohne JSON */
-async function ask(
-  { url, token, model, fetch: fetchImpl = fetch }: Config,
-  cases: OpenCase[]
-): Promise<AiAnswers> {
-  const response = await fetchImpl(completionsUrl(url), {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      response_format: RESPONSE_FORMAT,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildPrompt(cases) },
-      ],
-    }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+async function ask(config: Config, cases: OpenCase[]): Promise<AiAnswers> {
+  const content = await chatCompletion(config, {
+    system: SYSTEM_PROMPT,
+    user: buildPrompt(cases),
+    responseFormat: RESPONSE_FORMAT,
+    timeoutMs: TIMEOUT_MS,
   });
-  if (!response.ok) {
-    throw new Error(`AI API ${response.status}: ${await response.text()}`);
-  }
-  const body = (await response.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  return parseAnswers(body.choices?.[0]?.message?.content ?? "", cases);
+  return parseAnswers(content, cases);
 }
 
 export function createAiJudge(config: Config): AiJudge {

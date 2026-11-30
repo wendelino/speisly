@@ -16,6 +16,7 @@ export default {
     }),
   },
   extras: "يُقدَّم معه",
+  original: "الاسم الأصلي: {name}",
   tabs: {
     label: "تفاصيل الطبق",
     ratings: "التقييمات",

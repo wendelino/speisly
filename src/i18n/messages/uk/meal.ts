@@ -14,6 +14,7 @@ export default {
     }),
   },
   extras: "До страви",
+  original: "Оригінал: {name}",
   tabs: {
     label: "Деталі страви",
     ratings: "Оцінки",

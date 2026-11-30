@@ -12,6 +12,7 @@ export default {
     }),
   },
   extras: "Served with",
+  original: "Original: {name}",
   tabs: {
     label: "Dish details",
     ratings: "Ratings",

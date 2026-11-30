@@ -47,8 +47,8 @@ const LAYOUT_VERSION = 4;
 /**
  * Sprachen, deren Schrift Bricolage nicht hat (Kyrillisch, Arabisch,
  * Chinesisch): Satori würde Kästchen zeichnen (und kann kein Arabisch von
- * rechts nach links). Deren Bild zeigt die Texte auf Englisch; der
- * Gerichtsname aus den Daten ist ohnehin deutsch.
+ * rechts nach links). Deren Bild zeigt die Texte auf Englisch, auch den
+ * Gerichtsnamen (englische Übersetzung, src/server/translations).
  */
 const LATIN_FALLBACK: Partial<Record<Locale, Locale>> = {
   uk: "en",

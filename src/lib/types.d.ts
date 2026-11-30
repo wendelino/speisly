@@ -27,6 +27,13 @@ declare type Meal = {
   flags: MealFlags;
   /** Durchschnitt der Bewertungen zum Gerichtsschlüssel (null: noch keine) */
   rating?: { value: number; count: number } | null;
+  /**
+   * Nur außerhalb von Deutsch (src/server/translations/localize.ts):
+   * deutscher Originaltext, wenn `name`/`subtitle` übersetzt sind
+   */
+  original?: { name: string; subtitle: string };
+  /** "de": keine Übersetzung, `name`/`subtitle` sind deutsch */
+  lang?: "de";
 };
 
 declare type Mensa = {

@@ -13,6 +13,7 @@ export default {
     }),
   },
   extras: "Se sirve con",
+  original: "Original: {name}",
   tabs: {
     label: "Detalles del plato",
     ratings: "Valoraciones",

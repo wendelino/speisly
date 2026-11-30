@@ -17,7 +17,7 @@ if (!date) {
 }
 
 const [groups, mensen] = await Promise.all([
-  getMealsForDate(date),
+  getMealsForDate(date, Astro.locals.i18n.locale),
   getVisibleMensen(),
 ]);
 Astro.cache.set(withRatingTags(dayPolicy(date, today), groups));

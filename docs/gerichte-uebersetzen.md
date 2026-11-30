@@ -1,11 +1,27 @@
-# Anleitung: Gerichtsnamen übersetzen (Datenbank)
+# Gerichtsnamen übersetzen (Datenbank)
 
-Auftrag für die nächste Stufe der Mehrsprachigkeit. Die Oberfläche ist
-schon übersetzt ([i18n.md](i18n.md)). Gerichtsnamen, Untertitel und Beilagen
-kommen aber auf Deutsch aus der Speiseplan-API und erscheinen deshalb auf
-`/en/…`, `/ar/…` usw. bisher auf Deutsch. Diese Anleitung beschreibt das
-Ziel: ein **einmaliges Script** übersetzt den Bestand per KI, danach
-übersetzt der Sync neue Texte laufend.
+Die Oberfläche ist übersetzt ([i18n.md](i18n.md)). Gerichtsnamen,
+Untertitel und Beilagen kommen aber auf Deutsch aus der Speiseplan-API. Ein
+**einmaliges Script** übersetzt den Bestand per KI, danach übersetzt der
+Sync neue Texte laufend. Code: `src/server/translations/`.
+
+Ursprünglich als Auftrag geschrieben; umgesetzt wie unten beschrieben, mit
+diesen Abweichungen bzw. Ergänzungen:
+
+- Modell optional getrennt von der Zuordnung: `AI_TRANSLATE_MODEL` (sonst
+  `AI_MODEL`). Mistral Small übersetzt Arabisch und Chinesisch nur mäßig.
+- 20 Texte je Paket (Antwort ~4k Tokens bei 8 Sprachen), Timeout 180 s.
+- Der Sync übersetzt höchstens 200 Texte je Lauf, den Rest der nächste.
+- Strengere Prüfung: in ar/uk/zh keine fremde Schrift und keine
+  stehengebliebenen lateinischen Wörter in Kleinbuchstaben (Abkürzungen wie
+  BBQ erlaubt), in den lateinischen Sprachen kein Arabisch, Kyrillisch oder
+  Chinesisch.
+- „Neu übersetzen“ im Admin löscht und übersetzt sofort neu.
+- Der Chat-Aufruf ist gemeinsam für Zuordnung und Übersetzung
+  (`src/server/ai-chat.ts`, ohne `astro:env`). Das Script stellt
+  `astro:env/server` selbst bereit (`scripts/lib/astro-env.ts`).
+- Die Datenschutzerklärung ist noch nicht ergänzt (Wortlaut rechtlich
+  geprüft, siehe Roadmap).
 
 Sprachen: alle aus `src/i18n/locale-codes.mjs` außer `de`, also en, es, fr,
 it, tr, uk, ar, zh.

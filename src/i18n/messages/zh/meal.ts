@@ -9,6 +9,7 @@ export default {
     rating: plural({ other: "评分：{avg}/5 星（{count} 条评价）。" }),
   },
   extras: "配菜",
+  original: "原文：{name}",
   tabs: {
     label: "菜品详情",
     ratings: "评价",

@@ -8,6 +8,7 @@ import { formatDay } from "@/lib/format";
 import { db } from "./db";
 import { logError } from "./log";
 import { toFavoriteKeys } from "./queries/favorites";
+import { dishHash, translatedNames } from "./translations/localize";
 import {
   isPushEndpoint,
   pushEnabled,
@@ -20,7 +21,8 @@ import {
  * ein Lieblingsgericht am nächsten Tag auf dem Plan steht (POST /api/notify,
  * Cron in server/cron.mjs). Favoriten sind Gerichtsschlüssel
  * (src/server/pipeline/dish/key.ts). Ohne VAPID-Schlüssel abgeschaltet.
- * Texte und Link in der Sprache des Abos (`locale`, Namespace `push`).
+ * Texte, Link und Gerichtsnamen (src/server/translations) in der Sprache
+ * des Abos (`locale`, Namespace `push`).
  */
 
 export type SubscriptionInput = {
@@ -58,6 +60,8 @@ type Serving = {
   dishKey: string;
   /** Text der Ausgabe an diesem Tag */
   mealName: string;
+  /** übersetzte Namen: Sprache → Name (fehlt eine, gilt `mealName`) */
+  names?: Map<string, string>;
   mensaId: string;
   mensaName: string;
 };
@@ -106,7 +110,7 @@ export function buildNotifications(
         continue;
       }
       const entry = matches.get(serving.dishKey) ?? {
-        name: serving.mealName,
+        name: serving.names?.get(locale) ?? serving.mealName,
         mensen: [],
       };
       if (!entry.mensen.includes(serving.mensaName)) {
@@ -167,10 +171,11 @@ export async function notifyFavorites(
     return result;
   }
 
-  const servings = await db
+  const rows = await db
     .select({
       dishKey: mensaMeal.dishKey,
       mealName: mensaMeal.name,
+      subtitle: mensaMeal.subtitle,
       mensaId: mensa.id,
       mensaName: mensa.name,
     })
@@ -178,9 +183,19 @@ export async function notifyFavorites(
     .innerJoin(mensa, eq(mensaMeal.mensaId, mensa.id))
     .where(eq(mensaMeal.date, toUtcDate(day)))
     .orderBy(mensa.name, mensaMeal.name);
-  if (servings.length === 0) {
+  if (rows.length === 0) {
     return result;
   }
+  // Übersetzungen der Namen in allen Sprachen auf einmal (jedes Abo hat seine)
+  const texts = rows.map((row) => ({
+    name: row.mealName,
+    subtitle: row.subtitle,
+  }));
+  const names = await translatedNames(texts);
+  const servings: Serving[] = rows.map(({ subtitle, ...row }) => ({
+    ...row,
+    names: names.get(dishHash({ name: row.mealName, subtitle })),
+  }));
   const dishKeys = [...new Set(servings.map((s) => s.dishKey))];
 
   const subscribers = await db

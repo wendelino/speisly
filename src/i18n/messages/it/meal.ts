@@ -12,6 +12,7 @@ export default {
     }),
   },
   extras: "In più",
+  original: "Originale: {name}",
   tabs: {
     label: "Dettagli del piatto",
     ratings: "Valutazioni",
