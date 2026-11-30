@@ -237,7 +237,7 @@ Schreiben, Code in `pipeline/dish/`):
 4. **KI** (ai.ts, optional): Graubereich ab 0,75 ohne Wächterwort-Konflikt.
    Ein Aufruf je Lauf (20 Fälle je Anfrage) an eine OpenAI-kompatible API,
    bis zu 3 Kandidaten je Fall, Temperatur 0, Antwort als JSON. Envs
-   `AI_API_URL`, `AI_API_TOKEN`, `AI_MODEL` (Default `Mistral-Small-4-119B`).
+   `AI_API_URL`, `AI_API_TOKEN`, `AI_MODEL` (Default `mistralai/Mistral-Small-4-119B-2603`).
    Ohne Envs, bei Fehlern oder „null“: neues Gericht (Warnung im Log).
 5. **Neu**: md5 von Scope und Text, wie in 0018.
 

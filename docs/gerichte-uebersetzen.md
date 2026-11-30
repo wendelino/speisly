@@ -104,8 +104,8 @@ Paket: Das Paket wird geloggt und beim nächsten Lauf erneut versucht.
 
 Den vorhandenen OpenAI-kompatiblen Zugang wiederverwenden:
 `src/server/pipeline/dish/ai.ts` (`AI_API_URL`, `AI_API_TOKEN`, `AI_MODEL`,
-Default Mistral-Small-4-119B, `completionsUrl()`, Timeout,
-`response_format: json_object`). Die Anfrage-Funktion `ask` dort ist
+Default `mistralai/Mistral-Small-4-119B-2603`, `completionsUrl()`, Timeout,
+`response_format: json_schema`). Die Anfrage-Funktion `ask` dort ist
 speziell für die Zuordnung. Für Übersetzungen eine eigene Funktion in
 `src/server/translations/ai.ts` mit demselben Muster (Testbarkeit:
 `fetch` injizierbar, wie in `ai.test.ts`).

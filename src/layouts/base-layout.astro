@@ -14,7 +14,7 @@ import PublicConfig from "@/components/layout/public-config.astro";
 import OfflineBanner from "@/components/offline/offline-banner.astro";
 import { DEFAULT_LOCALE, LOCALES } from "@/i18n";
 import { LEGAL_PATHS } from "@/i18n/locale-codes.mjs";
-import { localeRedirectBoot } from "@/i18n/preference";
+import { localeHistoryBoot, localeRedirectBoot } from "@/i18n/preference";
 import { installPromptBoot } from "@/lib/install-prompt";
 import { mealImageBoot } from "@/lib/meal-assets";
 import { viewTransitionBoot } from "@/lib/view-transitions";
@@ -62,6 +62,12 @@ const localeRedirectScript =
         LOCALES.filter((code) => code !== DEFAULT_LOCALE)
       )},${JSON.stringify(LEGAL_PATHS)});`
     : null;
+// alle Seiten: über Zurück/Vor geöffnet, aber inzwischen andere Sprache gewählt
+const localeHistoryScript = `(${localeHistoryBoot.toString()})(${JSON.stringify(
+  locale
+)},${JSON.stringify(
+  LOCALES.filter((code) => code !== DEFAULT_LOCALE)
+)},${JSON.stringify(LEGAL_PATHS)});`;
 const ogTitle = og.title ? `${og.title} | Speisly` : "Speisly";
 const ogDescription = og.description ?? DEFAULT_DESCRIPTION;
 const ogImages = (og.images ?? DEFAULT_OG_IMAGES).map((img) => ({
@@ -90,6 +96,7 @@ const umami =
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {localeRedirectScript && <script is:inline set:html={localeRedirectScript} />}
+    <script is:inline set:html={localeHistoryScript} />
     <Font cssVariable="--font-bricolage" preload />
     <title>{fullTitle}</title>
     <slot name="head" />

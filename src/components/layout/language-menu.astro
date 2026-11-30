@@ -1,6 +1,7 @@
 ---
 // Sprachwahl im Kopf: dieselbe Seite in jeder Sprache (normale Links, ohne
-// JS nutzbar). Das Script merkt sich die Wahl (i18n/preference.ts) und
+// JS nutzbar). Das Script merkt sich die Wahl, ersetzt beim Wechsel den
+// History-Eintrag (i18n/preference.ts, „Zurück“ bleibt in der Sprache) und
 // schließt das Menü bei Klick daneben oder Escape.
 import { Check, Languages } from "@lucide/astro";
 import { LOCALE_INFO, LOCALES, localizePath, splitLocale } from "@/i18n";
@@ -53,19 +54,13 @@ const search = mmid ? `?mmid=${encodeURIComponent(mmid)}` : "";
 </details>
 
 <script>
-  import { LOCALE_STORAGE_KEY } from "@/i18n/preference";
+  import { switchLocaleOnClick } from "@/i18n/preference";
 
   for (const menu of document.querySelectorAll<HTMLDetailsElement>(
     "[data-language-menu]"
   )) {
     for (const link of menu.querySelectorAll<HTMLAnchorElement>("[data-locale]")) {
-      link.addEventListener("click", () => {
-        try {
-          localStorage.setItem(LOCALE_STORAGE_KEY, link.dataset.locale ?? "de");
-        } catch {
-          // kein Speicher: Wahl gilt nur über die URL
-        }
-      });
+      switchLocaleOnClick(link, link.dataset.locale ?? "de");
     }
     document.addEventListener("click", (event) => {
       if (menu.open && !menu.contains(event.target as Node)) {

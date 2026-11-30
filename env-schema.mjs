@@ -86,7 +86,7 @@ export const envSchema = {
   // Gerichtsnamen.
   AI_API_URL: secret({ url: true, startsWith: "http", optional: true }),
   AI_API_TOKEN: secret({ optional: true }),
-  AI_MODEL: secret({ default: "Mistral-Small-4-119B" }),
+  AI_MODEL: secret({ default: "mistralai/Mistral-Small-4-119B-2603" }),
 
   // Analytics (Umami, nur im Production-Build). Ohne Script-URL oder
   // Website-ID kein Tracking. Gezählt wird nur auf dem Host von SITE_URL.

@@ -13,7 +13,9 @@ Speisly wurde entwickelt, um Studierenden der MLU Halle einen einfachen und schn
 - **Responsive Design** – Optimiert für Desktop, Tablet und Smartphone
 - **Moderne UI** – Intuitive Benutzeroberfläche mit Tailwind CSS
 - **Detaillierte Informationen** – Vollständige Angaben zu Gerichten, Zutaten und Preisen
-- **Bewertungen** – Gerichte bewerten, aufgeschlüsselt nach Mensa und Ausgabe; freigegebene Kommentare lassen sich liken
+- **Bewertungen** – Gerichte bewerten, aufgeschlüsselt nach Mensa und Ausgabe; Kommentare (Wortfilter, Meldefunktion) lassen sich liken
+- **Mehrsprachig** – Oberfläche in 9 Sprachen (de, en, es, fr, it, tr, uk, ar, zh), siehe [`docs/i18n.md`](docs/i18n.md)
+- **Schutz vor Missbrauch** – Rate-Limits für Bewertungen, Kommentare, Likes, Meldungen und Kontakt-/Feedbackformular (`src/server/rate-limit.ts`): je Nutzer, je IP nur das Zehnfache (im eduroam teilen sich viele eine IP)
 - **Sortierung** – Gerichte je Mensa nach Preis oder Bewertung (im Filter-Dialog)
 - **Favoriten** – Gerichte merken, auf dem Speiseplan markiert, mit nächstem Termin unter `/favoriten`
 - **Benachrichtigungen** – Web-Push am Vorabend, wenn ein Favorit auf dem Plan steht (optional, VAPID-Schlüssel nötig)
@@ -97,7 +99,7 @@ speisly/
 │   ├── middleware.ts      # Tages-Routen, Browser-Cache-Header
 │   ├── pages/             # Routen (/, /day/[date], /meal/[mealId], /api/*, /img/*)
 │   ├── server/            # nur Server: DB, Queries, Cache-Regeln, Sync, Bilder
-│   │   ├── sync/          # Abgleich mit der meine-mensa.de API
+│   │   ├── pipeline/      # Sync mit der meine-mensa.de API, Zuordnung der Gerichte (dish/)
 │   │   └── images/        # Bildvarianten (WebP) aus dem Sync
 │   ├── stores/            # nanostores (Filter, Dialog-Zustand)
 │   └── lib/               # gemeinsame Hilfsfunktionen, DB-Schema
@@ -118,9 +120,9 @@ speisly/
 - Speiseplan: Tagesauswahl und Mensa-Sprungmarken stehen in einer Toolbar, die ab `md` sticky ist (mit Markierung der sichtbaren Mensa); auf dem Handy sind die Mensa-Überschriften sticky.
 - Dialoge (`ui/drawer.tsx`) sind auf dem Handy Drawer: Bottom-Sheets, die sich wegziehen lassen (Feder-Animation mit [motion](https://motion.dev), Schließen ab 30 % Weg oder 400 px/s), auf Radix Dialog aufgebaut (Fokusfalle, Escape, Screenreader). Ab `sm` zentriert. Animationen respektieren `prefers-reduced-motion`. Keine Emojis in Texten.
 
-## Datensync (`src/server/sync`)
+## Datensync (`src/server/pipeline`)
 
-Der Sync gleicht den Speiseplan mit der API von [meine-mensa.de](https://meine-mensa.de) ab: API lesen, Änderungen im Speicher planen (`plan.ts`), dann alles in einer Transaktion schreiben (`db.ts`). Danach erzeugt er fehlende Bildvarianten und invalidiert genau die gecachten Seiten, die sich geändert haben.
+Der Sync gleicht den Speiseplan mit der API von [meine-mensa.de](https://meine-mensa.de) ab: API lesen, neue Gerichtstexte zuordnen (`dish/`, siehe [`docs/datenpipeline.md`](docs/datenpipeline.md)), Änderungen im Speicher planen (`plan.ts`), dann alles in einer Transaktion schreiben (`db.ts`). Danach erzeugt er fehlende Bildvarianten und invalidiert genau die gecachten Seiten, die sich geändert haben.
 
 Ausgelöst wird er per Cron im Server-Prozess (siehe unten) oder manuell:
 
@@ -217,6 +219,7 @@ Vorlage: `.env.example`, vollständige Liste mit Regeln: `env-schema.mjs`. Bun l
 | `HOST`, `PORT` | nein | Default `0.0.0.0:4321` |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `ADMIN_GROUP` | nein | Login für `/admin`; ohne Issuer, Client-ID und Secret ist der Admin-Bereich aus. Damit man angemeldet bleibt, muss der Client Refresh-Tokens bekommen (Scope `offline_access`, Grant `refresh_token`); sonst gilt die Session 8 h |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | nein | Fehler- und Kontaktnachrichten per Telegram |
+| `AI_API_URL`, `AI_API_TOKEN`, `AI_MODEL` | nein (Modell: Default `mistralai/Mistral-Small-4-119B-2603`) | KI für die Zuordnung neuer Gerichtsnamen im Graubereich (OpenAI-kompatibel, strukturierte Antwort per `json_schema`; gesendet werden nur Gerichtsnamen). Ohne URL und Token aus. Probeaufruf im Admin (Übersicht, Karte „Umgebung“) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | nein | Web-Push für Favoriten und Admin-Meldungen (`bunx web-push generate-vapid-keys`); ohne Schlüssel ist der Bereich „Benachrichtigungen“ ausgeblendet. `VAPID_SUBJECT`: `mailto:` oder `https:`, Default `SITE_URL`. Ungültige Angaben schalten Push ab (Log: `[push] VAPID ungültig`) |
 | `UMAMI_SCRIPT_URL`, `UMAMI_WEBSITE_ID` | nein | Analytics (Umami), nur im Production-Build; ohne beide Werte kein Tracking. Gezählt wird nur auf dem Host von `SITE_URL` |
 | `CRON_DISABLED` | nein | `1` = kein Cron, kein Pre-Warm |
@@ -278,9 +281,9 @@ Wir freuen uns über Beiträge! Speisly ist ein Open-Source-Projekt für die Stu
 ### Entwicklungsworkflow
 
 1. Fork das Repository
-2. Erstelle einen Feature-Branch (`git checkout -b feature/AmazingFeature`)
-3. Committe deine Änderungen (`git commit -m 'Add some AmazingFeature'`)
-4. Push zum Branch (`git push origin feature/AmazingFeature`)
+2. Erstelle einen Feature-Branch (`git checkout -b feat/mein-feature`)
+3. Committe nach [Conventional Commits](https://www.conventionalcommits.org/de/) (`git commit -m 'feat: …'`), daraus entstehen Version und Changelog (siehe „Releases“)
+4. Push zum Branch (`git push origin feat/mein-feature`)
 5. Öffne einen Pull Request
 
 ## Scripts
@@ -299,7 +302,7 @@ Wir freuen uns über Beiträge! Speisly ist ein Open-Source-Projekt für die Stu
 
 ## Lizenz
 
-Dieses Projekt ist Open Source. Weitere Informationen zur Lizenz findest du in der `LICENSE` Datei.
+Speisly steht unter der [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0, oder eine spätere Version). Du darfst den Code nutzen, ändern und weitergeben. Wer eine veränderte Fassung öffentlich betreibt (auch nur als Website), muss deren Quellcode unter derselben Lizenz zugänglich machen. Die Speisly-Fußzeile verlinkt dafür auf das Release im Repository.
 
 ## Links
 

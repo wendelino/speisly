@@ -35,7 +35,11 @@ import {
   getFavoriteMeals,
   legacyFavoriteKeys,
 } from "@/server/queries/favorites";
-import { type RateLimitName, takeRateLimit } from "@/server/rate-limit";
+import {
+  type RateLimitName,
+  takeRateLimit,
+  takeUserRateLimit,
+} from "@/server/rate-limit";
 import {
   deleteUserRating,
   getUserRating,
@@ -63,11 +67,26 @@ function requireAdmin(locals: App.Locals) {
   return locals.admin;
 }
 
-/** `true`, wenn die Anfrage das Rate-Limit noch nicht erreicht hat */
-const withinLimit = (
+type Context = Parameters<typeof ipHash>[0];
+
+/** `true`, wenn die Anfrage das Rate-Limit (je IP) noch nicht erreicht hat */
+const withinLimit = (name: RateLimitName, context: Context) =>
+  takeRateLimit(name, ipHash(context));
+
+/**
+ * Wie `withinLimit`, aber je Nutzer (Cookie) und nur mit großzügiger
+ * IP-Grenze: Im eduroam der Mensa teilen sich viele eine IP
+ * (src/server/rate-limit.ts, `SHARED_IP_FACTOR`)
+ */
+const withinUserLimit = async (
   name: RateLimitName,
-  context: Parameters<typeof ipHash>[0]
-) => takeRateLimit(name, ipHash(context));
+  context: Context,
+  userId?: string | null
+) =>
+  takeUserRateLimit(name, {
+    ip: ipHash(context),
+    userId: userId === undefined ? await getUserId(context) : userId,
+  });
 
 const CURATE_ERRORS: Record<CurateError, string> = {
   "not-found": "Zuordnung nicht gefunden",
@@ -124,7 +143,12 @@ export const server = {
       }),
       handler: async (input, context) => {
         const errors = errorsOf(context);
-        if (!withinLimit("feedback", context)) {
+        if (
+          !(
+            withinLimit("feedback", context) &&
+            takeRateLimit("feedbackTotal", "all")
+          )
+        ) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
             message: errors.rateLimit,
@@ -155,7 +179,10 @@ export const server = {
       input: z.object({ dishKey: id }),
       handler: async ({ dishKey }, context) => {
         const userId = await getUserId(context);
-        return userId ? await getUserRating(userId, dishKey) : null;
+        if (!(userId && (await withinUserLimit("read", context, userId)))) {
+          return null;
+        }
+        return await getUserRating(userId, dishKey);
       },
     }),
 
@@ -175,7 +202,7 @@ export const server = {
           if (!hasConsent(context.cookies)) {
             return { success: false, message: errors.rating.noConsent };
           }
-          if (!withinLimit("rating", context)) {
+          if (!(await withinUserLimit("rating", context))) {
             return { success: false, message: errors.rateLimit };
           }
           // Die Ausgabe muss zum Gericht gehören; ihr Text und Schlüssel
@@ -200,6 +227,17 @@ export const server = {
             return { success: false, message: errors.rating.saveFailed };
           }
           const userId = await getOrCreateUser(context);
+          // Neue oder geänderte Kommentare zusätzlich knapper (der Dialog
+          // schickt den bisherigen Text bei jeder Änderung mit)
+          const comment = input.comment?.trim();
+          if (
+            comment &&
+            comment !==
+              (await getUserRating(userId, serving.dishKey))?.comment &&
+            !(await withinUserLimit("comment", context, userId))
+          ) {
+            return { success: false, message: errors.rateLimit };
+          }
           const { result, ratingId, heldComment } = await upsertRating(
             userId,
             input,
@@ -247,10 +285,10 @@ export const server = {
           if (!hasConsent(context.cookies)) {
             return { success: false, message: errors.rating.noConsent };
           }
-          if (!withinLimit("rating", context)) {
+          const userId = await getUserId(context);
+          if (!(await withinUserLimit("rating", context, userId))) {
             return { success: false, message: errors.rateLimit };
           }
-          const userId = await getUserId(context);
           if (!userId) {
             return { success: false, message: errors.rating.notFound };
           }
@@ -283,7 +321,7 @@ export const server = {
       input: z.object({ dishKey: id }),
       handler: async ({ dishKey }, context) => {
         const userId = await getUserId(context);
-        return userId
+        return userId && (await withinUserLimit("read", context, userId))
           ? await getOwnCommentState(userId, dishKey)
           : { liked: [], own: null };
       },
@@ -299,7 +337,7 @@ export const server = {
         if (!hasConsent(context.cookies)) {
           return { success: false, message: errors.comment.likeNoConsent };
         }
-        if (!withinLimit("like", context)) {
+        if (!(await withinUserLimit("like", context))) {
           return { success: false, message: errors.rateLimit };
         }
         try {
@@ -374,14 +412,14 @@ export const server = {
      */
     list: defineAction({
       input: z.object({ keys: z.array(id).max(MAX_FAVORITES) }),
-      handler: ({ keys }, context) => {
-        if (!withinLimit("read", context)) {
+      handler: async ({ keys }, context) => {
+        if (!(await withinUserLimit("read", context))) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
             message: errorsOf(context).rateLimit,
           });
         }
-        return getFavoriteMeals([...new Set(keys)], todayBerlin());
+        return await getFavoriteMeals([...new Set(keys)], todayBerlin());
       },
     }),
     /**
@@ -391,7 +429,7 @@ export const server = {
     migrate: defineAction({
       input: z.object({ ids: z.array(id).max(MAX_FAVORITES) }),
       handler: async ({ ids }, context) => {
-        if (!withinLimit("read", context)) {
+        if (!(await withinUserLimit("read", context))) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
             message: errorsOf(context).rateLimit,
@@ -455,13 +493,13 @@ export const server = {
     /** Alles, was unter der Kennung dieses Browsers gespeichert ist (/meine-daten) */
     data: defineAction({
       handler: async (_input, context) => {
-        if (!withinLimit("read", context)) {
+        const userId = await getUserId(context);
+        if (!(await withinUserLimit("read", context, userId))) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
             message: errorsOf(context).rateLimit,
           });
         }
-        const userId = await getUserId(context);
         return userId ? await getMyData(userId) : null;
       },
     }),
@@ -473,10 +511,10 @@ export const server = {
         context
       ): Promise<{ success: boolean; message?: string }> => {
         const errors = errorsOf(context);
-        if (!withinLimit("rating", context)) {
+        const userId = await getUserId(context);
+        if (!(await withinUserLimit("rating", context, userId))) {
           return { success: false, message: errors.rateLimit };
         }
-        const userId = await getUserId(context);
         if (!userId) {
           return { success: true };
         }

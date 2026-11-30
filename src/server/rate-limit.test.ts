@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { createRateLimiter, RATE_LIMITS } from "./rate-limit";
+import {
+  createRateLimiter,
+  RATE_LIMITS,
+  SHARED_IP_FACTOR,
+  takePerUser,
+} from "./rate-limit";
 
 describe("createRateLimiter", () => {
   const rule = { limit: 3, windowMs: 1000 };
@@ -69,5 +74,34 @@ describe("createRateLimiter", () => {
     time = longest + 61_000;
     limiter.take("c", rule);
     expect(limiter.size).toBe(1);
+  });
+});
+
+describe("takePerUser", () => {
+  const rule = { limit: 2, windowMs: 1000 };
+
+  test("limits each user, people behind one IP do not block each other", () => {
+    const limiter = createRateLimiter(() => 0);
+    const ip = "shared";
+    expect(takePerUser(limiter, "x", rule, { ip, userId: "a" })).toBe(true);
+    expect(takePerUser(limiter, "x", rule, { ip, userId: "a" })).toBe(true);
+    expect(takePerUser(limiter, "x", rule, { ip, userId: "a" })).toBe(false);
+    // jemand anderes im selben Netz
+    expect(takePerUser(limiter, "x", rule, { ip, userId: "b" })).toBe(true);
+  });
+
+  test("caps an IP at the shared factor, also without cookie", () => {
+    const limiter = createRateLimiter(() => 0);
+    const ip = "script";
+    const allowed = rule.limit * SHARED_IP_FACTOR;
+    for (let i = 0; i < allowed; i++) {
+      expect(takePerUser(limiter, "x", rule, { ip, userId: `u${i}` })).toBe(
+        true
+      );
+    }
+    expect(takePerUser(limiter, "x", rule, { ip, userId: "new" })).toBe(false);
+    expect(takePerUser(limiter, "x", rule, { ip })).toBe(false);
+    // andere Regel, eigener Zähler
+    expect(takePerUser(limiter, "y", rule, { ip })).toBe(true);
   });
 });

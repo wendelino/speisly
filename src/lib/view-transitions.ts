@@ -44,7 +44,10 @@ export function viewTransitionBoot() {
     );
 
   type NavEvent = Event & {
-    viewTransition?: { skipTransition: () => void } | null;
+    viewTransition?: {
+      skipTransition: () => void;
+      ready?: Promise<void>;
+    } | null;
     activation?: { entry?: { url?: string } } | null;
   };
 
@@ -59,6 +62,11 @@ export function viewTransitionBoot() {
     } else if (isMealPage(other)) {
       nameCard(mmidOf(other));
     } else {
+      // `ready` scheitert dann („Transition was skipped“), sonst stünde das
+      // als unbehandelter Fehler in der Konsole
+      transition.ready?.catch(() => {
+        // gewollt übersprungen
+      });
       transition.skipTransition();
     }
   };
