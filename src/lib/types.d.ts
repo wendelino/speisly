@@ -54,11 +54,6 @@ declare type MealComment = {
   value: number;
   comment: string;
   updatedAt: Date;
-  /** Text, Tag und Mensa der bewerteten Ausgabe */
-  ratedName: string;
-  ratedSubtitle: string;
-  servingDate: Date;
-  mensaName: string | null;
   /** Anzahl „Gefällt mir“ */
   likes: number;
 };

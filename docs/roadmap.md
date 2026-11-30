@@ -15,10 +15,10 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 ## 1b – Image in GitHub Actions bauen, Deploy per Docker Compose
 
 - [x] `Dockerfile` (Multi-Stage, Bun, Layer-Cache für `bun.lock`, Nicht-Root-Nutzer, Healthcheck `/api/health`, Start = Env-Prüfung + Migration + Server, Bild-Backfill im Image) und `.dockerignore`
-- [x] Workflow `ci.yml`: bei PRs `biome check` + `astro check`; bei Push auf `main` dieselben Checks, dann Build (linux/amd64), Push nach GHCR (privat, Tags `sha-<commit>` + `latest`), danach Deploy über die Dokploy-API (`compose.deploy`; der Deploy-Webhook ignoriert Aufrufe ohne GitHub-Push-Payload)
+- [x] Workflow `ci.yml`: bei PRs `biome check` + `astro check`; bei Push auf `main` dieselben Checks, dann Build (linux/amd64), Push nach GHCR (privat, Tags `sha-<commit>` + `edge`; Deploy nur bei einem Release mit Versions-Tag, siehe README „Releases“), danach Deploy über die Dokploy-API (`compose.deploy`; der Deploy-Webhook ignoriert Aufrufe ohne GitHub-Push-Payload)
 - [x] `docker-compose.yml` für Dokploy-Typ „Docker Compose“: nur die App + Volume `speisly-images`, externes `dokploy-network`, Env aus Dokploy, `pull_policy: always` (sonst bleibt `latest` alt)
 - [ ] ~~Zero-Downtime und Rollback per Swarm (`start-first` + `failure_action: rollback`)~~: verworfen, der Dienst läuft als Compose wie das CRM; kurze Downtime beim Deploy, Rollback von Hand
-- [x] Rollback von Hand: Workflow `rollback.yml` (setzt `latest` auf `sha-<commit>`, deployt)
+- [x] Rollback von Hand: Workflow `rollback.yml` (setzt `IMAGE_TAG` auf eine Version oder `sha-<commit>`, deployt; `latest` bleibt)
 - [x] Einrichtung auf dem Server (README „Deployment“): GitHub-Secrets, GHCR-Token in Dokploy, Compose-Dienst (Docker Compose, Autodeploy aus), Bilder-Volume, Umstellung von der Application
 
 ## 1c – Tech-Stack prüfen (Performance)
@@ -45,7 +45,7 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 - [x] Entscheidung: Migration mit Rekonstruktion (exakt ab 28.10. aus `api_response`, davor aus `meal_change`), Sync und Tests angepasst; nur Studierendenpreis 0 verwirft ein Gericht, fehlende Preise als „–“; hängende Sync-Läufe beim Start abgeschlossen; Tests räumen `error_log`/`api_response` auf
 - [x] Bewertungen am Gerichtsschlüssel statt an der Quell-ID (Gericht + Name, bei Sammelnamen wie Tagessuppe Name + Untertitel über alle IDs), Migration `0018_dish_key`
 - [x] Favoriten (und Push „Favorit morgen“) ebenfalls am Gerichtsschlüssel; alte Favoriten rechnet der Browser einmalig um, die Push-Abos Migration `0019_favorites_dish_key`
-- [x] Sync als Pipeline in `src/server/pipeline` (Holen, Laden, Planen, Zuordnen, Schreiben); neue Texte einmal zuordnen (`dish_text`): exakt, Tippfehler (≥ 0,90, ≤ 2 Änderungen, Wächterwörter), Graubereich per KI (OpenAI-kompatibel, Default Mistral-Small-4-119B), Migration `0020_dish_text`
+- [x] Sync als Pipeline in `src/server/pipeline` (Holen, Laden, Planen, Zuordnen, Schreiben); neue Texte einmal zuordnen (`dish_text`): exakt, Tippfehler (≥ 0,90, ≤ 2 Änderungen, Wächterwörter), Graubereich per KI (OpenAI-kompatibel, Default `mistralai/Mistral-Small-4-119B-2603`), Migration `0020_dish_text`
 - [x] Admin „Zuordnungen“ (`/admin/dishes`): Vorschläge zum Zusammenlegen (Tippfehler-Paare im Bestand, z. B. Qiunoa/Quinoa), Zuordnungen nach Quelle, Trennen und Zusammenlegen; Abschnitte auf Gericht- und Lauf-Seite, Kachel in der Übersicht
 - [ ] Datenschutzerklärung: KI-Dienst für Gerichtsnamen nennen, sobald `AI_API_URL` gesetzt ist (keine Nutzerdaten)
 

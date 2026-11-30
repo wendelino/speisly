@@ -52,7 +52,11 @@ const json = offers && JSON.stringify(offers).replaceAll("<", "\\u003c");
 }
 
 <script>
-  import { LOCALE_STORAGE_KEY, SUGGESTION_DISMISSED_KEY } from "@/i18n/preference";
+  import {
+    LOCALE_STORAGE_KEY,
+    SUGGESTION_DISMISSED_KEY,
+    switchLocaleOnClick,
+  } from "@/i18n/preference";
 
   type Offer = {
     href: string;
@@ -94,9 +98,7 @@ const json = offers && JSON.stringify(offers).replaceAll("<", "\\u003c");
           link.textContent = offer.switch;
           link.href = offer.href;
           dismiss.setAttribute("aria-label", offer.dismiss);
-          link.addEventListener("click", () => {
-            localStorage.setItem(LOCALE_STORAGE_KEY, code);
-          });
+          switchLocaleOnClick(link, code);
           dismiss.addEventListener("click", () => {
             localStorage.setItem(SUGGESTION_DISMISSED_KEY, "1");
             root.hidden = true;

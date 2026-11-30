@@ -50,12 +50,6 @@ export function getApprovedComments(
       value: mealRating.value,
       comment: mealRating.comment,
       updatedAt: mealRating.updatedAt,
-      ratedName: mealRating.ratedName,
-      ratedSubtitle: mealRating.ratedSubtitle,
-      servingDate: mealRating.servingDate,
-      mensaName: sql<
-        string | null
-      >`(select ${mensa.name} from ${mensa} where ${mensa.id} = ${mealRating.mensaId})`,
       likes: sql<number>`(select count(*) from ${commentLike} where ${commentLike.ratingId} = ${mealRating.id})::int`,
     })
     .from(mealRating)

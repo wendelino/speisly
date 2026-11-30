@@ -62,7 +62,7 @@ describe("createAiJudge", () => {
     const judge = createAiJudge({
       url: "https://ai.example.test/v1",
       token: "secret",
-      model: "Mistral-Small-4-119B",
+      model: "mistralai/Mistral-Small-4-119B-2603",
       fetch: (url: string, init: RequestInit) => {
         requests.push({ url, init });
         return Promise.resolve(
@@ -92,7 +92,7 @@ describe("createAiJudge", () => {
     ).toBe("Bearer secret");
     const body = JSON.parse(String(requests[0].init.body));
     expect(body).toMatchObject({
-      model: "Mistral-Small-4-119B",
+      model: "mistralai/Mistral-Small-4-119B-2603",
       temperature: 0,
     });
     expect(JSON.parse(body.messages[1].content)).toEqual({

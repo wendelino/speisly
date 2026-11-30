@@ -14,6 +14,11 @@ import { localizedRoutes } from "./src/i18n/integration.mjs";
  */
 const BUILD_ID = Date.now().toString(36);
 
+/** `astro dev` (nicht build/preview/check) */
+const IS_DEV = process.argv.includes("dev");
+/** Pakete mit nativem Code: nie bündeln (scripts/build/runtime-package.ts) */
+const NATIVE_PACKAGES = ["sharp", "@resvg/resvg-js"];
+
 // Migrationsplan: docs/astro-migration-plan.md
 export default defineConfig({
   // Alles wird auf dem Server gerendert, nichts beim Build: Seiten enthalten
@@ -48,10 +53,16 @@ export default defineConfig({
     // Alle Abhängigkeiten in den Server-Build: Das Image braucht zur Laufzeit
     // dann nur Pakete mit nativem Code (Dockerfile, Stage `runtime-deps`).
     // Wer hier ein Paket ergänzt, muss es dort ebenfalls aufnehmen.
+    // Nur beim Build: Unter `astro dev` lädt Vite gebündelte CommonJS-Pakete
+    // (pg, web-push …) im ESM-Runner, der Start scheitert dann mit
+    // „module is not defined“. Dort bleiben die Pakete extern.
     ssr: {
-      noExternal: true,
-      external: ["sharp", "@resvg/resvg-js"],
+      noExternal: IS_DEV ? [] : true,
+      external: NATIVE_PACKAGES,
     },
+    // Vite würde sie sonst unter `astro dev` vorbündeln (Fehler:
+    // UNLOADABLE_DEPENDENCY …resvgjs.darwin-x64.node)
+    optimizeDeps: { exclude: NATIVE_PACKAGES },
     define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   },
   // Prefetch nur bei Nutzerabsicht (Hover/Touch) für Links mit

@@ -29,6 +29,38 @@ Im Zweifel: anderes Gericht.
 Antworte ausschließlich mit JSON in dieser Form:
 {"antworten":[{"id":"<id des Falls>","kandidat":<Nummer des gleichen Kandidaten oder null>}]}`;
 
+/**
+ * Strukturierte Ausgabe per JSON-Schema. `json_object` lehnen manche
+ * Anbieter inzwischen ab (Infomaniak: „no longer supported“), `json_schema`
+ * können alle OpenAI-kompatiblen APIs.
+ */
+export const RESPONSE_FORMAT = {
+  type: "json_schema",
+  json_schema: {
+    name: "antworten",
+    strict: true,
+    schema: {
+      type: "object",
+      properties: {
+        antworten: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              kandidat: { type: ["integer", "null"] },
+            },
+            required: ["id", "kandidat"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["antworten"],
+      additionalProperties: false,
+    },
+  },
+} as const;
+
 type Config = {
   url: string;
   token: string;
@@ -108,7 +140,7 @@ async function ask(
     body: JSON.stringify({
       model,
       temperature: 0,
-      response_format: { type: "json_object" },
+      response_format: RESPONSE_FORMAT,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: buildPrompt(cases) },
