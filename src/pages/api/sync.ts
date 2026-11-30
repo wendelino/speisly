@@ -1,8 +1,8 @@
 import { API_BEARER_TOKEN } from "astro:env/server";
 import type { APIRoute } from "astro";
 import { syncImages } from "@/server/images";
+import { handleSync } from "@/server/pipeline";
 import { prewarm } from "@/server/prewarm";
-import { handleSync } from "@/server/sync";
 import { createSyncHandler } from "@/server/sync-endpoint";
 import { finishSyncRun, startSyncRun } from "@/server/sync-runs";
 import { reportSyncRun } from "@/server/sync-summary";

@@ -6,6 +6,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -13,7 +14,12 @@ import {
 } from "drizzle-orm/pg-core";
 import { ID_LENGTH, timeStampUtils, uuid } from "../utils";
 import { dataSource } from "./data-source";
-import { commentStatus, mealChangeField, reportReason } from "./enums";
+import {
+  commentStatus,
+  dishTextSource,
+  mealChangeField,
+  reportReason,
+} from "./enums";
 import { syncRun } from "./sync-run";
 
 /**
@@ -41,7 +47,7 @@ export const mensa = pgTable("mensa", {
 });
 /**
  * Gerichte, eins je Quell-ID. `name`/`subtitle` sind der Text der neuesten
- * Ausgabe (Detailseite, Favoriten, Push); welcher Text an einem Tag galt,
+ * Ausgabe (Detailseite, Admin); welcher Text an einem Tag galt,
  * steht in `mensa_meal`.
  */
 export const meal = pgTable(
@@ -158,7 +164,7 @@ export const mensaMeal = pgTable(
      */
     name: varchar("name", { length: 255 }).notNull(),
     subtitle: varchar("subtitle", { length: 255 }).notNull().default(""),
-    /** Gerichtsschlüssel aus Gericht und Text (src/server/dish-key.ts) */
+    /** Gerichtsschlüssel des Texts (`dish_text`, src/server/pipeline/dish) */
     dishKey: varchar("dish_key", { length: ID_LENGTH }).notNull(),
     ingredients: text("ingredients").array().notNull().default([]),
     extras: text("extras").array().notNull().default([]),
@@ -185,6 +191,54 @@ export const mensaMeal = pgTable(
 );
 
 /**
+ * Welcher Text zu welchem Gerichtsschlüssel gehört: eine Entscheidung je
+ * normalisiertem Text, getroffen beim ersten Auftauchen im Sync
+ * (src/server/pipeline/dish). Mehrere Texte können denselben Schlüssel haben
+ * (Tippfehler, von der KI als gleich erkannt).
+ */
+export const dishText = pgTable(
+  "dish_text",
+  {
+    /** `meal:<Gericht-ID>` oder `text:<Sammelname>` (pipeline/dish/text.ts) */
+    scope: varchar("scope", { length: 64 }).notNull(),
+    /** normalisierter Text */
+    text: varchar("text", { length: 255 }).notNull(),
+    /** Text im Original beim ersten Auftauchen (für KI und Admin) */
+    label: varchar("label", { length: 255 }).notNull(),
+    dishKey: varchar("dish_key", { length: ID_LENGTH }).notNull(),
+    source: dishTextSource("source").notNull(),
+    /** Ähnlichkeit zu `matched` (Tippfehler, KI) */
+    similarity: real("similarity"),
+    /** Text, dessen Schlüssel übernommen wurde */
+    matched: varchar("matched", { length: 255 }),
+    syncRunId: varchar("sync_run_id", { length: ID_LENGTH }).references(
+      () => syncRun.id,
+      { onDelete: "set null" }
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.scope, table.text] }),
+    index("dish_text_dish_key_idx").on(table.dishKey),
+  ]
+);
+
+/**
+ * Im Admin zusammengelegte Schlüssel: alter → neuer. Favoriten im Browser
+ * kennen noch den alten; /favoriten löst ihn hierüber auf
+ * (src/server/queries/favorites.ts).
+ */
+export const dishKeyAlias = pgTable("dish_key_alias", {
+  fromKey: varchar("from_key", { length: ID_LENGTH }).primaryKey(),
+  toKey: varchar("to_key", { length: ID_LENGTH }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
  * Bewertungen. Mensa, Tag und Text der Ausgabe stehen in der Bewertung selbst
  * (`mensa_id`, `serving_date`, `rated_name`/`rated_subtitle`): Entfernt der
  * Sync die Ausgabe, weil die API sie nicht mehr liefert, bleibt die Bewertung
@@ -192,7 +246,7 @@ export const mensaMeal = pgTable(
  * Gericht verschwindet sie.
  *
  * Zusammen gezählt werden Bewertungen mit gleichem `dish_key`
- * (src/server/dish-key.ts), nicht mit gleichem Gericht: Unter einer Quell-ID
+ * (src/server/pipeline/dish/key.ts), nicht mit gleichem Gericht: Unter einer Quell-ID
  * laufen teils verschiedene Gerichte (Tagessuppen). Je Nutzer und Schlüssel
  * gibt es eine Bewertung.
  */
@@ -301,8 +355,8 @@ export const commentReport = pgTable(
 /**
  * Web-Push-Abos für „Favorit morgen auf dem Plan“ (src/server/push.ts).
  * Unabhängig vom Nutzer-Cookie: das Abo selbst ist die Einwilligung. Die
- * Favoriten (Gericht-IDs) und die gewählten Mensen (leer = alle) schickt
- * der Browser bei jeder Änderung mit.
+ * Favoriten (Gerichtsschlüssel, src/server/pipeline/dish/key.ts) und die gewählten
+ * Mensen (leer = alle) schickt der Browser bei jeder Änderung mit.
  */
 export const pushSubscription = pgTable("push_subscription", {
   ...uuid,

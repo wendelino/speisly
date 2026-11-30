@@ -14,13 +14,15 @@ import { Pool } from "pg";
 import { todayBerlin, toUtcDate } from "../../src/lib/dates";
 import { dataSource } from "../../src/lib/db/schema/data-source";
 import {
+  dishText,
   meal,
   mealRating,
   mensa,
   mensaMeal,
   user,
 } from "../../src/lib/db/schema/schema";
-import { dishKey } from "../../src/server/dish-key";
+import { newDishKey } from "../../src/server/pipeline/dish/key";
+import { dishTextOf } from "../../src/server/pipeline/dish/text";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -150,7 +152,7 @@ async function insertChunked<T>(
 
 async function main() {
   await db.execute(
-    sql`TRUNCATE meal_rating, meal_change, serving_removal, mensa_meal, meal, mensa, "user", data_source, error_log, sync_run, feedback CASCADE`
+    sql`TRUNCATE meal_rating, meal_change, serving_removal, mensa_meal, dish_text, meal, mensa, "user", data_source, error_log, sync_run, feedback CASCADE`
   );
 
   const dataSourceSlug = "meine-mensa-api";
@@ -191,6 +193,8 @@ async function main() {
   const smallMeals = mealRows.filter((m) => m.small);
   const today = toUtcDate(todayBerlin());
   const mensaMealRows: (typeof mensaMeal.$inferInsert)[] = [];
+  // je Text eine Entscheidung, wie sie der Sync anlegen würde (pipeline/dish)
+  const dishTextRows = new Map<string, typeof dishText.$inferInsert>();
   let mmCounter = 0;
   for (let offset = -HISTORY_DAYS; offset <= FUTURE_DAYS; offset += 1) {
     const date = new Date(today.getTime() + offset * 86_400_000);
@@ -208,6 +212,17 @@ async function main() {
             continue;
           }
           used.add(candidate.id);
+          const text = dishTextOf({
+            mealId: candidate.id,
+            name: candidate.name,
+            subtitle: candidate.subtitle,
+          });
+          const key = newDishKey(text);
+          dishTextRows.set(`${text.scope}\n${text.text}`, {
+            ...text,
+            dishKey: key,
+            source: "bestand",
+          });
           mensaMealRows.push({
             id: id("mm", mmCounter),
             mensaId: m.id,
@@ -215,11 +230,7 @@ async function main() {
             date,
             name: candidate.name,
             subtitle: candidate.subtitle,
-            dishKey: dishKey({
-              mealId: candidate.id,
-              name: candidate.name,
-              subtitle: candidate.subtitle,
-            }),
+            dishKey: key,
             ingredients: candidate.ingredients,
             extras: rand() < 0.3 ? ["Tagesangebot"] : [],
           });
@@ -233,6 +244,9 @@ async function main() {
   }
   await insertChunked("mensa_meal", mensaMealRows, (c) =>
     db.insert(mensaMeal).values(c)
+  );
+  await insertChunked("dish_text", [...dishTextRows.values()], (c) =>
+    db.insert(dishText).values(c)
   );
 
   const userRows = Array.from({ length: USERS }, (_, i) => ({

@@ -2,13 +2,13 @@
  * /api/sync: Auth, Scopes und gezielte Invalidierung. Sync und Pre-Warm werden
  * als Fakes übergeben (ein echter Sync über heute…+7 würde mit der Stub-API
  * die Seed-Daten entfernen; der Sync selbst ist in
- * src/server/sync/sync.test.ts getestet). Protokoll und Zusammenfassung
+ * src/server/pipeline/sync.test.ts getestet). Protokoll und Zusammenfassung
  * ebenfalls als Fakes; sie sind in src/server/log.test.ts und
  * src/server/sync-summary.test.ts getestet.
  */
 import { describe, expect, test } from "bun:test";
 import type { APIContext } from "astro";
-import type { SyncStats } from "@/server/sync";
+import type { SyncStats } from "@/server/pipeline";
 import { authorized, createSyncHandler } from "@/server/sync-endpoint";
 import type { SyncCounts, SyncStatus } from "@/server/sync-runs";
 import type { RunSummary } from "@/server/sync-summary";

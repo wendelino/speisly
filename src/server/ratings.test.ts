@@ -5,11 +5,11 @@ import { meal, mensaMeal, user } from "@/lib/db/schema/schema";
 import { moderateByToken } from "./comment-notify";
 import { hasConsent } from "./consent";
 import { db } from "./db";
-import { dishKey } from "./dish-key";
 import { signModerationToken } from "./moderation-token";
+import { dishKey } from "./pipeline/dish/key";
+import { DATA_SOURCE_SLUG } from "./pipeline/types";
 import { getMealRatingStats } from "./queries/ratings";
 import { deleteUserRating, getUserRating, upsertRating } from "./ratings";
-import { DATA_SOURCE_SLUG } from "./sync/types";
 
 // mehrere Queries je Test; gegen eine entfernte DB reichen die 5 s von bun nicht
 setDefaultTimeout(60_000);

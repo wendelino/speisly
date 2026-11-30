@@ -134,6 +134,20 @@
       "when": 1795965056038,
       "tag": "0018_dish_key",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796007444663,
+      "tag": "0019_favorites_dish_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796013056192,
+      "tag": "0020_dish_text",
+      "breakpoints": true
     }
   ]
 }

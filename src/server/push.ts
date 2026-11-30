@@ -1,15 +1,11 @@
 import { and, arrayOverlaps, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { toUtcDate } from "@/lib/dates";
-import {
-  meal,
-  mensa,
-  mensaMeal,
-  pushSubscription,
-} from "@/lib/db/schema/schema";
+import { mensa, mensaMeal, pushSubscription } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
 import { formatDay } from "@/lib/format";
 import { db } from "./db";
 import { logError } from "./log";
+import { toFavoriteKeys } from "./queries/favorites";
 import {
   isPushEndpoint,
   pushEnabled,
@@ -20,12 +16,14 @@ import {
 /**
  * Web-Push für Favoriten: Abos verwalten und abends benachrichtigen, wenn
  * ein Lieblingsgericht am nächsten Tag auf dem Plan steht (POST /api/notify,
- * Cron in server/cron.mjs). Ohne VAPID-Schlüssel abgeschaltet.
+ * Cron in server/cron.mjs). Favoriten sind Gerichtsschlüssel
+ * (src/server/pipeline/dish/key.ts). Ohne VAPID-Schlüssel abgeschaltet.
  */
 
 export type SubscriptionInput = {
   endpoint: string;
   keys: { p256dh: string; auth: string };
+  /** Gerichtsschlüssel (von älteren Seiten noch Gericht-IDs) */
   favorites: string[];
   mensaIds: string[];
 };
@@ -35,7 +33,7 @@ export async function upsertSubscription(input: SubscriptionInput) {
   const values = {
     p256dh: input.keys.p256dh,
     auth: input.keys.auth,
-    favorites: [...new Set(input.favorites)],
+    favorites: await toFavoriteKeys(input.favorites),
     mensaIds: [...new Set(input.mensaIds)],
   };
   await db
@@ -51,7 +49,8 @@ export async function deleteSubscription(endpoint: string): Promise<void> {
 }
 
 type Serving = {
-  mealId: string;
+  dishKey: string;
+  /** Text der Ausgabe an diesem Tag */
   mealName: string;
   mensaId: string;
   mensaName: string;
@@ -84,23 +83,23 @@ export function buildNotifications(
   for (const sub of subscribers) {
     const favorites = new Set(sub.favorites);
     const mensen = new Set(sub.mensaIds);
-    // je Gericht die Mensen sammeln
+    // je Gerichtsschlüssel die Mensen sammeln
     const matches = new Map<string, { name: string; mensen: string[] }>();
     for (const serving of servings) {
       if (
-        !favorites.has(serving.mealId) ||
+        !favorites.has(serving.dishKey) ||
         (mensen.size > 0 && !mensen.has(serving.mensaId))
       ) {
         continue;
       }
-      const entry = matches.get(serving.mealId) ?? {
+      const entry = matches.get(serving.dishKey) ?? {
         name: serving.mealName,
         mensen: [],
       };
       if (!entry.mensen.includes(serving.mensaName)) {
         entry.mensen.push(serving.mensaName);
       }
-      matches.set(serving.mealId, entry);
+      matches.set(serving.dishKey, entry);
     }
     if (matches.size === 0) {
       continue;
@@ -156,20 +155,19 @@ export async function notifyFavorites(
 
   const servings = await db
     .select({
-      mealId: meal.id,
-      mealName: meal.name,
+      dishKey: mensaMeal.dishKey,
+      mealName: mensaMeal.name,
       mensaId: mensa.id,
       mensaName: mensa.name,
     })
     .from(mensaMeal)
-    .innerJoin(meal, eq(mensaMeal.mealId, meal.id))
     .innerJoin(mensa, eq(mensaMeal.mensaId, mensa.id))
     .where(eq(mensaMeal.date, toUtcDate(day)))
-    .orderBy(mensa.name, meal.name);
+    .orderBy(mensa.name, mensaMeal.name);
   if (servings.length === 0) {
     return result;
   }
-  const mealIds = [...new Set(servings.map((s) => s.mealId))];
+  const dishKeys = [...new Set(servings.map((s) => s.dishKey))];
 
   const subscribers = await db
     .select({
@@ -183,7 +181,7 @@ export async function notifyFavorites(
     .from(pushSubscription)
     .where(
       and(
-        arrayOverlaps(pushSubscription.favorites, mealIds),
+        arrayOverlaps(pushSubscription.favorites, dishKeys),
         or(
           isNull(pushSubscription.lastNotifiedFor),
           // je Tag nur einmal; ein manueller Lauf für einen späteren Tag

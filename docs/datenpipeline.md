@@ -31,8 +31,9 @@ Stand 29.11.2026, ausgewertet auf einer DB-Kopie (`speisly_dev`): 661 Gerichte,
   Der Kommentar steht dann unter einem anderen Text. Keine Bewertung ist
   verloren gegangen (`mensa_meal_id` ist überall gesetzt), Tagessuppen haben
   keine Bewertungen.
-- **Favoriten** speichern Gericht-IDs (localStorage, ein Push-Abo). Sie sind
+- **Favoriten** speicherten Gericht-IDs (localStorage, ein Push-Abo). Sie sind
   vom Namenswechsel nicht betroffen, zeigen aber den aktuellen Namen.
+  (Inzwischen am Gerichtsschlüssel, siehe unten.)
 
 ## Was pro `food.id` schwankt
 
@@ -143,7 +144,7 @@ Gäste-/Bedienstetenpreis wird übernommen, alle drei Nebenbefunde mit erledigt.
   26 Gerichte bekamen den Text ihrer neuesten Ausgabe. Vier Altgerichte ohne
   jeden Namen im Verlauf bleiben leer (src 1607, 1721, 1955, 1964; zuletzt bis
   März 2026 angeboten)
-- Sync (`src/server/sync`): Text je Ausgabe mit Änderungslog an der Ausgabe,
+- Sync (heute `src/server/pipeline`): Text je Ausgabe mit Änderungslog an der Ausgabe,
   Gericht = Text der neuesten Ausgabe (`refreshMealText`), am Gericht selbst
   nur noch Bild und Preise. Leerer Name aus der API behält den bisherigen
   Text (Warnung „API sent servings without a name“), neue Gerichte ohne Namen
@@ -162,7 +163,7 @@ Die Quell-ID trennt nicht sauber, was bewertet wird: Die 34 Tagessuppen-IDs
 liefen mit 172 verschiedenen Suppen (5,6 je ID), 15 Suppen unter mehreren
 IDs. Und unter einer ID läuft gelegentlich ein anderes Gericht
 ([Namensverlauf](datenpipeline-namen.md)). Bewertungen hängen deshalb am
-**Gerichtsschlüssel** (`dish_key`, src/server/dish-key.ts):
+**Gerichtsschlüssel** (`dish_key`, src/server/pipeline/dish/key.ts):
 
 | Fall | Schlüssel |
 | --- | --- |
@@ -175,8 +176,9 @@ die Postgres-Funktion unabhängig von der Locale gleich rechnet).
 
 - Migration `0018_dish_key`: temporäre SQL-Funktionen
   `pg_temp.speisly_dish_text` und `pg_temp.speisly_dish_key` (rechnen wie
-  dish-key.ts, existieren nur während der Migration; `dish-key.test.ts` legt
-  sie aus der Migration an und vergleicht, dazu alle Schlüssel der DB), `dish_key` an `mensa_meal` und `meal_rating`,
+  pipeline/dish/text.ts und key.ts, existieren nur während der Migration;
+  `pipeline/dish/key.test.ts` legt sie aus der Migration an und vergleicht),
+  `dish_key` an `mensa_meal` und `meal_rating`,
   dazu `rated_name`/`rated_subtitle` an der Bewertung (aus ihrer Ausgabe, sonst
   aus dem Gericht). Eindeutig ist jetzt Nutzer + Schlüssel statt Nutzer +
   Gericht. Hätte ein Nutzer dieselbe Suppe unter zwei IDs bewertet, behält
@@ -194,7 +196,72 @@ die Postgres-Funktion unabhängig von der Locale gleich rechnet).
   zeigt den bewerteten Text
 - Sync: Korrigiert die API den Text einer Ausgabe, ziehen ihre Bewertungen mit
   (Text und Schlüssel); hat der Nutzer den neuen Schlüssel schon bewertet,
-  bleibt die Bewertung beim alten. Ändert sich die Regel in dish-key.ts, rechnet
-  der nächste Sync die Schlüssel der Ausgaben im Zeitraum neu; für ältere
-  Ausgaben und Bewertungen braucht es eine Migration (Text steht an beiden)
-- Favoriten bleiben am Gericht (offen: Favoriten auf Schlüssel umstellen)
+  bleibt die Bewertung beim alten. Seit `dish_text` (unten) werden Schlüssel
+  nicht mehr neu berechnet: Ausgaben mit unverändertem Text behalten ihren
+  Schlüssel
+- Favoriten hängen ebenfalls am Schlüssel (localStorage
+  `speisly-favorite-dishes`, Push-Abo `push_subscription.favorites`). Gemerkt
+  wird der Schlüssel der gezeigten Ausgabe; /favoriten zeigt Text und Termine
+  aller Ausgaben mit dem Schlüssel, der Push „Favorit morgen“ vergleicht die
+  Schlüssel der Ausgaben des Tages. Alte Favoriten (Gericht-IDs unter
+  `speisly-favorites`) rechnet der Browser einmalig über die Action
+  `favorites.migrate` um, die Push-Abos Migration `0019_favorites_dish_key`;
+  beide nehmen den Schlüssel der neuesten Ausgabe des Gerichts. Schickt eine
+  ältere Seite noch Gericht-IDs ans Push-Abo, rechnet der Server sie um.
+  Ist eine Korrektur der API nur ein Tippfehler, bleibt der Schlüssel (siehe
+  unten). Wechselt der Schlüssel wirklich und verschwindet der alte ganz,
+  ziehen Favoriten (anders als Bewertungen) nicht mit: /favoriten entfernt
+  ihn dann als unbekannt
+
+## Zuordnung neuer Texte (`dish_text`)
+
+Mit dem reinen Rechnen aus dem Text spaltete jeder Tippfehler ein Gericht
+auf („Qiunoa-“ / „Quinoa-Erbsen-Frikadelle“: zwei Schlüssel, Bewertungen
+getrennt). Seitdem entscheidet der Sync **einmal je Text**, zu welchem
+Schlüssel er gehört, und speichert das in `dish_text` (Scope, normalisierter
+Text, Schlüssel, Quelle, Ähnlichkeit, verglichener Text).
+
+Ablauf (`src/server/pipeline`, Stufe „Zuordnen“ zwischen Planen und
+Schreiben, Code in `pipeline/dish/`):
+
+1. **Scope** (text.ts): normales Gericht `meal:<Gericht-ID>` mit dem Namen,
+   Sammelname `text:<sammelname>` mit dem Untertitel. Sammelnamen werden auch
+   mit Tippfehler erkannt („Tagesuppe“). Verglichen wird **nur innerhalb des
+   Scopes**: derselbe Name unter einer anderen ID wird nicht zusammengeführt.
+2. **Exakt** (match.ts): Text im Scope schon bekannt → dessen Schlüssel.
+3. **Tippfehler** (similarity.ts): Ähnlichkeit = 1 − Editierabstand (OSA,
+   Vertauschen zählt 1) / Länge des längeren Texts. Tippfehler, wenn
+   Ähnlichkeit ≥ 0,90 **und** höchstens 2 Änderungen **und** kein
+   Wächterwort (Rind, Schwein, Hähnchen, Fisch, Soja, Tofu, vegan, …) oder
+   keine Zahl nur auf einer Seite. Der ähnlichste bekannte Text gewinnt.
+4. **KI** (ai.ts, optional): Graubereich ab 0,75 ohne Wächterwort-Konflikt.
+   Ein Aufruf je Lauf (20 Fälle je Anfrage) an eine OpenAI-kompatible API,
+   bis zu 3 Kandidaten je Fall, Temperatur 0, Antwort als JSON. Envs
+   `AI_API_URL`, `AI_API_TOKEN`, `AI_MODEL` (Default `Mistral-Small-4-119B`).
+   Ohne Envs, bei Fehlern oder „null“: neues Gericht (Warnung im Log).
+5. **Neu**: md5 von Scope und Text, wie in 0018.
+
+Ausgaben mit unverändertem Text behalten ihren Schlüssel. Korrigiert die API
+einen Text und ist es nur ein Tippfehler, bleibt der Schlüssel: Bewertungen
+(nur der bewertete Text zieht mit), Favoriten und Push bleiben unverändert.
+Im selben Lauf entschiedene Texte zählen für die folgenden als bekannt.
+
+Beispiele aus dem Namensverlauf: zusammen „Qiunoa-/Quinoa-Erbsen-Frikadelle“,
+„Ungarische/Ungarischer Gulaschtopf“, „Sojabolognese/Sojabologneseb“;
+getrennt „Schweine-/Rindergulasch Jäger Art“, „Spaghetti/Pasta Napoli“,
+„3er-/5er-Sushi“; KI-Fall „Waldpilzragout/Pilzragout mit Spätzle“.
+
+- Migration `0020_dish_text`: Tabelle und Bestand aus `mensa_meal` (Quelle
+  `bestand`, dieselbe Normalisierung wie 0018), dazu `dish_key_alias`.
+  Bestehende Schlüssel bleiben unverändert; schon aufgespaltene Paare wie
+  Qiunoa/Quinoa schlägt das Admin zum Zusammenlegen vor
+- Admin (`/admin/dishes`, Gericht- und Lauf-Seite; pipeline/dish/curate.ts):
+  **Zusammenlegen** zweier Schlüssel desselben Scopes verschiebt Texte,
+  Ausgaben, Bewertungen (hat jemand beide bewertet, bleibt die am Ziel, die
+  andere behält ihren Schlüssel) und Push-Favoriten; für Favoriten im Browser
+  bleibt eine Umleitung (`dish_key_alias`), /favoriten schreibt sie um.
+  **Trennen** gibt einem Text wieder seinen eigenen Schlüssel, seine Ausgaben
+  und die Bewertungen dieses Texts ziehen mit. Beides wird mit Quelle `admin`
+  gespeichert, der Sync hält sich danach daran. Danach werden die
+  betroffenen Tage, Gerichte und Bewertungsseiten im Cache neu gerendert
+- Grenzen und Wächterwörter: Konstanten in similarity.ts und match.ts

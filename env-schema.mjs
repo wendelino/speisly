@@ -79,6 +79,15 @@ export const envSchema = {
   LEGAL_ADDRESS: secret({ optional: true }),
   LEGAL_EMAIL: secret({ optional: true }),
 
+  // KI für die Zuordnung von Gerichtsnamen im Graubereich
+  // (src/server/pipeline/dish/ai.ts): OpenAI-kompatible API, Basis-URL
+  // (z. B. https://…/v1) oder gleich …/chat/completions. Ohne URL und Token
+  // aus; dann zählen nur exakte Treffer und Tippfehler. Gesendet werden nur
+  // Gerichtsnamen.
+  AI_API_URL: secret({ url: true, startsWith: "http", optional: true }),
+  AI_API_TOKEN: secret({ optional: true }),
+  AI_MODEL: secret({ default: "Mistral-Small-4-119B" }),
+
   // Analytics (Umami, nur im Production-Build). Ohne Script-URL oder
   // Website-ID kein Tracking. Gezählt wird nur auf dem Host von SITE_URL.
   UMAMI_SCRIPT_URL: secret({ url: true, optional: true }),

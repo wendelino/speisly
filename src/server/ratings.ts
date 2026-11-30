@@ -16,7 +16,7 @@ export type RatingInput = {
 
 /**
  * Die Bewertung eines Nutzers zu einem Gerichtsschlüssel (eindeutig per
- * Index; src/server/dish-key.ts)
+ * Index; src/server/pipeline/dish/key.ts)
  */
 const byUser = (userId: string, dishKey: string) =>
   and(eq(mealRating.dishKey, dishKey), eq(mealRating.userId, userId));

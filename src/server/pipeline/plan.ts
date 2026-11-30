@@ -1,7 +1,6 @@
 import { toIsoDay } from "@/lib/dates";
 import type { meal } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
-import { dishKey } from "../dish-key";
 import type {
   MealData,
   MealFieldChange,
@@ -12,8 +11,9 @@ import type {
 
 /**
  * Plant einen Sync vollständig im Speicher: Was muss angelegt, geändert und
- * entfernt werden? Keine DB-Zugriffe; `applySyncPlan` (./db.ts) schreibt den
- * Plan danach in einer Transaktion mit wenigen Batch-Statements.
+ * entfernt werden? Keine DB-Zugriffe. Danach ordnet `assignDishKeys`
+ * (./dish) den neuen Texten ihre Gerichtsschlüssel zu, und `applySyncPlan`
+ * (./db.ts) schreibt alles in einer Transaktion mit wenigen Batch-Statements.
  *
  * Regeln (Hintergrund: docs/datenpipeline.md):
  * - Ein Gericht ist eine `src_id`. Gerichte mit Studierendenpreis 0 werden
@@ -55,7 +55,7 @@ type MealUpdateValues = Omit<MealValues, "name" | "subtitle">;
 
 type ServingValues = Pick<
   MensaMealRecord,
-  "name" | "subtitle" | "dishKey" | "ingredients" | "extras"
+  "name" | "subtitle" | "ingredients" | "extras"
 >;
 
 export type NewMeal = MealValues & {
@@ -81,12 +81,14 @@ export type ServingChange = {
   date: string;
   /** vollständiger neuer Stand (für das Batch-Update) */
   values: ServingValues;
-  /** Schlüssel vorher; weicht er ab, ziehen die Bewertungen der Ausgabe mit */
+  /** Schlüssel vorher; weicht der neue ab, ziehen die Bewertungen der Ausgabe mit */
   prevDishKey: string;
+  /** Name oder Untertitel geändert: Schlüssel neu zuordnen (./dish) */
+  textChanged: boolean;
   logs: MealFieldChange[];
 };
 
-type NewServing = ServingValues & {
+export type NewServing = ServingValues & {
   id: string;
   mensaId: string;
   mealId: string;
@@ -100,7 +102,7 @@ export type SyncPlan = {
   newMeals: NewMeal[];
   mealChanges: MealChange[];
   newServings: NewServing[];
-  /** bestehende Ausgaben mit geänderten Zutaten oder Extras */
+  /** bestehende Ausgaben mit geändertem Text, Zutaten oder Extras */
   servingChanges: ServingChange[];
   removedServings: MensaMealRecord[];
   /** fehlen in der API, werden aber zum Schutz nicht entfernt */
@@ -188,11 +190,7 @@ function sameItems(a: string[], b: string[]): boolean {
   return [...a].sort().every((item, i) => item === sorted[i]);
 }
 
-/**
- * Text, Zutaten und Extras einer bestehenden Ausgabe gegen die API, null wenn
- * gleich. Ein anderer Gerichtsschlüssel bei gleichem Text (Regel in
- * dish-key.ts geändert) ist auch eine Änderung, nur ohne Log.
- */
+/** Text, Zutaten und Extras einer bestehenden Ausgabe gegen die API, null wenn gleich */
 function diffServing(
   serving: MensaMealRecord,
   next: ServingValues
@@ -208,7 +206,7 @@ function diffServing(
       logs.push({ field, prev: serving[field], next: next[field] });
     }
   }
-  if (logs.length === 0 && serving.dishKey === next.dishKey) {
+  if (logs.length === 0) {
     return null;
   }
   return {
@@ -217,6 +215,9 @@ function diffServing(
     date: toIsoDay(serving.date),
     values: next,
     prevDishKey: serving.dishKey,
+    textChanged: logs.some(
+      (log) => log.field === "name" || log.field === "subtitle"
+    ),
     logs,
   };
 }
@@ -407,7 +408,6 @@ export function planSync({
       const values: ServingValues = {
         name: text.name,
         subtitle,
-        dishKey: dishKey({ mealId: current.id, name: text.name, subtitle }),
         ingredients: avail.ingredients,
         extras: avail.extras,
       };

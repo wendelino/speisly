@@ -55,7 +55,7 @@ if (!meal) {
   return new Response(null, { status: 404 });
 }
 // Bewertungen zum Gerichtsschlüssel der gezeigten Ausgabe
-// (src/server/dish-key.ts): bei der Tagessuppe die Suppe dieses Tages
+// (src/server/pipeline/dish/key.ts): bei der Tagessuppe die Suppe dieses Tages
 const [ratingStats, comments, breakdown] = await Promise.all([
   getMealRatingStats(meal.dishKey),
   getApprovedComments(meal.dishKey),
@@ -169,7 +169,7 @@ const TABS = [
       }
       <PriceTiles meal={meal} vt={vt} />
       <MealActions
-        mealId={meal.id}
+        dishKey={meal.dishKey}
         text={`${meal.name} ${meal.subtitle}`.trim()}
         title={`${meal.name} | Speisly`}
       />

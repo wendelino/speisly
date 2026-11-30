@@ -2,6 +2,8 @@
 // Admin: ein Sync-Lauf mit Änderungen, entfernten Ausgaben, Fehlern und den
 // rohen API-Antworten
 import ChangeTable from "@/components/admin/change-table.astro";
+import CurateNotice from "@/components/admin/curate-notice.astro";
+import DishTextTable from "@/components/admin/dish-text-table.astro";
 import ErrorList from "@/components/admin/error-list.astro";
 import StatusBadge from "@/components/admin/status-badge.astro";
 import Card from "@/components/ui/card.astro";
@@ -9,10 +11,12 @@ import AdminLayout from "@/layouts/admin-layout.astro";
 import { formatBytes, formatDateTime, formatDuration } from "@/lib/admin-format";
 import { formatDay } from "@/lib/format";
 import { getSyncRun } from "@/server/queries/admin";
+import { listRunDishTexts } from "@/server/queries/admin-dishes";
 
 export const prerender = false;
 
-const detail = await getSyncRun(Astro.params.id ?? "");
+const runId = Astro.params.id ?? "";
+const [detail, dishTexts] = await Promise.all([getSyncRun(runId), listRunDishTexts(runId)]);
 if (!detail) {
   return new Response(null, { status: 404 });
 }
@@ -49,6 +53,11 @@ const facts = [
     </dl>
     {run.error && <pre class="mt-4 overflow-auto rounded-xl bg-rose-soft p-3 text-rose text-xs">{run.error}</pre>}
   </Card>
+
+  <CurateNotice />
+  <h2 class="mb-1 font-bold font-display text-xl">Zuordnungen ({dishTexts.length})</h2>
+  <p class="mb-3 text-muted-foreground text-sm">Neue Texte und zu welchem Gerichtsschlüssel sie kamen.</p>
+  <div class="mb-8"><DishTextTable entries={dishTexts} empty="Keine neuen Texte." /></div>
 
   <h2 class="mb-3 font-bold font-display text-xl">Gerichtsänderungen ({changes.length})</h2>
   <div class="mb-8"><ChangeTable changes={changes} /></div>

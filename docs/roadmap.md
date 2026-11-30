@@ -44,7 +44,10 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 - [x] Vorschlag für die Identität eines Gerichts: `src_id` bleibt, Name/Untertitel je Ausgabe, `meal_unique` entfällt
 - [x] Entscheidung: Migration mit Rekonstruktion (exakt ab 28.10. aus `api_response`, davor aus `meal_change`), Sync und Tests angepasst; nur Studierendenpreis 0 verwirft ein Gericht, fehlende Preise als „–“; hängende Sync-Läufe beim Start abgeschlossen; Tests räumen `error_log`/`api_response` auf
 - [x] Bewertungen am Gerichtsschlüssel statt an der Quell-ID (Gericht + Name, bei Sammelnamen wie Tagessuppe Name + Untertitel über alle IDs), Migration `0018_dish_key`
-- [ ] Offen: Favoriten (und Push „Favorit morgen“) ebenfalls auf den Gerichtsschlüssel umstellen
+- [x] Favoriten (und Push „Favorit morgen“) ebenfalls am Gerichtsschlüssel; alte Favoriten rechnet der Browser einmalig um, die Push-Abos Migration `0019_favorites_dish_key`
+- [x] Sync als Pipeline in `src/server/pipeline` (Holen, Laden, Planen, Zuordnen, Schreiben); neue Texte einmal zuordnen (`dish_text`): exakt, Tippfehler (≥ 0,90, ≤ 2 Änderungen, Wächterwörter), Graubereich per KI (OpenAI-kompatibel, Default Mistral-Small-4-119B), Migration `0020_dish_text`
+- [x] Admin „Zuordnungen“ (`/admin/dishes`): Vorschläge zum Zusammenlegen (Tippfehler-Paare im Bestand, z. B. Qiunoa/Quinoa), Zuordnungen nach Quelle, Trennen und Zusammenlegen; Abschnitte auf Gericht- und Lauf-Seite, Kachel in der Übersicht
+- [ ] Datenschutzerklärung: KI-Dienst für Gerichtsnamen nennen, sobald `AI_API_URL` gesetzt ist (keine Nutzerdaten)
 
 ## 4 – Mehrsprachigkeit
 

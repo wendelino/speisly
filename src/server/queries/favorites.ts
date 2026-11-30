@@ -2,14 +2,29 @@ import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { addDays, toIsoDay, toUtcDate } from "@/lib/dates";
 import { meal, mensa, mensaMeal } from "@/lib/db/schema/schema";
 import { db } from "../db";
+import { resolveAliases } from "../pipeline/dish/curate";
 
+/**
+ * Favoriten sind Gerichtsschlüssel (src/server/pipeline/dish/key.ts), wie die
+ * Bewertungen: Ein anderes Gericht unter derselben Quell-ID ist kein
+ * Favorit, dieselbe Tagessuppe unter einer anderen ID schon.
+ */
 export type FavoriteMeal = {
-  id: string;
+  /** Gerichtsschlüssel */
+  key: string;
+  /**
+   * Schlüssel, den der Browser geschickt hat; weicht er von `key` ab, wurde
+   * er im Admin zusammengelegt und der Browser soll ihn ersetzen
+   */
+  requestedKey: string;
   name: string;
   subtitle: string;
   imgPath: string | null;
-  /** nächster Termin ab heute (Tag, Mensen, eine Ausgabe für den Link) */
-  next: { date: string; mensen: string[]; mensaMealId: string } | null;
+  /** Gericht und Ausgabe für den Link (nächster Termin, sonst der letzte) */
+  mealId: string;
+  mensaMealId: string;
+  /** nächster Termin ab heute (Tag, Mensen) */
+  next: { date: string; mensen: string[] } | null;
   /** letzter Termin vor heute */
   last: string | null;
 };
@@ -19,28 +34,39 @@ const LOOKAHEAD_DAYS = 14;
 
 /**
  * Lieblingsgerichte mit nächstem und letztem Termin (für /favoriten). Die
- * IDs kommen aus dem Browser; unbekannte fallen weg. Reihenfolge wie `ids`.
+ * Schlüssel kommen aus dem Browser; zusammengelegte werden umgeleitet
+ * (`dish_key_alias`), Schlüssel ohne Ausgabe fallen weg. Reihenfolge wie
+ * `requested`.
  */
 export async function getFavoriteMeals(
-  ids: string[],
+  requested: string[],
   today: string
 ): Promise<FavoriteMeal[]> {
-  if (ids.length === 0) {
+  if (requested.length === 0) {
     return [];
   }
+  const aliases = await resolveAliases(requested);
+  const resolve = (key: string) => aliases.get(key) ?? key;
+  const keys = [...new Set(requested.map(resolve))];
   const from = toUtcDate(today);
-  const [meals, upcoming, past] = await Promise.all([
+  const [latest, upcoming, past] = await Promise.all([
+    // Text und Bild der neuesten Ausgabe je Schlüssel
     db
-      .select({
-        id: meal.id,
-        name: meal.name,
-        subtitle: meal.subtitle,
+      .selectDistinctOn([mensaMeal.dishKey], {
+        key: mensaMeal.dishKey,
+        name: mensaMeal.name,
+        subtitle: mensaMeal.subtitle,
         imgPath: meal.imgPath,
+        mealId: mensaMeal.mealId,
+        mensaMealId: mensaMeal.id,
       })
-      .from(meal)
-      .where(inArray(meal.id, ids)),
+      .from(mensaMeal)
+      .innerJoin(meal, eq(mensaMeal.mealId, meal.id))
+      .where(inArray(mensaMeal.dishKey, keys))
+      .orderBy(mensaMeal.dishKey, desc(mensaMeal.date), asc(mensaMeal.id)),
     db
       .select({
+        key: mensaMeal.dishKey,
         mealId: mensaMeal.mealId,
         mensaMealId: mensaMeal.id,
         date: mensaMeal.date,
@@ -50,43 +76,93 @@ export async function getFavoriteMeals(
       .innerJoin(mensa, eq(mensaMeal.mensaId, mensa.id))
       .where(
         and(
-          inArray(mensaMeal.mealId, ids),
+          inArray(mensaMeal.dishKey, keys),
           gte(mensaMeal.date, from),
           lt(mensaMeal.date, toUtcDate(addDays(today, LOOKAHEAD_DAYS)))
         )
       )
       .orderBy(asc(mensaMeal.date), asc(mensa.name)),
     db
-      .selectDistinctOn([mensaMeal.mealId], {
-        mealId: mensaMeal.mealId,
+      .selectDistinctOn([mensaMeal.dishKey], {
+        key: mensaMeal.dishKey,
         date: mensaMeal.date,
       })
       .from(mensaMeal)
-      .where(and(inArray(mensaMeal.mealId, ids), lt(mensaMeal.date, from)))
-      .orderBy(mensaMeal.mealId, desc(mensaMeal.date)),
+      .where(and(inArray(mensaMeal.dishKey, keys), lt(mensaMeal.date, from)))
+      .orderBy(mensaMeal.dishKey, desc(mensaMeal.date)),
   ]);
 
-  const next = new Map<string, NonNullable<FavoriteMeal["next"]>>();
+  const next = new Map<
+    string,
+    { date: string; mensen: string[]; mealId: string; mensaMealId: string }
+  >();
   for (const row of upcoming) {
     const date = toIsoDay(row.date);
-    const entry = next.get(row.mealId);
+    const entry = next.get(row.key);
     if (!entry) {
-      next.set(row.mealId, {
+      next.set(row.key, {
         date,
         mensen: [row.mensaName],
+        mealId: row.mealId,
         mensaMealId: row.mensaMealId,
       });
     } else if (entry.date === date && !entry.mensen.includes(row.mensaName)) {
       entry.mensen.push(row.mensaName);
     }
   }
-  const last = new Map(past.map((row) => [row.mealId, toIsoDay(row.date)]));
-  const byId = new Map(meals.map((row) => [row.id, row]));
+  const last = new Map(past.map((row) => [row.key, toIsoDay(row.date)]));
+  const byKey = new Map(latest.map((row) => [row.key, row]));
 
-  return ids.flatMap((id) => {
-    const row = byId.get(id);
-    return row
-      ? [{ ...row, next: next.get(id) ?? null, last: last.get(id) ?? null }]
-      : [];
+  return requested.flatMap((requestedKey) => {
+    const key = resolve(requestedKey);
+    const row = byKey.get(key);
+    if (!row) {
+      return [];
+    }
+    const upcomingServing = next.get(key);
+    return [
+      {
+        ...row,
+        requestedKey,
+        mealId: upcomingServing?.mealId ?? row.mealId,
+        mensaMealId: upcomingServing?.mensaMealId ?? row.mensaMealId,
+        next: upcomingServing
+          ? { date: upcomingServing.date, mensen: upcomingServing.mensen }
+          : null,
+        last: last.get(key) ?? null,
+      },
+    ];
   });
+}
+
+/**
+ * Favoriten von früher (Gericht-IDs) → Gerichtsschlüssel der neuesten
+ * Ausgabe, wie ihn die Detailseite ohne `?mmid` zeigt. Unbekannte IDs fehlen
+ * in der Map. Migration 0019 rechnet die Push-Abos genauso um.
+ */
+export async function legacyFavoriteKeys(
+  mealIds: string[]
+): Promise<Map<string, string>> {
+  if (mealIds.length === 0) {
+    return new Map();
+  }
+  const rows = await db
+    .selectDistinctOn([mensaMeal.mealId], {
+      mealId: mensaMeal.mealId,
+      key: mensaMeal.dishKey,
+    })
+    .from(mensaMeal)
+    .where(inArray(mensaMeal.mealId, mealIds))
+    .orderBy(mensaMeal.mealId, desc(mensaMeal.date), asc(mensaMeal.id));
+  return new Map(rows.map((row) => [row.mealId, row.key]));
+}
+
+/**
+ * Favoriten vom Browser in Schlüssel übersetzen: Gericht-IDs (ältere Seiten
+ * im Cache schicken noch die) werden umgerechnet, alles andere bleibt.
+ * Doppelte fallen weg, die Reihenfolge bleibt.
+ */
+export async function toFavoriteKeys(values: string[]): Promise<string[]> {
+  const legacy = await legacyFavoriteKeys(values);
+  return [...new Set(values.map((value) => legacy.get(value) ?? value))];
 }

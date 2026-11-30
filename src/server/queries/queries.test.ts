@@ -5,6 +5,11 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { sql } from "drizzle-orm";
 import { db } from "../db";
+import {
+  getFavoriteMeals,
+  legacyFavoriteKeys,
+  toFavoriteKeys,
+} from "./favorites";
 import { findMeal } from "./meal";
 import { getMealsForDate } from "./meals";
 import { getVisibleMensen, listMensen } from "./mensen";
@@ -93,6 +98,48 @@ describe.skipIf(!hasDb)("queries (integration)", () => {
         sql`select id from mensa_meal where meal_id <> ${mealId} limit 1`
       );
       expect(await findMeal(mealId, otherServing)).toBeNull();
+    });
+  });
+
+  describe("favorites", () => {
+    test("old meal IDs map to the key of the latest serving", async () => {
+      const meal = await findMeal(mealId);
+      const map = await legacyFavoriteKeys([mealId, "does-not-exist"]);
+      expect([...map]).toEqual([[mealId, meal?.dishKey as string]]);
+      expect(
+        await toFavoriteKeys([mealId, meal?.dishKey as string, "x"])
+      ).toEqual([meal?.dishKey as string, "x"]);
+    });
+
+    test("lists by dish key, unknown keys drop out, order kept", async () => {
+      const { a, b } = await one<{ a: string; b: string }>(
+        sql`select min(dish_key) as a, max(dish_key) as b from mensa_meal`
+      );
+      const list = await getFavoriteMeals([b, "unknown", a], servedDay);
+      expect(list.map((f) => f.key)).toEqual([b, a]);
+      for (const favorite of list) {
+        const { n } = await one<{ n: string }>(
+          sql`select count(*) as n from mensa_meal
+               where id = ${favorite.mensaMealId} and meal_id = ${favorite.mealId}
+                 and dish_key = ${favorite.key}`
+        );
+        expect(Number(n)).toBe(1);
+      }
+    });
+
+    test("next serving collects every mensa with the key", async () => {
+      const row = await one<{ key: string; d: string; n: string } | undefined>(
+        sql`select dish_key as key, to_char(date, 'YYYY-MM-DD') as d,
+                   count(distinct mensa_id) as n
+              from mensa_meal group by dish_key, date
+             order by count(distinct meal_id) desc, date desc limit 1`
+      );
+      if (!row) {
+        return;
+      }
+      const [favorite] = await getFavoriteMeals([row.key], row.d);
+      expect(favorite.next?.date).toBe(row.d);
+      expect(favorite.next?.mensen.length).toBe(Number(row.n));
     });
   });
 

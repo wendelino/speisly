@@ -45,3 +45,17 @@ const swipeEnterScript = `try{var d=sessionStorage.getItem("speisly-swipe");if(d
     <FilterFab mensen={mensen} />
   </main>
 </BaseLayout>
+
+<script>
+  import { LEGACY_FAVORITES_KEY } from "@/lib/favorites";
+
+  // alte Favoriten (Gericht-IDs) umrechnen; das Modul nur laden, wenn es
+  // welche gibt
+  try {
+    if (localStorage.getItem(LEGACY_FAVORITES_KEY)) {
+      import("@/lib/favorites-migrate").then((m) => m.migrateFavorites());
+    }
+  } catch {
+    // kein Speicher: nichts umzurechnen
+  }
+</script>

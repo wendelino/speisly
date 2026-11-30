@@ -46,6 +46,10 @@ plugin({
         VAPID_SUBJECT: undefined,
         UMAMI_SCRIPT_URL: undefined,
         UMAMI_WEBSITE_ID: undefined,
+        // Tests rufen nie eine KI auf (ai.test.ts mit eigenem fetch)
+        AI_API_URL: undefined,
+        AI_API_TOKEN: undefined,
+        AI_MODEL: "Mistral-Small-4-119B",
       },
     }));
   },

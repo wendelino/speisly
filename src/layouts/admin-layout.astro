@@ -4,6 +4,7 @@
 import { Font } from "astro:assets";
 import {
   Activity,
+  GitMerge,
   History,
   LayoutDashboard,
   MessageSquare,
@@ -27,6 +28,7 @@ const NAV = [
   { href: "/admin", label: "Übersicht", icon: LayoutDashboard },
   { href: "/admin/sync", label: "Sync-Läufe", icon: Activity },
   { href: "/admin/changes", label: "Änderungen", icon: History, match: "/admin/meal" },
+  { href: "/admin/dishes", label: "Zuordnungen", icon: GitMerge },
   { href: "/admin/errors", label: "Fehler", icon: TriangleAlert, count: openErrors },
   { href: "/admin/feedback", label: "Feedback", icon: MessageSquare, count: openFeedback },
   { href: "/admin/comments", label: "Kommentare", icon: MessageSquareQuote, count: pendingComments },

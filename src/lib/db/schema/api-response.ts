@@ -11,7 +11,7 @@ import { syncRun } from "./sync-run";
 
 /**
  * Rohe Antworten der Meine-Mensa-API, unverändert wie geliefert
- * (src/server/sync/utils.ts), zum Nachvollziehen eines Sync-Laufs.
+ * (src/server/pipeline/utils.ts), zum Nachvollziehen eines Sync-Laufs.
  */
 export const apiResponse = pgTable(
   "api_response",

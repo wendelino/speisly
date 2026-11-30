@@ -14,7 +14,7 @@ export const TAG = {
   /** Server Island „Angebotshistorie“ */
   mealStats: (mealId: string) => `meal-stats:${mealId}`,
   /**
-   * Bewertungen eines Gerichtsschlüssels (src/server/dish-key.ts): Statistik,
+   * Bewertungen eines Gerichtsschlüssels (src/server/pipeline/dish/key.ts): Statistik,
    * Kommentare, OG-Bild, Sterne im Speiseplan
    */
   ratings: (dishKey: string) => `ratings:${dishKey}`,

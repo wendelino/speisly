@@ -1,0 +1,102 @@
+---
+// Zuordnungen Text → Gerichtsschlüssel (dish_text) als Tabelle. Texte mit
+// fremdem Schlüssel (Tippfehler, KI, Admin) lassen sich trennen.
+import { actions } from "astro:actions";
+import Button from "@/components/ui/button.astro";
+import { formatDateTime } from "@/lib/admin-format";
+import { formatDecimal } from "@/lib/format";
+import type { AdminDishText } from "@/server/queries/admin-dishes";
+import DishSourceBadge from "./dish-source-badge.astro";
+
+type Props = {
+  entries: (AdminDishText & { merged: boolean })[];
+  /** Spalte „Gericht“ (aus auf der Gericht-Seite) */
+  showMeal?: boolean;
+  empty?: string;
+};
+const { entries, showMeal = true, empty = "Keine Zuordnungen." } = Astro.props;
+const TH = "px-3 py-2 text-left font-semibold";
+const TD = "px-3 py-2 align-top";
+const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
+const scopeLabel = (scope: string) =>
+  scope.startsWith("text:") ? `Sammelname „${scope.slice(5)}“` : scope;
+---
+
+{
+  entries.length === 0 ? (
+    <p class="text-muted-foreground">{empty}</p>
+  ) : (
+    <div class="overflow-x-auto rounded-2xl ring-1 ring-border">
+      <table class="w-full min-w-[46rem] text-sm">
+        <thead class="bg-muted/60 text-muted-foreground">
+          <tr>
+            <th class={TH}>Zeit</th>
+            {showMeal && <th class={TH}>Gericht</th>}
+            <th class={TH}>Text</th>
+            <th class={TH}>Quelle</th>
+            <th class={TH}>Übernommen von</th>
+            <th class={TH}>Schlüssel</th>
+            <th class={TH}>
+              <span class="sr-only">Aktion</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border/70">
+          {entries.map((entry) => (
+            <tr>
+              <td class={`${TD} whitespace-nowrap`}>
+                {formatDateTime(entry.createdAt)}
+                {entry.syncRunId && (
+                  <a class={`${LINK} ml-1.5 font-normal text-xs`} href={`/admin/sync/${entry.syncRunId}`}>
+                    Lauf
+                  </a>
+                )}
+              </td>
+              {showMeal && (
+                <td class={TD}>
+                  {entry.mealId ? (
+                    <a class={LINK} href={`/admin/meal/${entry.mealId}`}>
+                      {entry.mealName}
+                    </a>
+                  ) : (
+                    <span class="text-muted-foreground">{scopeLabel(entry.scope)}</span>
+                  )}
+                </td>
+              )}
+              <td class={`${TD} break-words`}>{entry.label || <span class="text-muted-foreground">(leer)</span>}</td>
+              <td class={TD}>
+                <span class="inline-flex flex-wrap items-center gap-1.5">
+                  <DishSourceBadge source={entry.source} />
+                  {entry.similarity !== null && (
+                    <span class="text-muted-foreground text-xs">
+                      {formatDecimal(entry.similarity * 100)} %
+                    </span>
+                  )}
+                </span>
+              </td>
+              <td class={`${TD} break-words`}>
+                {entry.merged ? entry.matched ?? "–" : <span class="text-muted-foreground">eigener</span>}
+              </td>
+              <td class={TD}>
+                <code class="text-muted-foreground text-xs" title={entry.dishKey}>
+                  {entry.dishKey.slice(0, 8)}
+                </code>
+              </td>
+              <td class={`${TD} text-right`}>
+                {entry.merged && (
+                  <form action={actions.admin.splitDishText} method="POST">
+                    <input name="scope" type="hidden" value={entry.scope}>
+                    <input name="text" type="hidden" value={entry.text}>
+                    <Button size="sm" title="Eigener Schlüssel für diesen Text" type="submit" variant="outline">
+                      Trennen
+                    </Button>
+                  </form>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

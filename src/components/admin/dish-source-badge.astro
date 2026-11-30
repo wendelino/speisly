@@ -1,0 +1,20 @@
+---
+// Quelle einer Zuordnung Text → Gerichtsschlüssel (dish_text.source)
+import Badge from "@/components/ui/badge.astro";
+import type { Tone } from "@/components/ui/tones";
+import type { DishTextSource } from "@/server/queries/admin-dishes";
+
+type Props = { source: DishTextSource };
+const { source } = Astro.props;
+
+const SOURCES: Record<DishTextSource, { label: string; tone: Tone; title: string }> = {
+  bestand: { label: "Bestand", tone: "sky", title: "aus den Ausgaben vor dish_text übernommen" },
+  neu: { label: "Neu", tone: "primary", title: "passte zu keinem bekannten Text" },
+  tippfehler: { label: "Tippfehler", tone: "sun", title: "Tippfehler eines bekannten Texts" },
+  ki: { label: "KI", tone: "peach", title: "von der KI als gleiches Gericht erkannt" },
+  admin: { label: "Admin", tone: "mint", title: "im Admin getrennt oder zusammengelegt" },
+};
+const { label, tone, title } = SOURCES[source];
+---
+
+<Badge title={title} tone={tone}>{label}</Badge>
