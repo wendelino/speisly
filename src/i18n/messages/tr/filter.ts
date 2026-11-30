@@ -5,19 +5,19 @@ export default {
   fab: {
     button: "Filtre",
     removeMensen: "Yemekhane filtresini kaldır",
-    removeAllergens: "Alerjen filtresini kaldır",
+    removeExcluded: "İçerik filtresini kaldır",
     removeDiet: "“{diet}” filtresini kaldır",
     onlyDiet: "Sadece {diet}",
     mensaChip: plural({ one: "{count} yemekhane", other: "{count} yemekhane" }),
-    allergenChip: plural({
-      one: "{count} alerjen hariç",
-      other: "{count} alerjen hariç",
+    excludedChip: plural({
+      one: "{count} içerik hariç",
+      other: "{count} içerik hariç",
     }),
   },
   dialog: {
     title: "Filtre",
     description:
-      "Beslenme şeklini, alerjenleri, sıralamayı ve favori yemekhanelerini seç.",
+      "Beslenme şeklini, sıralamayı, hariç tutulacak içerikleri ve favori yemekhanelerini seç.",
     diet: "Beslenme",
     dietAll: "Hepsi",
     sort: "Sıralama",
@@ -27,14 +27,19 @@ export default {
       priceDesc: "Önce en pahalı",
       rating: "En iyi puan",
     },
-    allergens: {
-      title: "Alerjenleri gizle",
-      none: "Hiçbiri gizlenmedi",
+    excluded: {
+      title: "İçerikleri hariç tut",
+      none: "Alerjenler, domuz eti, alkol…",
       without: "{list} hariç",
       separator: ", ",
+      description:
+        "Seçilen içeriklerden birini içeren yemekler menüden kaybolur.",
+      allergens: "Alerjenler",
+      more: "Diğer içerikler",
       disclaimer:
-        "Seçilen alerjenlerden birini içeren yemekler menüden kaybolur. Bilgiler Studentenwerk Halle verilerine dayanır ve garanti edilmez: Filtre bir güvence değildir. Emin değilsen yemekhanede sor.",
-      reset: "Alerjenleri sıfırla",
+        "Bilgiler Studentenwerk Halle etiketlemesine dayanır ve garanti edilmez: Filtre bir güvence ya da helal veya koşer sertifikası değildir. Emin değilsen yemekhanede sor.",
+      reset: "Sıfırla",
+      done: "Tamam",
     },
     mensen: {
       title: "Yemekhaneler",

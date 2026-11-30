@@ -421,6 +421,7 @@ export function listComments(filter: CommentFilter = "pending", limit = PAGE) {
         value: mealRating.value,
         comment: mealRating.comment,
         status: mealRating.commentStatus,
+        locale: mealRating.commentLocale,
         moderatedAt: mealRating.commentModeratedAt,
         updatedAt: mealRating.updatedAt,
       })
@@ -488,14 +489,16 @@ export function listReportedComments(limit = PAGE) {
       value: mealRating.value,
       comment: mealRating.comment,
       status: mealRating.commentStatus,
+      locale: mealRating.commentLocale,
       updatedAt: mealRating.updatedAt,
       reports: count(commentReport.id),
       reasons: sql<
         ReportReason[]
       >`array_agg(distinct ${commentReport.reason}::text)`,
+      /** Begründungen mit der Sprache, in der gemeldet wurde */
       notes: sql<
-        string[]
-      >`coalesce(array_agg(${commentReport.note} order by ${commentReport.createdAt}) filter (where ${commentReport.note} is not null), '{}')`,
+        { note: string; locale: string | null }[]
+      >`coalesce(json_agg(json_build_object('note', ${commentReport.note}, 'locale', ${commentReport.locale}) order by ${commentReport.createdAt}) filter (where ${commentReport.note} is not null), '[]')`,
       firstReportedAt: sql<Date>`min(${commentReport.createdAt})`.mapWith(
         (value: string | Date) => new Date(value)
       ),

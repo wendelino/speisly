@@ -1,14 +1,30 @@
 ---
-// Preis als „Sticker“ auf der Karte (Studierendenpreis); Klasse: meal.css
+// Preis als „Sticker“ auf der Karte; Klasse: meal.css. Enthält alle drei
+// Preise, sichtbar ist der der gewählten Preisgruppe (lib/price-group.ts,
+// [data-pg] in styles/components.css). 0: kein Preis aus der API, dann „–“.
 import { formatEuro } from "@/lib/format";
+import type { PriceGroup } from "@/lib/price-group";
 
 type Props = {
-  cents: number;
+  meal: Pick<Meal, "priceStud" | "priceWork" | "priceGuest">;
   /** Teil der View Transition (lib/view-transitions.ts) */
   vt?: boolean;
 };
-const { cents, vt = false } = Astro.props;
-const { locale } = Astro.locals.i18n;
+const { meal, vt = false } = Astro.props;
+const { t, locale } = Astro.locals.i18n;
+const prices: [PriceGroup, number][] = [
+  ["stud", meal.priceStud],
+  ["work", meal.priceWork],
+  ["guest", meal.priceGuest],
+];
 ---
 
-<span class="m-price" data-vt={vt ? "price" : undefined}>{formatEuro(cents, locale)}<small class="text-[0.75em]">€</small></span>
+<span class="m-price" data-vt={vt ? "price" : undefined}>{
+  prices.map(([group, cents]) => (
+    <span data-pg={group}>{cents > 0 ? (
+      <>{formatEuro(cents, locale)}<small class="text-[0.75em]">€</small></>
+    ) : (
+      <span aria-label={t.meal.prices.none}>{t.meal.noPrice}</span>
+    )}</span>
+  ))
+}</span>

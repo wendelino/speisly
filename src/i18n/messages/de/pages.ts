@@ -44,6 +44,10 @@ export default {
       "Alles, was Speisly zu diesem Browser gespeichert hat. Ein Konto gibt es nicht: Wir erkennen dich nur an einem Cookie.",
     favoritesTitle: "Favoriten & Benachrichtigungen",
     favoritesHint: "Deine gemerkten Gerichte",
+    /** Preisgruppe (lib/price-group.ts); Bezeichnungen: `meal.prices` */
+    priceTitle: "Meine Preise",
+    priceText:
+      "Welche Preise zahlst du? Speiseplan und Sortierung zeigen dann diese. Gespeichert nur in diesem Browser.",
     ratings: "Bewertungen",
     loading: "Lade deine Daten…",
     likes: "„Gefällt mir“",

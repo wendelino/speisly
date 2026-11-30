@@ -24,4 +24,10 @@ export default {
     M: { label: "软体动物", hint: "" },
     N: { label: "鱼类", hint: "" },
   },
+  exclusions: {
+    "45": { label: "猪肉", hint: "" },
+    "46": { label: "牛肉", hint: "" },
+    "12": { label: "酒精", hint: "" },
+    "65": { label: "明胶", hint: "通常来自猪" },
+  },
 } satisfies Messages["food"];

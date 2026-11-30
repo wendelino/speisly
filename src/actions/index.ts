@@ -156,7 +156,7 @@ export const server = {
           });
         }
         try {
-          await saveFeedback(input);
+          await saveFeedback({ ...input, locale: context.locals.i18n.locale });
         } catch (error) {
           logError({
             message: "Error saving feedback",
@@ -242,7 +242,8 @@ export const server = {
           const { result, ratingId, heldComment } = await upsertRating(
             userId,
             input,
-            serving
+            serving,
+            context.locals.i18n.locale
           );
           // Wortfilter hat angeschlagen: zur Prüfung melden (sonst ist der
           // Kommentar schon öffentlich und steht nur im Admin als ungeprüft)
@@ -389,7 +390,10 @@ export const server = {
           return { success: false, message: errors.rateLimit };
         }
         try {
-          const result = await reportComment(context.cache, input);
+          const result = await reportComment(context.cache, {
+            ...input,
+            locale: context.locals.i18n.locale,
+          });
           return result.ok
             ? { success: true }
             : { success: false, message: errors.comment.notFound };

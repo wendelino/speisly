@@ -36,6 +36,9 @@ export default {
       "Speisly'nin bu tarayıcı için kaydettiği her şey. Hesap yok: Seni yalnızca bir çerezle tanıyoruz.",
     favoritesTitle: "Favoriler ve bildirimler",
     favoritesHint: "Kaydettiğin yemekler",
+    priceTitle: "Fiyatlarım",
+    priceText:
+      "Hangi fiyatları ödüyorsun? Menü ve sıralama bunları kullanır. Yalnızca bu tarayıcıda kaydedilir.",
     ratings: "Değerlendirmeler",
     loading: "Verilerin yükleniyor…",
     likes: "Beğeniler",

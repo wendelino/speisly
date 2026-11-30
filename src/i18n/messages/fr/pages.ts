@@ -37,6 +37,9 @@ export default {
       "Tout ce que Speisly a enregistré pour ce navigateur. Il n’y a pas de compte : on te reconnaît uniquement grâce à un cookie.",
     favoritesTitle: "Favoris et notifications",
     favoritesHint: "Tes plats enregistrés",
+    priceTitle: "Mes prix",
+    priceText:
+      "Quels prix paies-tu ? Le menu et le tri les utiliseront. Enregistré uniquement dans ce navigateur.",
     ratings: "Avis",
     loading: "Chargement de tes données…",
     likes: "« J’aime »",

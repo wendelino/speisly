@@ -9,22 +9,22 @@ export default {
   fab: {
     button: "Filter",
     removeMensen: "Mensa-Filter entfernen",
-    removeAllergens: "Allergen-Filter entfernen",
+    removeExcluded: "Zutaten-Filter entfernen",
     /** `diet`: „Vegan“, „Vegetarisch“ */
     removeDiet: "Filter „{diet}“ entfernen",
     onlyDiet: "Nur {diet}",
     /** Chip bei Mensa-Auswahl (lib/filters/boot.ts) */
     mensaChip: plural({ one: "{count} Mensa", other: "{count} Mensen" }),
-    /** Chip bei ausgeblendeten Allergenen (lib/filters/boot.ts) */
-    allergenChip: plural({
-      one: "Ohne {count} Allergen",
-      other: "Ohne {count} Allergene",
+    /** Chip bei ausgeschlossenen Zutaten (lib/filters/boot.ts) */
+    excludedChip: plural({
+      one: "Ohne {count} Zutat",
+      other: "Ohne {count} Zutaten",
     }),
   },
   dialog: {
     title: "Filter",
     description:
-      "Wähle Ernährungsform, Allergene, Sortierung und Lieblingsmensen.",
+      "Wähle Ernährungsform, Sortierung, auszuschließende Zutaten und Lieblingsmensen.",
     diet: "Ernährung",
     /** Ernährungsform ohne Einschränkung */
     dietAll: "Alles",
@@ -35,15 +35,22 @@ export default {
       priceDesc: "Teuerste zuerst",
       rating: "Beste Bewertung",
     },
-    allergens: {
-      title: "Allergene ausblenden",
-      none: "Nichts ausgeblendet",
-      /** `list`: gewählte Allergene, getrennt mit `separator` */
+    excluded: {
+      title: "Zutaten ausschließen",
+      /** Untertitel ohne Auswahl: was sich ausschließen lässt */
+      none: "Allergene, Schwein, Alkohol …",
+      /** `list`: gewählte Zutaten, getrennt mit `separator` */
       without: "Ohne {list}",
       separator: ", ",
+      description:
+        "Gerichte mit einer der gewählten Zutaten verschwinden aus dem Speiseplan.",
+      /** Überschriften der beiden Listen im Unter-Drawer */
+      allergens: "Allergene",
+      more: "Weitere Zutaten",
       disclaimer:
-        "Gerichte, die eines der gewählten Allergene enthalten, verschwinden aus dem Speiseplan. Grundlage sind die Angaben des Studentenwerks, ohne Gewähr: Der Filter ist keine Garantie. Frag im Zweifel in der Mensa nach.",
-      reset: "Allergene zurücksetzen",
+        "Grundlage ist die Kennzeichnung des Studentenwerks, ohne Gewähr: Der Filter ist keine Garantie und kein Halal- oder Koscher-Siegel. Frag im Zweifel in der Mensa nach.",
+      reset: "Zurücksetzen",
+      done: "Fertig",
     },
     mensen: {
       title: "Mensen",

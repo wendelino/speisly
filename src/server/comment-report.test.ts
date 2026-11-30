@@ -102,6 +102,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
           ratingId,
           reason: "hate",
           note: "  beleidigend  ",
+          locale: "uk",
         })
       ).toEqual({
         ok: true,
@@ -125,7 +126,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       );
       expect(listed?.reports).toBe(2);
       expect([...(listed?.reasons ?? [])].sort()).toEqual(["hate", "spam"]);
-      expect(listed?.notes).toEqual(["beleidigend"]);
+      expect(listed?.notes).toEqual([{ note: "beleidigend", locale: "uk" }]);
 
       // „Zurückhalten“ entscheidet nichts, Freigeben erledigt alle Meldungen
       await setCommentStatus(ratingId, "pending");

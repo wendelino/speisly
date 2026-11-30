@@ -1,7 +1,7 @@
 ---
 // „Meine Daten“: alles, was Speisly zu diesem Browser gespeichert hat
 // (Bewertungen samt Kommentar-Status, vergebene Likes, Favoriten), mit
-// Export und Löschen. Für alle gleich (Route Cache); die persönlichen Daten
+// Export und Löschen; dazu die Preisgruppe (lib/price-group.ts). Für alle gleich (Route Cache); die persönlichen Daten
 // lädt das Script über die Action me.data (nie im Cache, src/server/my-data.ts).
 import {
   ChevronRight,
@@ -9,12 +9,14 @@ import {
   Download,
   Heart,
   Star,
+  Tag,
   Trash2,
 } from "@lucide/astro";
 import PageHeader from "@/components/layout/page-header.astro";
 import Card from "@/components/ui/card.astro";
 import { buttonVariants } from "@/components/ui/variants";
 import BackLayout from "@/layouts/back-layout.astro";
+import { PRICE_GROUPS, type PriceGroup } from "@/lib/price-group";
 import { cn } from "@/lib/utils";
 import { staticPolicy } from "@/server/cache-policy";
 
@@ -22,6 +24,11 @@ const { t, href } = Astro.locals.i18n;
 const m = t.pages.myData;
 const outline = buttonVariants({ variant: "outline", size: "sm" });
 const destructive = buttonVariants({ variant: "destructive", size: "sm" });
+const PRICE_LABELS: Record<PriceGroup, string> = {
+  stud: t.meal.prices.student,
+  work: t.meal.prices.staff,
+  guest: t.meal.prices.guest,
+};
 
 Astro.cache.set(staticPolicy());
 ---
@@ -51,6 +58,40 @@ Astro.cache.set(staticPolicy());
       </span>
       <ChevronRight class="size-5 shrink-0 text-muted-foreground rtl:-scale-x-100" />
     </a>
+
+    <Card>
+      <div class="flex items-start gap-4">
+        <span class="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+          <Tag class="size-5" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <h2 class="font-display font-semibold" id="price-group-title">{m.priceTitle}</h2>
+          <p class="mt-1 text-muted-foreground text-sm">{m.priceText}</p>
+        </div>
+      </div>
+      <!-- Auswahl setzt das Script aus html[data-price] (Seite ist gecacht) -->
+      <div
+        aria-labelledby="price-group-title"
+        class="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-muted/60 p-1.5"
+        role="radiogroup"
+      >
+        {
+          PRICE_GROUPS.map((group) => (
+            <label class="flex min-w-0 cursor-pointer items-center justify-center rounded-xl px-2 py-2.5 text-center font-semibold text-muted-foreground text-sm transition-colors hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-soft has-focus-visible:ring-[3px] has-focus-visible:ring-ring">
+              <input
+                checked={group === "stud"}
+                class="sr-only"
+                data-price-group
+                name="price-group"
+                type="radio"
+                value={group}
+              >
+              <span class="truncate">{PRICE_LABELS[group]}</span>
+            </label>
+          ))
+        }
+      </div>
+    </Card>
 
     <section aria-labelledby="my-ratings">
       <h2 class="mb-3 font-display font-semibold text-lg" id="my-ratings">{m.ratings}</h2>
@@ -134,6 +175,11 @@ Astro.cache.set(staticPolicy());
   import { migrateFavorites } from "@/lib/favorites-migrate";
   import { disablePush } from "@/lib/push-client";
   import { formatDay } from "@/lib/format";
+  import {
+    type PriceGroup,
+    readPriceGroup,
+    setPriceGroup,
+  } from "@/lib/price-group";
   import type { MyData, MyRating } from "@/server/my-data";
 
   const { t, href: localHref, locale } = clientI18n();
@@ -377,6 +423,20 @@ Astro.cache.set(staticPolicy());
     confirmButton.disabled = false;
     status.textContent = s.deleted;
   });
+
+  // Preisgruppe: Auswahl aus dem Boot-Script übernehmen, Änderung speichern
+  const priceInputs = document.querySelectorAll<HTMLInputElement>(
+    "[data-price-group]"
+  );
+  const chosen = readPriceGroup();
+  for (const input of priceInputs) {
+    input.checked = input.value === chosen;
+    input.addEventListener("change", () => {
+      if (input.checked) {
+        setPriceGroup(input.value as PriceGroup);
+      }
+    });
+  }
 
   load();
 </script>

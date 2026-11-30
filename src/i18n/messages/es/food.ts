@@ -27,4 +27,10 @@ export default {
     M: { label: "Moluscos", hint: "" },
     N: { label: "Pescado", hint: "" },
   },
+  exclusions: {
+    "45": { label: "Cerdo", hint: "" },
+    "46": { label: "Vacuno", hint: "" },
+    "12": { label: "Alcohol", hint: "" },
+    "65": { label: "Gelatina", hint: "suele ser de cerdo" },
+  },
 } satisfies Messages["food"];

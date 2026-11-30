@@ -1,6 +1,6 @@
 import { atom } from "nanostores";
-import type { AllergenCode } from "@/lib/allergens";
 import { writeCookie } from "@/lib/cookies";
+import { type ExclusionCode, normalizeExclusionCodes } from "@/lib/exclusions";
 
 /** Sortierung der Gerichte je Mensa (CSS `order`, meal.css) */
 export type SortMode = "default" | "price-asc" | "price-desc" | "rating";
@@ -15,8 +15,11 @@ export type FilterState = {
   selectedMensen: string[];
   showVeggie: boolean;
   showVegan: boolean;
-  /** Allergen-Gruppen (Buchstabencodes), deren Gerichte ausgeblendet sind */
-  hiddenAllergens: AllergenCode[];
+  /**
+   * Ausgeschlossene Zutaten (lib/exclusions.ts): Allergen-Gruppen und
+   * Kennzeichnungen wie 45 Schwein; Gerichte damit sind ausgeblendet
+   */
+  excluded: ExclusionCode[];
   sort: SortMode;
 };
 
@@ -27,7 +30,7 @@ type FilterRuntime = {
     mensen: string;
     veggie: string;
     vegan: string;
-    allergens: string;
+    excluded: string;
     sort: string;
   };
 };
@@ -36,7 +39,7 @@ const EMPTY_FILTERS: FilterState = {
   selectedMensen: [],
   showVeggie: false,
   showVegan: false,
-  hiddenAllergens: [],
+  excluded: [],
   sort: "default",
 };
 
@@ -64,7 +67,7 @@ function update(patch: Partial<FilterState>) {
   writeCookie(rt.cookies.mensen, JSON.stringify(next.selectedMensen));
   writeCookie(rt.cookies.veggie, next.showVeggie ? "true" : "false");
   writeCookie(rt.cookies.vegan, next.showVegan ? "true" : "false");
-  writeCookie(rt.cookies.allergens, JSON.stringify(next.hiddenAllergens));
+  writeCookie(rt.cookies.excluded, JSON.stringify(next.excluded));
   writeCookie(rt.cookies.sort, next.sort);
   rt.apply(next);
   // Push-Abo kennt die Mensa-Auswahl (Benachrichtigung nur für diese)
@@ -80,6 +83,6 @@ export const setSelectedMensen = (selectedMensen: string[]) =>
   update({ selectedMensen });
 export const setShowVeggie = (showVeggie: boolean) => update({ showVeggie });
 export const setShowVegan = (showVegan: boolean) => update({ showVegan });
-export const setHiddenAllergens = (hiddenAllergens: AllergenCode[]) =>
-  update({ hiddenAllergens: [...new Set(hiddenAllergens)].sort() });
+export const setExcluded = (excluded: ExclusionCode[]) =>
+  update({ excluded: normalizeExclusionCodes(excluded) });
 export const setSort = (sort: SortMode) => update({ sort });

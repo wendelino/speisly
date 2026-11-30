@@ -130,6 +130,19 @@
   html[data-sort="price-desc"] .m-card {
     order: var(--o-pd);
   }
+  /* … nach dem Preis der gewählten Preisgruppe (lib/price-group.ts) */
+  html[data-sort="price-asc"][data-price="work"] .m-card {
+    order: var(--o-paw);
+  }
+  html[data-sort="price-desc"][data-price="work"] .m-card {
+    order: var(--o-pdw);
+  }
+  html[data-sort="price-asc"][data-price="guest"] .m-card {
+    order: var(--o-pag);
+  }
+  html[data-sort="price-desc"][data-price="guest"] .m-card {
+    order: var(--o-pdg);
+  }
   html[data-sort="rating"] .m-card {
     order: var(--o-r);
   }

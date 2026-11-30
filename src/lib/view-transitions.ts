@@ -29,7 +29,13 @@ export function viewTransitionBoot() {
     if (!(root && mmid && /^[\w-]+$/.test(mmid))) {
       return;
     }
+    // Preis-Kacheln (price-tiles.astro): nur die der gewählten Preisgruppe
+    // (lib/price-group.ts), ein Name darf nur einmal vorkommen
+    const group = document.documentElement.dataset.price || "stud";
     for (const el of root.querySelectorAll<HTMLElement>("[data-vt]")) {
+      if (el.dataset.pgTile && el.dataset.pgTile !== group) {
+        continue;
+      }
       el.style.viewTransitionName = `meal-${el.dataset.vt}-${mmid}`;
     }
   };

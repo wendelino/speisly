@@ -8,6 +8,7 @@ import MealList from "@/components/meal/meal-list.astro";
 import PlanToolbar from "@/components/meal/plan-toolbar.astro";
 import { favoritesBoot } from "@/lib/favorites";
 import { fmt } from "@/i18n";
+import { EXCLUSION_CODES } from "@/lib/exclusions";
 import { filterBoot, filterBootTexts } from "@/lib/filters/boot";
 import { formatLongDay } from "@/lib/format";
 import BaseLayout from "./base-layout.astro";
@@ -28,7 +29,7 @@ const filterTexts = JSON.stringify(filterBootTexts(Astro.locals.i18n)).replaceAl
   "<",
   "\\u003c"
 );
-const filterScript = `(${filterBoot.toString()})(${mensen.length},${filterTexts});`;
+const filterScript = `(${filterBoot.toString()})(${mensen.length},${filterTexts},${JSON.stringify(EXCLUSION_CODES)});`;
 const favoritesScript = `(${favoritesBoot.toString()})();`;
 // nach einem Wisch (day-swipe.astro) vor dem ersten Paint die Richtung der
 // Enter-Animation setzen

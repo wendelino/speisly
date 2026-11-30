@@ -34,6 +34,8 @@ export default {
       "这里是 Speisly 为此浏览器保存的全部内容。我们没有账户系统：只通过一个 Cookie 识别你。",
     favoritesTitle: "收藏和通知",
     favoritesHint: "你收藏的菜品",
+    priceTitle: "我的价格",
+    priceText: "你按哪种价格付款？菜单和排序将按此显示。仅保存在此浏览器中。",
     ratings: "评价",
     loading: "正在加载你的数据…",
     likes: "点赞",

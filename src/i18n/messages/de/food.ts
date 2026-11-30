@@ -28,4 +28,11 @@ export default {
     M: { label: "Weichtiere", hint: "" },
     N: { label: "Fisch", hint: "" },
   },
+  /** Weitere ausschließbare Kennzeichnungen (lib/exclusions.ts), `hint` optional */
+  exclusions: {
+    "45": { label: "Schwein", hint: "" },
+    "46": { label: "Rind", hint: "" },
+    "12": { label: "Alkohol", hint: "" },
+    "65": { label: "Gelatine", hint: "meist vom Schwein" },
+  },
 };

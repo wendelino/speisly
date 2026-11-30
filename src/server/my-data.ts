@@ -33,6 +33,8 @@ export type MyRating = {
   valueTaste: number | null;
   comment: string | null;
   commentStatus: "pending" | "approved" | "rejected" | null;
+  /** Sprache der Seite beim Schreiben des Kommentars */
+  commentLocale: string | null;
   /** erhaltene „Gefällt mir“ (nur bei freigegebenen Kommentaren möglich) */
   likes: number;
   createdAt: string;
@@ -78,6 +80,7 @@ export async function getMyData(userId: string): Promise<MyData | null> {
         valueTaste: mealRating.value_taste,
         comment: mealRating.comment,
         commentStatus: mealRating.commentStatus,
+        commentLocale: mealRating.commentLocale,
         likes: sql<number>`(select count(*) from ${commentLike} where ${commentLike.ratingId} = ${mealRating.id})::int`,
         createdAt: mealRating.createdAt,
         updatedAt: mealRating.updatedAt,

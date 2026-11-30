@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import type { Locale } from "@/i18n/locales";
 import { commentLike, mealRating } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
 import { findFlaggedWords } from "./comment-filter";
@@ -31,6 +32,7 @@ export async function getUserRating(userId: string, dishKey: string) {
       value_taste: mealRating.value_taste,
       comment: mealRating.comment,
       commentStatus: mealRating.commentStatus,
+      commentLocale: mealRating.commentLocale,
       updatedAt: mealRating.updatedAt,
     })
     .from(mealRating)
@@ -83,11 +85,15 @@ function statusFor(comment: string | null) {
  * Unique-Index Nutzer + Gerichtsschlüssel). Bewertet der Nutzer denselben
  * Schlüssel an einer anderen Ausgabe (dieselbe Suppe an einem anderen Tag),
  * zieht die Bewertung dorthin um. Gibt zurück, was passiert ist.
+ *
+ * `locale`: Sprache der Seite; gespeichert mit einem neuen oder geänderten
+ * Kommentar (Kontext für die Moderation), ein unveränderter behält seine.
  */
 export async function upsertRating(
   userId: string,
   input: RatingInput,
-  serving: RatedServing
+  serving: RatedServing,
+  locale: Locale | null = null
 ): Promise<UpsertRatingResult> {
   const values = {
     value: input.value,
@@ -128,6 +134,7 @@ export async function upsertRating(
       ...values,
       comment: comment ?? null,
       commentStatus,
+      commentLocale: comment ? locale : null,
     })
     .onConflictDoUpdate({
       target: [mealRating.userId, mealRating.dishKey],
@@ -142,6 +149,7 @@ export async function upsertRating(
               // unveränderter Kommentar behält Status und Prüfung
               commentStatus: sql`case when ${unchanged} then ${mealRating.commentStatus} else ${commentStatus}::comment_status end`,
               commentModeratedAt: sql`case when ${unchanged} then ${mealRating.commentModeratedAt} else null end`,
+              commentLocale: sql`case when ${unchanged} then ${mealRating.commentLocale} else ${comment ? locale : null} end`,
             },
     })
     // xmax = 0 nur bei frisch eingefügten Zeilen

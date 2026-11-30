@@ -127,7 +127,8 @@ const { href } = Astro.locals.i18n;
     <li>
       <strong>Cookies:</strong> speisly_mensa_preferences (selected canteens),
       speisly_veggie_filter, speisly_vegan_filter, speisly_allergen_filter
-      (filters), speisly_sort (sorting)
+      (filters), speisly_sort (sorting), speisly_price_group (prices shown:
+      students, staff or guests)
     </li>
     <li>
       <strong>Purpose:</strong> Speisly displays the menus the way you have set
@@ -289,8 +290,9 @@ const { href } = Astro.locals.i18n;
     <li>pseudonymous identifier and time of the first rating</li>
     <li>hash value of the IP address (section 5)</li>
     <li>
-      rating (stars), optionally a comment, the dish, the canteen and the day
-      it was served, timestamps
+      rating (stars), optionally a comment together with the language you were
+      using Speisly in, the dish, the canteen and the day it was served,
+      timestamps
     </li>
     <li>likes on comments (which comment, time)</li>
   </ul>
@@ -305,8 +307,8 @@ const { href } = Astro.locals.i18n;
   <p>
     Using “Report” on a comment, you can notify us of illegal or inappropriate
     content (Art. 16 Digital Services Act), even without consenting to
-    cookies. We store the reason you selected, your optional explanation and
-    the time, but nothing that refers to you; as described above, we limit
+    cookies. We store the reason you selected, your optional explanation, the
+    language of the page and the time, but nothing that refers to you; as described above, we limit
     the number of reports via the hash value of the IP address (section 5).
     The reported comment is hidden immediately, and we receive a notification
     (section 8). Reports remain stored so that our decision can be traced, and
@@ -329,7 +331,8 @@ const { href } = Astro.locals.i18n;
   <p>
     We store messages from the <a href={href("/kontakt")}>contact form</a> and
     the <a href={href("/feedback")}>feedback form</a> in our database, together
-    with the time. For the contact form, this includes your email address so
+    with the time and the language of the page (so that we can reply
+    appropriately). For the contact form, this includes your email address so
     that we can reply; the feedback form does not ask for contact details. We
     receive a copy of the message as a notification (section 8).
   </p>

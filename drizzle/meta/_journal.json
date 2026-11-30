@@ -162,6 +162,13 @@
       "when": 1796024857049,
       "tag": "0022_dish_translation",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796042829241,
+      "tag": "0023_locale_context",
+      "breakpoints": true
     }
   ]
 }

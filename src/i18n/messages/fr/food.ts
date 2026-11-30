@@ -24,4 +24,10 @@ export default {
     M: { label: "Mollusques", hint: "" },
     N: { label: "Poisson", hint: "" },
   },
+  exclusions: {
+    "45": { label: "Porc", hint: "" },
+    "46": { label: "Bœuf", hint: "" },
+    "12": { label: "Alcool", hint: "" },
+    "65": { label: "Gélatine", hint: "souvent de porc" },
+  },
 } satisfies Messages["food"];
