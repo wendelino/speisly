@@ -7,6 +7,8 @@
  *   und wärmt danach die wichtigsten Seiten vor (der Route Cache lebt im
  *   Speicher und ist nach jedem Neustart leer)
  * - registriert die Cron-Jobs für den Daten-Sync (./cron.mjs)
+ * - leitet beim Einstieg von außen in die Sprache des Besuchers um, noch vor
+ *   dem Route Cache (./locale-redirect.mjs)
  *
  * Umgebung: alle Variablen aus env-schema.mjs werden vor dem Start geprüft
  * (fehlt eine Pflichtangabe: Exit-Code 1). Dazu PORT (Default 4321), HOST
@@ -23,6 +25,7 @@ import { envSchema } from "../env-schema.mjs";
 import { createCompression } from "./compress.mjs";
 import { startCron, triggerSync } from "./cron.mjs";
 import { exitOnInvalidEnv } from "./env.mjs";
+import { localeRedirect } from "./locale-redirect.mjs";
 
 // pro Prozess ein neues Token (ein gesetzter Wert wird bewusst überschrieben);
 // muss vor dem Import des Handlers stehen, astro:env liest process.env
@@ -66,6 +69,12 @@ const PUBLIC_CACHE_CONTROL =
 
 const compression = createCompression();
 const server = http.createServer((req, res) => {
+  const location = localeRedirect(req, process.env.SITE_URL);
+  if (location) {
+    res.writeHead(302, { Location: location, "Cache-Control": "no-store" });
+    res.end();
+    return;
+  }
   if (PUBLIC_FILES.test(req.url ?? "")) {
     res.setHeader("Cache-Control", PUBLIC_CACHE_CONTROL);
   }

@@ -1,7 +1,8 @@
 ---
 // Hinweis „Speisly gibt es auch auf …“, wenn die Browsersprache unterstützt
 // wird, aber noch keine Sprache gewählt wurde. Nur auf deutschen Seiten, in
-// der Zielsprache; bleibt nach Schließen oder Wechseln weg (localStorage).
+// der Zielsprache; bleibt nach Schließen (localStorage) oder Wechseln
+// (Cookie, i18n/preference.ts) weg.
 // Ein leerer Hinweis im HTML, die Texte je Sprache als kleines JSON: Das
 // Script füllt ihn nur, wenn er gebraucht wird.
 import { X } from "@lucide/astro";
@@ -53,7 +54,7 @@ const json = offers && JSON.stringify(offers).replaceAll("<", "\\u003c");
 
 <script>
   import {
-    LOCALE_STORAGE_KEY,
+    chosenLocale,
     SUGGESTION_DISMISSED_KEY,
     switchLocaleOnClick,
   } from "@/i18n/preference";
@@ -71,7 +72,7 @@ const json = offers && JSON.stringify(offers).replaceAll("<", "\\u003c");
   try {
     if (
       root &&
-      !localStorage.getItem(LOCALE_STORAGE_KEY) &&
+      !chosenLocale() &&
       !localStorage.getItem(SUGGESTION_DISMISSED_KEY)
     ) {
       const offers = JSON.parse(
