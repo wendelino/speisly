@@ -20,6 +20,8 @@ export default {
     }),
   },
   extras: "Dazu gibt’s",
+  /** Deutscher Text des Gerichts, wenn der Name übersetzt ist (an der Theke wiedererkennen) */
+  original: "Original: {name}",
   tabs: {
     label: "Details zum Gericht",
     ratings: "Bewertungen",

@@ -131,6 +131,25 @@ describe("buildNotifications", () => {
     expect(unknown.title).toBe("Morgen gibt’s deinen Favoriten");
   });
 
+  test("uses the translated dish name of the subscriber's language", () => {
+    const [en, fr] = buildNotifications(
+      [
+        { id: "a", favorites: ["curry"], mensaIds: [], locale: "en" },
+        { id: "b", favorites: ["curry"], mensaIds: [], locale: "fr" },
+      ],
+      servings.map((serving) =>
+        serving.dishKey === "curry"
+          ? { ...serving, names: new Map([["en", "Chicken curry"]]) }
+          : serving
+      ),
+      "2026-11-14",
+      { tomorrow: true }
+    );
+    expect(en.body).toContain("Chicken curry");
+    // ohne Übersetzung der deutsche Name
+    expect(fr.body).toContain("Curry");
+  });
+
   test("skips subscribers without matches", () => {
     expect(
       buildNotifications(

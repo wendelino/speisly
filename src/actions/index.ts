@@ -45,6 +45,7 @@ import {
   getUserRating,
   upsertRating,
 } from "@/server/ratings";
+import { retranslate } from "@/server/translations/admin";
 import {
   clearUserCookie,
   getOrCreateUser,
@@ -419,7 +420,11 @@ export const server = {
             message: errorsOf(context).rateLimit,
           });
         }
-        return await getFavoriteMeals([...new Set(keys)], todayBerlin());
+        return await getFavoriteMeals(
+          [...new Set(keys)],
+          todayBerlin(),
+          context.locals.i18n.locale
+        );
       },
     }),
     /**
@@ -586,6 +591,30 @@ export const server = {
       handler: async ({ scope, text }, context) => {
         requireAdmin(context.locals);
         return curated(context.cache, await splitDishText(scope, text));
+      },
+    }),
+    /**
+     * Übersetzungen eines Texts löschen und sofort neu anstoßen
+     * (/admin/meal/[id], src/server/translations/admin.ts)
+     */
+    retranslate: defineAction({
+      accept: "form",
+      input: z.object({
+        kind: z.enum(["dish", "extra"]),
+        name: z.string().min(1).max(255),
+        subtitle: z.string().max(255).default(""),
+      }),
+      handler: async ({ kind, name, subtitle }, context) => {
+        requireAdmin(context.locals);
+        const result = await retranslate({
+          kind,
+          name,
+          subtitle: kind === "extra" ? "" : subtitle,
+        });
+        await invalidateTags(context.cache, tagsForSync(result), {
+          settle: true,
+        });
+        return result;
       },
     }),
     /** Probeaufruf an die KI (Übersicht, Karte „Umgebung“) */

@@ -5,6 +5,7 @@ import {
   mealOgData,
   mealOgImageUrl,
   mealOgVersion,
+  ogTextLocale,
   renderMealOgImage,
 } from "@/server/og/meal-og-image";
 import { findMeal } from "@/server/queries/meal";
@@ -24,21 +25,21 @@ import { getMealRatingStats } from "@/server/queries/ratings";
  * Jede Sprache hat eine eigene URL (`/en/og/meal/…`) und damit einen eigenen
  * Cache-Eintrag mit denselben Tags; die Sprache geht auch in `v` ein.
  * Sprachen ohne passende Schrift zeigen die Texte auf Englisch
- * (`ogTextLocale`).
+ * (`ogTextLocale`), auch den Gerichtsnamen (src/server/translations).
  */
 export const prerender = false;
 
 export const GET: APIRoute = async ({ params, url, cache, locals }) => {
   const mealId = params.mealId ?? "";
-  const meal = await findMeal(mealId);
+  // Sprache aus dem Präfix (`/en/og/meal/…`, src/middleware.ts)
+  const { locale, href } = locals.i18n;
+  const meal = await findMeal(mealId, undefined, ogTextLocale(locale));
   if (!meal) {
     return new Response(null, { status: 404 });
   }
   // Bewertungen zum Schlüssel der neuesten Ausgabe
   const stats = await getMealRatingStats(meal.dishKey);
 
-  // Sprache aus dem Präfix (`/en/og/meal/…`, src/middleware.ts)
-  const { locale, href } = locals.i18n;
   const data = mealOgData(meal, stats, locale);
   if (url.searchParams.get("v") !== mealOgVersion(data)) {
     // nicht cachen (kein cache.set), sonst wieder ein Eintrag je `v`

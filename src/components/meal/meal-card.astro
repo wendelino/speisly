@@ -52,7 +52,7 @@ const allergens = allergenGroups(meal.ingredients);
   </div>
   <span aria-hidden="true" class="m-fav"><Icon class="size-3.5" name="heart" /></span>
   <div class="m-body">
-    <h3 class="m-title" data-vt="title" dir="auto">
+    <h3 class="m-title" data-vt="title" dir="auto" lang={meal.lang}>
       {`${meal.name} ${meal.subtitle}`}
     </h3><div class="m-foot">
       <span class="m-price-row"><PriceTag cents={meal.priceStud} vt />{

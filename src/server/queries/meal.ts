@@ -1,9 +1,11 @@
 import { and, desc, eq } from "drizzle-orm";
+import type { Locale } from "@/i18n/locales";
 import { toIsoDay } from "@/lib/dates";
 import { meal, mensa, mensaMeal } from "@/lib/db/schema/schema";
 import { generateFlags } from "@/lib/meal-flags";
 import { db } from "../db";
 import { logError } from "../log";
+import { localizeExtras, localizeText } from "../translations/localize";
 
 /**
  * Gericht inkl. Text und Zutaten einer Ausgabe (`mensaMealId`: die Ausgabe,
@@ -13,16 +15,20 @@ import { logError } from "../log";
 export type MealDetail = Meal & {
   servedOn: string;
   mensaName: string;
+  /** Beilagen in der Sprache der Seite (`extras` bleibt deutsch) */
+  extraLabels: { text: string; lang?: "de" }[];
 };
 
 /**
  * Lädt ein Gericht mit **einer** Query. Ohne `mensaMealId` werden Zutaten und
  * Extras der neuesten Ausgabe verwendet (deterministisch, damit die Seite
- * unabhängig von `?mmid` gecacht werden kann).
+ * unabhängig von `?mmid` gecacht werden kann). Texte in `locale`
+ * (src/server/translations), sonst deutsch.
  */
 export async function findMeal(
   mealId: string,
-  mensaMealId?: string
+  mensaMealId?: string,
+  locale: Locale = "de"
 ): Promise<MealDetail | null> {
   const conditions = [eq(meal.id, mealId)];
   if (mensaMealId) {
@@ -59,9 +65,16 @@ export async function findMeal(
       return null;
     }
     const { date, ...rest } = row;
+    const [text, extraLabels] = await Promise.all([
+      localizeText({ name: rest.name, subtitle: rest.subtitle }, locale),
+      localizeExtras(rest.extras, locale),
+    ]);
     return {
       ...rest,
+      ...text,
+      extraLabels,
       servedOn: toIsoDay(date),
+      // aus dem deutschen Text („100 g“, „vom Büfett“)
       flags: generateFlags(rest),
     };
   } catch (error) {

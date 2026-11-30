@@ -12,6 +12,7 @@ export default {
     }),
   },
   extras: "Servi avec",
+  original: "Original : {name}",
   tabs: {
     label: "Détails du plat",
     ratings: "Avis",

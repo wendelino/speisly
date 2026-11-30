@@ -33,6 +33,7 @@ import {
   mealOgImageUrl,
   OG_HEIGHT,
   OG_WIDTH,
+  ogTextLocale,
 } from "@/server/og/meal-og-image";
 import { findMeal } from "@/server/queries/meal";
 import {
@@ -40,6 +41,7 @@ import {
   getMealRatingStats,
   getRatingBreakdown,
 } from "@/server/queries/ratings";
+import { localizeText } from "@/server/translations/localize";
 
 export const prerender = false;
 
@@ -47,7 +49,8 @@ const { t, href, locale } = Astro.locals.i18n;
 const mealId = Astro.params.mealId as string;
 const mmid = Astro.url.searchParams.get("mmid") || undefined;
 
-const meal = await findMeal(mealId, mmid);
+// Name, Untertitel und Beilagen in der Sprache der Seite (src/server/translations)
+const meal = await findMeal(mealId, mmid, locale);
 if (!meal) {
   // Ausgabe vom Sync entfernt (alter Link, Favoriten, „Meine Daten“): zum
   // Gericht statt 404, sofern es das noch gibt
@@ -87,10 +90,20 @@ const sideText = subtitle
   ? `${subtitle.charAt(0).toUpperCase()}${subtitle.slice(1)}${/[.!?]$/.test(subtitle) ? "" : "."} `
   : "";
 const description = `${sideText}${priceText}${ratingText}`;
-// Dynamisches OG-Bild mit Foto und aktueller Bewertung (src/server/og)
+// Dynamisches OG-Bild mit Foto und aktueller Bewertung (src/server/og). Der
+// Name steht darin in der Sprache der Bildtexte (Arabisch, Chinesisch,
+// Ukrainisch: Englisch), wie ihn auch /og/meal/… lädt.
+const ogLocale = ogTextLocale(locale);
+const ogMeal =
+  ogLocale === locale
+    ? meal
+    : {
+        ...meal,
+        name: (await localizeText(meal.original ?? meal, ogLocale)).name,
+      };
 const images = [
   {
-    url: href(mealOgImageUrl(meal.id, mealOgData(meal, ratingStats, locale))),
+    url: href(mealOgImageUrl(meal.id, mealOgData(ogMeal, ratingStats, locale))),
     width: OG_WIDTH,
     height: OG_HEIGHT,
     alt: meal.name,
@@ -108,6 +121,12 @@ const spriteIcons: SpriteIconName[] = [
   "chevron-down",
   ...(mmid ? (["loader-circle"] as const) : []),
 ];
+// „Original: …“ unter dem übersetzten Namen, damit man das Gericht an der
+// Theke wiedererkennt; der Name darin ist deutsch (`lang="de"`)
+const [originalBefore = "", originalAfter = ""] = t.meal.original.split("{name}");
+const originalText = meal.original
+  ? `${meal.original.name} ${meal.original.subtitle}`.trim()
+  : "";
 // View Transition nur, wenn die Seite von einer Karte (mit ?mmid=) kommt
 const vt = Boolean(mmid);
 const servedOn = formatDay(meal.servedOn, "weekdayDayMonth", locale);
@@ -165,9 +184,17 @@ const TABS = [
         class="font-extrabold text-3xl leading-tight sm:text-4xl"
         data-vt={vt ? "title" : undefined}
         dir="auto"
+        lang={meal.lang}
       >
         {`${meal.name} `}<span class="font-semibold text-muted-foreground">{meal.subtitle}</span>
       </h1>
+      {
+        originalText && (
+          <p class="-mt-3 text-muted-foreground text-sm">
+            {originalBefore}<span dir="auto" lang="de">{originalText}</span>{originalAfter}
+          </p>
+        )
+      }
       {
         badgeTypes.length > 0 && (
           <div class="flex flex-wrap gap-2" data-vt={vt ? "ingredients" : undefined}>
@@ -182,12 +209,12 @@ const TABS = [
         title={`${meal.name} | Speisly`}
       />
       {
-        meal.extras.length > 0 && (
+        meal.extraLabels.length > 0 && (
           <div>
             <h2 class="mb-2 font-semibold text-muted-foreground text-sm">{t.meal.extras}</h2>
             <ul class="flex flex-wrap gap-2">
-              {meal.extras.map((extra) => (
-                <li><Badge class="px-3 py-1 text-sm" tone="sun">{extra}</Badge></li>
+              {meal.extraLabels.map((extra) => (
+                <li dir="auto" lang={extra.lang}><Badge class="px-3 py-1 text-sm" tone="sun">{extra.text}</Badge></li>
               ))}
             </ul>
           </div>

@@ -1,5 +1,6 @@
 import { logError } from "../log";
 import { getVisibleMensen, listMensen } from "../queries/mensen";
+import { translateServings } from "../translations/sync";
 import { applySyncPlan, getExistingMensaMeals, getMealsBySrcIds } from "./db";
 import { assignDishKeys } from "./dish";
 import getMealData from "./meine-mensa";
@@ -39,6 +40,8 @@ export type SyncStats = {
  * 4. Zuordnen   ./dish            Gerichtsschlüssel für neue Texte (exakt,
  *                                 Tippfehler, KI)
  * 5. Schreiben  ./db.ts           alles in einer Transaktion
+ * 6. Übersetzen ../translations   fehlende Übersetzungen der Texte im
+ *                                 Zeitraum (KI, optional, nur Warnungen)
  */
 export async function handleSync(
   date: string | DateRange,
@@ -100,6 +103,13 @@ export async function handleSync(
     await applySyncPlan(keyed);
   if (newMensen > 0) {
     getVisibleMensen.clear();
+  }
+  const translated = await translateServings(date);
+  for (const day of translated.changedDates) {
+    dates.add(day);
+  }
+  for (const id of translated.changedMealIds) {
+    mealIds.add(id);
   }
 
   const formattedTime = formatPerformanceTime(

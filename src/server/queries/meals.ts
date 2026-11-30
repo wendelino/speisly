@@ -1,9 +1,11 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
+import type { Locale } from "@/i18n/locales";
 import { toUtcDate } from "@/lib/dates";
 import { meal, mealRating, mensa, mensaMeal } from "@/lib/db/schema/schema";
 import { generateFlags } from "@/lib/meal-flags";
 import { db } from "../db";
 import { logError } from "../log";
+import { localizeTexts } from "../translations/localize";
 
 function selectMealsOfDay(isoDay: string) {
   const day = toUtcDate(isoDay);
@@ -56,13 +58,16 @@ function selectMealsOfDay(isoDay: string) {
 }
 
 /**
- * Speiseplan eines Tages, gruppiert nach Mensa (alphabetisch).
+ * Speiseplan eines Tages, gruppiert nach Mensa (alphabetisch), Gerichtsnamen
+ * in der Sprache der Seite (src/server/translations; Reihenfolge innerhalb
+ * der Mensa bleibt die des deutschen Namens).
  *
  * Wirft bei DB-Fehlern, statt `[]` zurückzugeben: Eine leere Seite darf nicht
  * im Route Cache landen.
  */
 export async function getMealsForDate(
-  isoDay: string
+  isoDay: string,
+  locale: Locale = "de"
 ): Promise<MensaMealGroup[]> {
   let rows: Awaited<ReturnType<typeof selectMealsOfDay>>;
   try {
@@ -96,5 +101,17 @@ export async function getMealsForDate(
         : null;
     group.meals.push({ ...row, rating, flags: generateFlags(row) });
   }
-  return [...groups.values()];
+  // eine Abfrage für alle Mensen
+  const result = [...groups.values()];
+  const localized = await localizeTexts(
+    result.flatMap((group) => group.meals),
+    locale
+  );
+  let offset = 0;
+  for (const group of result) {
+    const end = offset + group.meals.length;
+    group.meals = localized.slice(offset, end);
+    offset = end;
+  }
+  return result;
 }

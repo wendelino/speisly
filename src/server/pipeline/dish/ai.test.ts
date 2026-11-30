@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { completionsUrl, createAiJudge, parseAnswers, testAi } from "./ai";
+import { completionsUrl } from "../../ai-chat";
+import { createAiJudge, parseAnswers, testAi } from "./ai";
 import type { OpenCase } from "./match";
 import { dishTextOf } from "./text";
 

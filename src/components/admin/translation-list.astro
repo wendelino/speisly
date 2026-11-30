@@ -1,0 +1,109 @@
+---
+// Übersetzungen der Texte eines Gerichts (src/server/translations/admin.ts):
+// je Text eine Karte mit allen Sprachen, „Neu übersetzen“ löscht sie und
+// stößt die KI sofort neu an. Kein Editieren. Formular ohne Client-JS.
+import { actions } from "astro:actions";
+import Badge from "@/components/ui/badge.astro";
+import Button from "@/components/ui/button.astro";
+import Card from "@/components/ui/card.astro";
+import { LOCALE_INFO } from "@/i18n/locales";
+import { formatDateTime } from "@/lib/admin-format";
+import type { AdminTranslatedText } from "@/server/translations/admin";
+import { TARGET_LOCALES } from "@/server/translations/text";
+
+type Props = { texts: AdminTranslatedText[] };
+const { texts } = Astro.props;
+
+const result = Astro.getActionResult(actions.admin.retranslate);
+const message = !result
+  ? null
+  : result.error
+    ? result.error.message
+    : result.data.error
+      ? `Neu übersetzt mit Fehler: ${result.data.error} (${result.data.rows} Übersetzung(en) gespeichert)`
+      : `Neu übersetzt: ${result.data.rows} Übersetzung(en), ${result.data.changedDates.length} Tag(e) neu gerendert.`;
+const failed = Boolean(result?.error || result?.data?.error);
+const TH = "px-3 py-2 text-left font-semibold";
+const TD = "px-3 py-2 align-top";
+---
+
+{
+  message && (
+    <p
+      class:list={[
+        "mb-4 rounded-2xl p-4 font-semibold text-sm",
+        failed ? "bg-rose-soft text-rose" : "bg-mint-soft text-mint",
+      ]}
+      role="status"
+    >
+      {message}
+    </p>
+  )
+}
+{
+  texts.length === 0 ? (
+    <p class="mb-8 text-muted-foreground">Keine Texte.</p>
+  ) : (
+    <div class="mb-8 space-y-4">
+      {texts.map((text) => {
+        const done = text.translations.filter(Boolean).length;
+        return (
+          <Card>
+            <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <Badge tone={text.kind === "dish" ? "sky" : "sun"}>
+                {text.kind === "dish" ? "Gericht" : "Beilage"}
+              </Badge>
+              <span class="font-semibold">
+                {text.name}
+                {text.subtitle && <span class="font-normal text-muted-foreground"> | {text.subtitle}</span>}
+              </span>
+              <span class:list={[done < TARGET_LOCALES.length && "text-rose"]}>
+                {done}/{TARGET_LOCALES.length} Sprachen
+              </span>
+              <form action={actions.admin.retranslate} class="ml-auto" method="POST">
+                <input name="kind" type="hidden" value={text.kind}>
+                <input name="name" type="hidden" value={text.name}>
+                <input name="subtitle" type="hidden" value={text.subtitle}>
+                <Button size="sm" type="submit" variant="outline">Neu übersetzen</Button>
+              </form>
+            </div>
+            <div class="overflow-x-auto rounded-2xl ring-1 ring-border">
+              <table class="w-full min-w-[36rem] text-sm">
+                <thead class="bg-muted/60 text-muted-foreground">
+                  <tr>
+                    <th class={TH}>Sprache</th>
+                    <th class={TH}>Übersetzung</th>
+                    <th class={TH}>Modell, Zeit</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border/70">
+                  {TARGET_LOCALES.map((locale, i) => {
+                    const row = text.translations[i];
+                    return (
+                      <tr>
+                        <td class={`${TD} whitespace-nowrap`}>{LOCALE_INFO[locale].name}</td>
+                        <td class={TD} dir="auto" lang={LOCALE_INFO[locale].tag}>
+                          {row ? (
+                            <>
+                              {row.name}
+                              {row.subtitle && <span class="text-muted-foreground"> | {row.subtitle}</span>}
+                            </>
+                          ) : (
+                            <span class="text-rose" lang="de">fehlt (zeigt Deutsch)</span>
+                          )}
+                        </td>
+                        <td class={`${TD} whitespace-nowrap text-muted-foreground text-xs`}>
+                          {row && `${row.model} · ${formatDateTime(row.createdAt)}`}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        );
+      })}
+    </div>
+  )
+}

@@ -11,7 +11,7 @@ export const prerender = false;
 
 const today = todayBerlin();
 const [groups, mensen] = await Promise.all([
-  getMealsForDate(today),
+  getMealsForDate(today, Astro.locals.i18n.locale),
   getVisibleMensen(),
 ]);
 Astro.cache.set(withRatingTags(homePolicy(today), groups));
