@@ -4,6 +4,7 @@
 // schließt das Menü bei Klick daneben oder Escape.
 import { Check, Languages } from "@lucide/astro";
 import { LOCALE_INFO, LOCALES, localizePath, splitLocale } from "@/i18n";
+import Flag from "@/components/ui/flag.astro";
 import { buttonVariants } from "@/components/ui/variants";
 import { cn } from "@/lib/utils";
 
@@ -35,12 +36,14 @@ const search = mmid ? `?mmid=${encodeURIComponent(mmid)}` : "";
             aria-current={code === locale ? "true" : undefined}
             class="flex items-center justify-between gap-3 rounded-xl px-3 py-2 font-medium text-sm transition-colors hover:bg-secondary aria-[current]:text-primary"
             data-locale={code}
-            dir={LOCALE_INFO[code].dir}
             href={localizePath(path, code) + search}
             hreflang={LOCALE_INFO[code].tag}
             lang={LOCALE_INFO[code].tag}
           >
-            {LOCALE_INFO[code].name}
+            <span class="flex items-center gap-2.5">
+              <Flag locale={code} />
+              <span dir={LOCALE_INFO[code].dir}>{LOCALE_INFO[code].name}</span>
+            </span>
             {code === locale && <Check class="size-4" />}
           </a>
         </li>
