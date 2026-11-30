@@ -6,9 +6,12 @@ import { db } from "../db";
 const round1 = (value: string | null) =>
   value ? Math.round(Number(value) * 10) / 10 : null;
 
-/** Durchschnittsbewertungen eines Gerichts (öffentlich, cachebar). */
+/**
+ * Durchschnittsbewertungen eines Gerichtsschlüssels (src/server/dish-key.ts;
+ * öffentlich, cachebar).
+ */
 export async function getMealRatingStats(
-  mealId: string
+  dishKey: string
 ): Promise<MealRatingStats> {
   const [row] = await db
     .select({
@@ -19,7 +22,7 @@ export async function getMealRatingStats(
       value_taste: avg(mealRating.value_taste),
     })
     .from(mealRating)
-    .where(eq(mealRating.mealId, mealId));
+    .where(eq(mealRating.dishKey, dishKey));
 
   return {
     ratingCount: row?.ratingCount ?? 0,
@@ -33,11 +36,12 @@ export async function getMealRatingStats(
 }
 
 /**
- * Freigegebene Kommentare eines Gerichts, neueste zuerst (öffentlich,
- * cachebar über TAG.ratings). Nie ungeprüfte Kommentare ausliefern.
+ * Freigegebene Kommentare eines Gerichtsschlüssels, neueste zuerst
+ * (öffentlich, cachebar über TAG.ratings). Nie ungeprüfte Kommentare
+ * ausliefern.
  */
 export function getApprovedComments(
-  mealId: string,
+  dishKey: string,
   limit = 20
 ): Promise<MealComment[]> {
   return db
@@ -46,12 +50,18 @@ export function getApprovedComments(
       value: mealRating.value,
       comment: mealRating.comment,
       updatedAt: mealRating.updatedAt,
+      ratedName: mealRating.ratedName,
+      ratedSubtitle: mealRating.ratedSubtitle,
+      servingDate: mealRating.servingDate,
+      mensaName: sql<
+        string | null
+      >`(select ${mensa.name} from ${mensa} where ${mensa.id} = ${mealRating.mensaId})`,
       likes: sql<number>`(select count(*) from ${commentLike} where ${commentLike.ratingId} = ${mealRating.id})::int`,
     })
     .from(mealRating)
     .where(
       and(
-        eq(mealRating.mealId, mealId),
+        eq(mealRating.dishKey, dishKey),
         eq(mealRating.commentStatus, "approved"),
         isNotNull(mealRating.comment)
       )
@@ -61,12 +71,12 @@ export function getApprovedComments(
 }
 
 /**
- * Bewertungen eines Gerichts nach Mensa und nach Ausgabe (Mensa + Tag), für
- * die Aufschlüsselung auf der Detailseite. Öffentlich, cachebar über
- * TAG.ratings. Ausgaben neueste zuerst, höchstens `servingLimit`.
+ * Bewertungen eines Gerichtsschlüssels nach Mensa und nach Ausgabe (Mensa +
+ * Tag), für die Aufschlüsselung auf der Detailseite. Öffentlich, cachebar
+ * über TAG.ratings. Ausgaben neueste zuerst, höchstens `servingLimit`.
  */
 export async function getRatingBreakdown(
-  mealId: string,
+  dishKey: string,
   servingLimit = 6
 ): Promise<MealRatingBreakdown> {
   // Mensa und Tag aus der Bewertung selbst: zählt auch Ausgaben, die der
@@ -81,7 +91,7 @@ export async function getRatingBreakdown(
     })
     .from(mealRating)
     .innerJoin(mensa, eq(mealRating.mensaId, mensa.id))
-    .where(eq(mealRating.mealId, mealId))
+    .where(eq(mealRating.dishKey, dishKey))
     .groupBy(mensa.id, mensa.name, mealRating.servingDate)
     .orderBy(desc(mealRating.servingDate), mensa.name);
   return summarizeBreakdown(rows, servingLimit);

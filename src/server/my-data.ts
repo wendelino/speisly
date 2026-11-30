@@ -67,7 +67,8 @@ export async function getMyData(userId: string): Promise<MyData | null> {
       .select({
         id: mealRating.id,
         mealId: mealRating.mealId,
-        mealName: meal.name,
+        // Text der bewerteten Ausgabe, nicht der heutige des Gerichts
+        mealName: sql<string>`trim(${mealRating.ratedName} || ' ' || ${mealRating.ratedSubtitle})`,
         mensaMealId: mealRating.mensaMealId,
         date: mealRating.servingDate,
         mensaName: mensa.name,
@@ -90,7 +91,7 @@ export async function getMyData(userId: string): Promise<MyData | null> {
       .select({
         ratingId: commentLike.ratingId,
         mealId: mealRating.mealId,
-        mealName: meal.name,
+        mealName: mealRating.ratedName,
         likedAt: commentLike.createdAt,
       })
       .from(commentLike)
@@ -125,11 +126,11 @@ export async function deleteMyData(userId: string): Promise<string[] | null> {
   return await db.transaction(async (tx) => {
     const [rated, liked] = await Promise.all([
       tx
-        .selectDistinct({ mealId: mealRating.mealId })
+        .selectDistinct({ dishKey: mealRating.dishKey })
         .from(mealRating)
         .where(eq(mealRating.userId, userId)),
       tx
-        .selectDistinct({ mealId: mealRating.mealId })
+        .selectDistinct({ dishKey: mealRating.dishKey })
         .from(commentLike)
         .innerJoin(mealRating, eq(commentLike.ratingId, mealRating.id))
         .where(eq(commentLike.userId, userId)),
@@ -142,8 +143,8 @@ export async function deleteMyData(userId: string): Promise<string[] | null> {
       return null;
     }
     return [
-      ...rated.map((row) => TAG.ratings(row.mealId)),
-      ...liked.map((row) => TAG.comments(row.mealId)),
+      ...rated.map((row) => TAG.ratings(row.dishKey)),
+      ...liked.map((row) => TAG.comments(row.dishKey)),
     ];
   });
 }

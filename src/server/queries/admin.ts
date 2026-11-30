@@ -443,8 +443,9 @@ export function listComments(filter: CommentFilter = "pending", limit = PAGE) {
 }
 
 /**
- * Kommentar freigeben, ablehnen oder zurück in die Prüfung. Gibt das
- * Gericht zurück (für die Cache-Invalidierung), `null` ohne Treffer.
+ * Kommentar freigeben, ablehnen oder zurück in die Prüfung. Gibt den
+ * Gerichtsschlüssel zurück (für die Cache-Invalidierung), `null` ohne
+ * Treffer.
  */
 export async function setCommentStatus(id: string, status: CommentStatus) {
   return await db.transaction(async (tx) => {
@@ -457,7 +458,7 @@ export async function setCommentStatus(id: string, status: CommentStatus) {
         updatedAt: sql`${mealRating.updatedAt}`,
       })
       .where(and(eq(mealRating.id, id), isNotNull(mealRating.commentStatus)))
-      .returning({ mealId: mealRating.mealId });
+      .returning({ dishKey: mealRating.dishKey });
     // Freigeben oder Ablehnen ist die Entscheidung über alle offenen
     // Meldungen (src/server/comment-report.ts); „Zurückhalten“ nicht
     if (rows.length > 0 && status !== "pending") {
@@ -468,7 +469,7 @@ export async function setCommentStatus(id: string, status: CommentStatus) {
           and(eq(commentReport.ratingId, id), isNull(commentReport.resolvedAt))
         );
     }
-    return rows[0]?.mealId ?? null;
+    return rows[0]?.dishKey ?? null;
   });
 }
 

@@ -62,18 +62,18 @@ describe("page policies", () => {
     });
   });
 
-  test("meal page is tagged for sync and ratings", () => {
-    expect(mealPolicy("m1").tags).toEqual([
+  test("meal page is tagged for sync, ratings by dish key", () => {
+    expect(mealPolicy("m1", "k1").tags).toEqual([
       "meal:m1",
-      "ratings:m1",
-      "comments:m1",
+      "ratings:k1",
+      "comments:k1",
     ]);
   });
 
   test("OG image: long-lived, no SWR, not tagged with comments", () => {
-    expect(ogPolicy("m1")).toEqual({
+    expect(ogPolicy("m1", "k1")).toEqual({
       maxAge: 30 * 24 * 3600,
-      tags: ["meal:m1", "ratings:m1"],
+      tags: ["meal:m1", "ratings:k1"],
     });
   });
 
@@ -83,11 +83,21 @@ describe("page policies", () => {
     ).toEqual(["day:2026-10-07", "meal:m1", "meal-stats:m1"]);
   });
 
-  test("plan pages carry the rating tag of every meal shown", () => {
+  test("ratings moved by the sync invalidate their dish keys", () => {
+    expect(
+      tagsForSync({
+        changedDates: [],
+        changedMealIds: [],
+        changedDishKeys: ["k1", "k2"],
+      })
+    ).toEqual(["ratings:k1", "comments:k1", "ratings:k2", "comments:k2"]);
+  });
+
+  test("plan pages carry the rating tag of every dish key shown", () => {
     const groups = [
-      { meals: [{ id: "m1" }, { id: "m2" }] },
+      { meals: [{ dishKey: "m1" }, { dishKey: "m2" }] },
       // dasselbe Gericht in zwei Mensen: ein Tag
-      { meals: [{ id: "m1" }, { id: "m3" }] },
+      { meals: [{ dishKey: "m1" }, { dishKey: "m3" }] },
     ];
     const policy = withRatingTags(
       homePolicy("2026-10-06", new Date("2026-10-06T08:00:00Z")),

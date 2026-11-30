@@ -45,12 +45,7 @@ export const prerender = false;
 const mealId = Astro.params.mealId as string;
 const mmid = Astro.url.searchParams.get("mmid") || undefined;
 
-const [meal, ratingStats, comments, breakdown] = await Promise.all([
-  findMeal(mealId, mmid),
-  getMealRatingStats(mealId),
-  getApprovedComments(mealId),
-  getRatingBreakdown(mealId),
-]);
+const meal = await findMeal(mealId, mmid);
 if (!meal) {
   // Ausgabe vom Sync entfernt (alter Link, Favoriten, „Meine Daten“): zum
   // Gericht statt 404, sofern es das noch gibt
@@ -59,9 +54,17 @@ if (!meal) {
   }
   return new Response(null, { status: 404 });
 }
-Astro.cache.set(mealPolicy(meal.id));
+// Bewertungen zum Gerichtsschlüssel der gezeigten Ausgabe
+// (src/server/dish-key.ts): bei der Tagessuppe die Suppe dieses Tages
+const [ratingStats, comments, breakdown] = await Promise.all([
+  getMealRatingStats(meal.dishKey),
+  getApprovedComments(meal.dishKey),
+  getRatingBreakdown(meal.dishKey),
+]);
+Astro.cache.set(mealPolicy(meal.id, meal.dishKey));
 
-const euro = (cents: number) => `${formatEuro(cents)} €`;
+// 0: kein Preis aus der API (Gäste/Mitarbeitende), dann „–“
+const euro = (cents: number) => (cents > 0 ? `${formatEuro(cents)} €` : "–");
 // Beschreibung (auch og:description): Beilage, Preise, Bewertung nur wenn vorhanden
 const ratingCountText =
   ratingStats.ratingCount === 1
@@ -191,6 +194,7 @@ const TABS = [
         <RatingSummary
           breakdown={breakdown}
           comments={comments}
+          dishKey={meal.dishKey}
           mealId={meal.id}
           mensaMealId={mmid}
           stats={ratingStats}

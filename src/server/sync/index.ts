@@ -13,6 +13,8 @@ export type SyncResult = {
   changedDates: string[];
   /** Gerichte mit neuen/entfernten Ausgaben oder geänderten Daten */
   changedMealIds: string[];
+  /** Gerichtsschlüssel, deren Bewertungen umgehängt wurden (dish-key.ts) */
+  changedDishKeys?: string[];
 };
 
 /** Zahlen eines Daten-Syncs für das Protokoll (src/server/sync-runs.ts) */
@@ -55,10 +57,20 @@ export async function handleSync(
     apiDates: new Set(apiDates),
     allowMassRemoval: options.allowMassRemoval,
   });
-  for (const mealData of plan.invalidMeals) {
+  for (const { meal: mealData, reason } of plan.invalidMeals) {
     logError({
-      message: "Price is 0",
+      message: reason === "price" ? "Price is 0" : "Meal name is empty",
       ctx: { mealData },
+      source: "sync",
+      level: "warn",
+      notify: false,
+    });
+  }
+  if (plan.emptyNames.length > 0) {
+    // bisheriger Text bleibt; nur zur Beobachtung, ob die API das wieder tut
+    logError({
+      message: "API sent servings without a name",
+      ctx: { srcIds: plan.emptyNames },
       source: "sync",
       level: "warn",
       notify: false,
@@ -77,7 +89,8 @@ export async function handleSync(
       notify: "immediate",
     });
   }
-  const { dates, mealIds, newMensen, counts } = await applySyncPlan(plan);
+  const { dates, mealIds, dishKeys, newMensen, counts } =
+    await applySyncPlan(plan);
   if (newMensen > 0) {
     getVisibleMensen.clear();
   }
@@ -92,6 +105,7 @@ export async function handleSync(
   return {
     changedDates: [...dates].sort(),
     changedMealIds: [...mealIds].sort(),
+    changedDishKeys: [...dishKeys].sort(),
     stats: {
       ...counts,
       keptServings: plan.keptServings.length,

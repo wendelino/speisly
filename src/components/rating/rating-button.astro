@@ -7,8 +7,14 @@ import Icon from "@/components/icons/icon.astro";
 import { buttonVariants } from "@/components/ui/variants";
 import { cn } from "@/lib/utils";
 
-type Props = { mealId: string; mensaMealId: string; class?: string };
-const { mealId, mensaMealId, class: className } = Astro.props;
+type Props = {
+  mealId: string;
+  mensaMealId: string;
+  /** Gerichtsschlüssel der Ausgabe: findet die eigene Bewertung */
+  dishKey: string;
+  class?: string;
+};
+const { mealId, mensaMealId, dishKey, class: className } = Astro.props;
 
 const classFor = (variant: "default" | "outline") =>
   cn(buttonVariants({ variant, size: "lg" }), "w-full", className);
@@ -19,6 +25,7 @@ const classFor = (variant: "default" | "outline") =>
   class={classFor("default")}
   data-class-default={classFor("default")}
   data-class-outline={classFor("outline")}
+  data-dish-key={dishKey}
   data-meal-id={mealId}
   data-mensa-meal-id={mensaMealId}
   data-rate-button="new"

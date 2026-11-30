@@ -240,7 +240,7 @@ Astro.cache.set(staticPolicy());
       }
       remove.disabled = true;
       const { data, error } = await actions.rating.delete({
-        mealId: rating.mealId,
+        ratingId: rating.id,
       });
       if (error || !data?.success) {
         remove.disabled = false;

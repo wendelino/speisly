@@ -14,13 +14,17 @@ export type RatingInput = {
   comment?: string;
 };
 
-/** Die Bewertung eines Nutzers zu einem Gericht (eindeutig per Index) */
-const byUser = (userId: string, mealId: string) =>
-  and(eq(mealRating.mealId, mealId), eq(mealRating.userId, userId));
+/**
+ * Die Bewertung eines Nutzers zu einem Gerichtsschlüssel (eindeutig per
+ * Index; src/server/dish-key.ts)
+ */
+const byUser = (userId: string, dishKey: string) =>
+  and(eq(mealRating.dishKey, dishKey), eq(mealRating.userId, userId));
 
-export async function getUserRating(userId: string, mealId: string) {
+export async function getUserRating(userId: string, dishKey: string) {
   const [existing] = await db
     .select({
+      id: mealRating.id,
       value: mealRating.value,
       value_price: mealRating.value_price,
       value_quantity: mealRating.value_quantity,
@@ -30,17 +34,22 @@ export async function getUserRating(userId: string, mealId: string) {
       updatedAt: mealRating.updatedAt,
     })
     .from(mealRating)
-    .where(byUser(userId, mealId))
+    .where(byUser(userId, dishKey))
     .limit(1);
   return existing ?? null;
 }
 
 /**
- * Legt eine Bewertung an oder aktualisiert sie (eine Query über den
- * Unique-Index Gericht + Nutzer). Gibt zurück, was passiert ist.
+ * Mensa, Tag, Text und Gerichtsschlüssel der bewerteten Ausgabe (bleiben,
+ * auch wenn sie entfernt wird)
  */
-/** Mensa und Tag der bewerteten Ausgabe (bleiben, auch wenn sie entfernt wird) */
-export type RatedServing = { mensaId: string; date: Date };
+export type RatedServing = {
+  mensaId: string;
+  date: Date;
+  name: string;
+  subtitle: string;
+  dishKey: string;
+};
 
 export type UpsertRatingResult = {
   result: "created" | "updated";
@@ -69,6 +78,12 @@ function statusFor(comment: string | null) {
   };
 }
 
+/**
+ * Legt eine Bewertung an oder aktualisiert sie (eine Query über den
+ * Unique-Index Nutzer + Gerichtsschlüssel). Bewertet der Nutzer denselben
+ * Schlüssel an einer anderen Ausgabe (dieselbe Suppe an einem anderen Tag),
+ * zieht die Bewertung dorthin um. Gibt zurück, was passiert ist.
+ */
 export async function upsertRating(
   userId: string,
   input: RatingInput,
@@ -91,30 +106,38 @@ export async function upsertRating(
       : await db
           .select({ comment: mealRating.comment })
           .from(mealRating)
-          .where(byUser(userId, input.mealId))
+          .where(byUser(userId, serving.dishKey))
           .limit(1);
   const unchanged = sql`${mealRating.comment} is not distinct from ${comment ?? null}`;
+  // die zuletzt bewertete Ausgabe
+  const servingValues = {
+    mealId: input.mealId,
+    mensaMealId: input.mensaMealId,
+    mensaId: serving.mensaId,
+    servingDate: serving.date,
+    ratedName: serving.name,
+    ratedSubtitle: serving.subtitle,
+  };
   const [row] = await db
     .insert(mealRating)
     .values({
       id: genId(),
-      mealId: input.mealId,
-      mensaMealId: input.mensaMealId,
-      mensaId: serving.mensaId,
-      servingDate: serving.date,
+      ...servingValues,
+      dishKey: serving.dishKey,
       userId,
       ...values,
       comment: comment ?? null,
       commentStatus,
     })
     .onConflictDoUpdate({
-      target: [mealRating.mealId, mealRating.userId],
+      target: [mealRating.userId, mealRating.dishKey],
       // ohne Kommentar im Input bleibt der alte stehen (undefined wird ignoriert)
       set:
         comment === undefined
-          ? values
+          ? { ...values, ...servingValues }
           : {
               ...values,
+              ...servingValues,
               comment,
               // unveränderter Kommentar behält Status und Prüfung
               commentStatus: sql`case when ${unchanged} then ${mealRating.commentStatus} else ${commentStatus}::comment_status end`,
@@ -143,13 +166,22 @@ export async function upsertRating(
   };
 }
 
-/** Löscht die Bewertung des Nutzers. `true`, wenn genau eine gelöscht wurde. */
+/**
+ * Löscht eine Bewertung des Nutzers, per ID (Meine Daten) oder
+ * Gerichtsschlüssel (Detailseite). Gibt den Schlüssel der gelöschten
+ * Bewertung zurück (Cache-Invalidierung), `null`, wenn es keine gab.
+ */
 export async function deleteUserRating(
   userId: string,
-  mealId: string
-): Promise<boolean> {
-  const { rowCount } = await db
+  by: { ratingId: string } | { dishKey: string }
+): Promise<string | null> {
+  const [row] = await db
     .delete(mealRating)
-    .where(byUser(userId, mealId));
-  return rowCount === 1;
+    .where(
+      "ratingId" in by
+        ? and(eq(mealRating.id, by.ratingId), eq(mealRating.userId, userId))
+        : byUser(userId, by.dishKey)
+    )
+    .returning({ dishKey: mealRating.dishKey });
+  return row?.dishKey ?? null;
 }

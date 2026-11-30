@@ -13,8 +13,14 @@ export const TAG = {
   meal: (mealId: string) => `meal:${mealId}`,
   /** Server Island „Angebotshistorie“ */
   mealStats: (mealId: string) => `meal-stats:${mealId}`,
-  /** Bewertungen eines Gerichts (Statistik, Kommentare, OG-Bild) */
-  ratings: (mealId: string) => `ratings:${mealId}`,
-  /** Freigegebene Kommentare auf `/meal/[id]` (Moderation, nicht im OG-Bild) */
-  comments: (mealId: string) => `comments:${mealId}`,
+  /**
+   * Bewertungen eines Gerichtsschlüssels (src/server/dish-key.ts): Statistik,
+   * Kommentare, OG-Bild, Sterne im Speiseplan
+   */
+  ratings: (dishKey: string) => `ratings:${dishKey}`,
+  /**
+   * Freigegebene Kommentare eines Gerichtsschlüssels auf `/meal/[id]`
+   * (Moderation, Likes; nicht im OG-Bild)
+   */
+  comments: (dishKey: string) => `comments:${dishKey}`,
 } as const;

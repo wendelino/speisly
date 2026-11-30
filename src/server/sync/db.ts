@@ -3,6 +3,7 @@ import { toIsoDay } from "@/lib/dates";
 import {
   meal,
   mealChange,
+  mealRating,
   mensa,
   mensaMeal,
   servingRemoval,
@@ -43,6 +44,9 @@ export function getExistingMensaMeals({
       mensaId: mensaMeal.mensaId,
       mealId: mensaMeal.mealId,
       date: mensaMeal.date,
+      name: mensaMeal.name,
+      subtitle: mensaMeal.subtitle,
+      dishKey: mensaMeal.dishKey,
       ingredients: mensaMeal.ingredients,
       extras: mensaMeal.extras,
     })
@@ -79,26 +83,26 @@ export function getMealsBySrcIds(srcIds: string[]) {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** Ein UPDATE … FROM (VALUES …) für viele Gerichte */
+/** Ein UPDATE … FROM (VALUES …) für Bild und Preise vieler Gerichte */
 function batchUpdate(tx: Tx, changes: MealChange[]) {
   const rows = changes.map(
     ({ mealId, values: v }) =>
-      sql`(${mealId}, ${v.name}, ${v.subtitle ?? ""}, ${v.imgPath ?? null}, ${v.priceStud}::integer, ${v.priceWork}::integer, ${v.priceGuest}::integer)`
+      sql`(${mealId}, ${v.imgPath ?? null}, ${v.priceStud}::integer, ${v.priceWork}::integer, ${v.priceGuest}::integer)`
   );
   return tx.execute(sql`
     update ${meal} set
-      name = v.name, subtitle = v.subtitle, img_path = v.img_path,
+      img_path = v.img_path,
       price_stud = v.price_stud, price_work = v.price_work,
       price_guest = v.price_guest, updated_at = now()
     from (values ${sql.join(rows, sql`, `)})
-      as v(id, name, subtitle, img_path, price_stud, price_work, price_guest)
+      as v(id, img_path, price_stud, price_work, price_guest)
     where ${meal.id} = v.id`);
 }
 
 /**
  * Aktualisiert geänderte Gerichte, im Normalfall mit einem Statement pro
- * 500 Gerichte. Scheitert das (z. B. Konflikt auf `meal_unique`), einzeln
- * mit Savepoint, damit nur das betroffene Gericht ausfällt.
+ * 500 Gerichte. Scheitert das, einzeln mit Savepoint, damit nur das
+ * betroffene Gericht ausfällt.
  */
 async function updateMeals(
   tx: Tx,
@@ -133,22 +137,118 @@ async function updateMeals(
 }
 
 /**
- * Ein UPDATE … FROM (VALUES …) für Zutaten und Extras vieler Ausgaben. Die
- * Listen gehen als JSON hinein, weil drizzle JS-Arrays im `sql`-Template als
- * Werteliste einsetzt statt als ein Array-Parameter.
+ * Ein UPDATE … FROM (VALUES …) für Text, Zutaten und Extras vieler Ausgaben.
+ * Die Listen gehen als JSON hinein, weil drizzle JS-Arrays im `sql`-Template
+ * als Werteliste einsetzt statt als ein Array-Parameter.
  */
 function updateServings(tx: Tx, changes: ServingChange[]) {
   const rows = changes.map(
     ({ servingId, values: v }) =>
-      sql`(${servingId}, ${JSON.stringify(v.ingredients)}::jsonb, ${JSON.stringify(v.extras)}::jsonb)`
+      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${v.dishKey}, ${JSON.stringify(v.ingredients)}::jsonb, ${JSON.stringify(v.extras)}::jsonb)`
   );
   return tx.execute(sql`
     update ${mensaMeal} set
+      name = v.name, subtitle = v.subtitle, dish_key = v.dish_key,
       ingredients = array(select jsonb_array_elements_text(v.ingredients)),
       extras = array(select jsonb_array_elements_text(v.extras)),
       updated_at = now()
-    from (values ${sql.join(rows, sql`, `)}) as v(id, ingredients, extras)
+    from (values ${sql.join(rows, sql`, `)})
+      as v(id, name, subtitle, dish_key, ingredients, extras)
     where ${mensaMeal.id} = v.id`);
+}
+
+/**
+ * Bewertungen folgen dem korrigierten Text ihrer Ausgabe (Text und
+ * Gerichtsschlüssel). Je Nutzer und Schlüssel gibt es eine Bewertung: Hat der
+ * Nutzer den neuen Schlüssel schon (oder ziehen zwei seiner Bewertungen
+ * dorthin), behält die übrige ihren alten Schlüssel. Gibt die Schlüssel
+ * zurück, deren Bewertungen sich dadurch geändert haben (alt und neu).
+ */
+function followBatch(tx: Tx, batch: ServingChange[]) {
+  const rows = batch.map(
+    ({ servingId, values: v }) =>
+      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${v.dishKey})`
+  );
+  return tx.execute(sql`
+    with v(id, name, subtitle, dish_key) as (values ${sql.join(rows, sql`, `)}),
+    cand as (
+      select r.id, r.user_id, r.dish_key as prev, v.name, v.subtitle, v.dish_key as next,
+             row_number() over (
+               partition by r.user_id, v.dish_key
+               order by (r.dish_key = v.dish_key) desc, r.updated_at desc, r.id
+             ) as n
+        from ${mealRating} r join v on r.mensa_meal_id = v.id
+    )
+    update ${mealRating} as r set
+      rated_name = c.name, rated_subtitle = c.subtitle,
+      dish_key = case
+        when c.n = 1 and not exists (
+          select 1 from ${mealRating} o
+           where o.user_id = c.user_id and o.dish_key = c.next
+             and o.id not in (select id from cand)
+        ) then c.next
+        else c.prev end
+    from cand c
+    where r.id = c.id
+    returning c.prev as prev, r.dish_key as next`);
+}
+
+async function followServingText(
+  tx: Tx,
+  changes: ServingChange[]
+): Promise<Set<string>> {
+  const keys = new Set<string>();
+  const textChanges = changes.filter(
+    (c) =>
+      c.prevDishKey !== c.values.dishKey ||
+      c.logs.some((log) => log.field === "name" || log.field === "subtitle")
+  );
+  for (const batch of chunks(textChanges)) {
+    try {
+      // Savepoint: scheitert das, bleiben die Bewertungen beim alten Text,
+      // der Sync selbst läuft weiter
+      const result = await tx.transaction((sp) => followBatch(sp, batch));
+      for (const row of result.rows as { prev: string; next: string }[]) {
+        if (row.prev !== row.next) {
+          keys.add(row.prev);
+          keys.add(row.next);
+        }
+      }
+    } catch (error) {
+      logError({
+        message: "Error moving ratings to corrected serving text",
+        ctx: { servingIds: batch.map((c) => c.servingId), error },
+        source: "sync",
+      });
+    }
+  }
+  return keys;
+}
+
+/**
+ * Text der Gerichte = Text ihrer neuesten Ausgabe. Gibt die Gerichte zurück,
+ * deren Text sich dadurch geändert hat (Detailseite, Favoriten neu rendern).
+ */
+async function refreshMealText(tx: Tx, mealIds: string[]): Promise<string[]> {
+  const changed: string[] = [];
+  for (const batch of chunks(mealIds)) {
+    const ids = sql.join(
+      batch.map((id) => sql`${id}`),
+      sql`, `
+    );
+    const result = await tx.execute(sql`
+      update ${meal} set name = s.name, subtitle = s.subtitle, updated_at = now()
+      from (
+        select distinct on (meal_id) meal_id, name, subtitle from ${mensaMeal}
+         where meal_id in (${ids}) and name <> ''
+         order by meal_id, date desc
+      ) as s
+      where ${meal.id} = s.meal_id
+        and (${meal.name}, ${meal.subtitle}) is distinct from (s.name, s.subtitle)
+      returning ${meal.id} as id`);
+    changed.push(...(result.rows as { id: string }[]).map((r) => r.id));
+  }
+  return changed;
 }
 
 function insertMealRows(tx: Tx, rows: NewMeal[], syncRunId: string | null) {
@@ -161,9 +261,8 @@ function insertMealRows(tx: Tx, rows: NewMeal[], syncRunId: string | null) {
 
 /**
  * Legt neue Gerichte an und gibt die IDs der tatsächlich angelegten zurück.
- * Übersprungen (und geloggt) werden Gerichte, die gegen
- * `meal_unique` verstoßen (gleicher Name, Untertitel und Bild unter anderer
- * src_id) oder die die DB ablehnt (z. B. zu langer Name). Ein einzelnes
+ * Übersprungen (und geloggt) werden Gerichte, die die DB ablehnt (z. B. zu
+ * langer Name) oder die es unter ihrer `src_id` schon gibt. Ein einzelnes
  * fehlerhaftes Gericht blockiert so nicht den ganzen Sync.
  */
 async function insertMeals(
@@ -203,7 +302,7 @@ async function insertMeals(
     if (!(inserted.has(m.id) || failed.has(m.id))) {
       logError({
         message: "Error creating meal",
-        ctx: { meal: m, reason: "meal_unique" },
+        ctx: { meal: m, reason: "conflict" },
         source: "sync",
       });
     }
@@ -229,6 +328,8 @@ function changeRows(
 export type ApplyResult = {
   dates: Set<string>;
   mealIds: Set<string>;
+  /** Gerichtsschlüssel, deren Bewertungen der Sync umgehängt hat */
+  dishKeys: Set<string>;
   newMensen: number;
   /** tatsächlich geschrieben (ohne übersprungene Gerichte und Konflikte) */
   counts: {
@@ -295,10 +396,11 @@ export function applySyncPlan(plan: SyncPlan): Promise<ApplyResult> {
       }
     }
 
-    // Zutaten/Extras bestehender Ausgaben
+    // Text, Zutaten und Extras bestehender Ausgaben
     for (const batch of chunks(plan.servingChanges)) {
       await updateServings(tx, batch);
     }
+    const dishKeys = await followServingText(tx, plan.servingChanges);
     for (const change of plan.servingChanges) {
       changeLog.push(
         ...changeRows(change.mealId, change.logs, syncRunId, change.servingId)
@@ -335,9 +437,21 @@ export function applySyncPlan(plan: SyncPlan): Promise<ApplyResult> {
       await tx.insert(mealChange).values(batch);
     }
 
+    // Text der Gerichte aus der neuesten Ausgabe (auch nach Entfernen)
+    const textChanged = await refreshMealText(tx, [
+      ...new Set([
+        ...plan.mealIds.filter((id) => !skippedMeals.has(id)),
+        ...plan.removedServings.map((s) => s.mealId),
+      ]),
+    ]);
+    for (const id of textChanged) {
+      mealIds.add(id);
+    }
+
     return {
       dates,
       mealIds,
+      dishKeys,
       newMensen: plan.newMensen.length,
       counts: {
         newMeals: inserted.size,

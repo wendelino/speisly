@@ -10,6 +10,12 @@ export type DateInput = string | DateRange;
 
 // Meal data types
 type MealAvailability = {
+  /**
+   * Text an diesem Tag (die API wandelt Name/Untertitel einer ID je Tag ab).
+   * Leerer Name: API hat keinen geliefert, der bisherige Text bleibt.
+   */
+  name: string;
+  subtitle: string;
   src_mensaId: string;
   mensaSlug: string;
   mensaName: string;
@@ -20,6 +26,7 @@ type MealAvailability = {
 
 export type MealData = {
   src_id: string;
+  /** Text des neuesten Tages mit Namen (leer: an keinem Tag ein Name) */
   name: string;
   subtitle: string;
   imgPath: string | null;
@@ -51,6 +58,10 @@ export type MensaMealRecord = {
   mensaId: string;
   mealId: string;
   date: Date;
+  name: string;
+  subtitle: string;
+  /** Gerichtsschlüssel (src/server/dish-key.ts) */
+  dishKey: string;
   ingredients: string[];
   extras: string[];
 };

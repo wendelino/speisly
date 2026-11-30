@@ -57,6 +57,9 @@ function mergeResults(a: SyncResult, b: SyncResult): SyncResult {
     changedMealIds: [
       ...new Set([...a.changedMealIds, ...b.changedMealIds]),
     ].sort(),
+    changedDishKeys: [
+      ...new Set([...(a.changedDishKeys ?? []), ...(b.changedDishKeys ?? [])]),
+    ].sort(),
   };
 }
 

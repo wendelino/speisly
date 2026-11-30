@@ -3,7 +3,7 @@ import { commentLike, mealRating } from "@/lib/db/schema/schema";
 import { db } from "./db";
 
 export type LikeResult =
-  | { ok: true; mealId: string; likes: number }
+  | { ok: true; dishKey: string; likes: number }
   | { ok: false; reason: "not-found" | "own" };
 
 /**
@@ -16,7 +16,7 @@ export async function setCommentLike(
   liked: boolean
 ): Promise<LikeResult> {
   const [rating] = await db
-    .select({ mealId: mealRating.mealId, userId: mealRating.userId })
+    .select({ dishKey: mealRating.dishKey, userId: mealRating.userId })
     .from(mealRating)
     .where(
       and(
@@ -50,16 +50,16 @@ export async function setCommentLike(
     .select({ likes: count() })
     .from(commentLike)
     .where(eq(commentLike.ratingId, ratingId));
-  return { ok: true, mealId: rating.mealId, likes: row?.likes ?? 0 };
+  return { ok: true, dishKey: rating.dishKey, likes: row?.likes ?? 0 };
 }
 
 /**
- * Kommentare eines Gerichts, die der Nutzer geliked hat, und sein eigener
- * Kommentar (den kann er nicht liken).
+ * Kommentare zu einem Gerichtsschlüssel, die der Nutzer geliked hat, und sein
+ * eigener Kommentar (den kann er nicht liken).
  */
 export async function getOwnCommentState(
   userId: string,
-  mealId: string
+  dishKey: string
 ): Promise<{ liked: string[]; own: string | null }> {
   const [liked, [own]] = await Promise.all([
     db
@@ -67,12 +67,14 @@ export async function getOwnCommentState(
       .from(commentLike)
       .innerJoin(mealRating, eq(commentLike.ratingId, mealRating.id))
       .where(
-        and(eq(commentLike.userId, userId), eq(mealRating.mealId, mealId))
+        and(eq(commentLike.userId, userId), eq(mealRating.dishKey, dishKey))
       ),
     db
       .select({ id: mealRating.id })
       .from(mealRating)
-      .where(and(eq(mealRating.userId, userId), eq(mealRating.mealId, mealId)))
+      .where(
+        and(eq(mealRating.userId, userId), eq(mealRating.dishKey, dishKey))
+      )
       .limit(1),
   ]);
   return { liked: liked.map((row) => row.ratingId), own: own?.id ?? null };

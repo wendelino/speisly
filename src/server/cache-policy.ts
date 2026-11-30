@@ -56,12 +56,16 @@ export function dayPolicy(day: string, today: string, now?: Date): CachePolicy {
   );
 }
 
-/** Detailseite (kein „heute“-Bezug): invalidiert per Sync bzw. Bewertung */
-export function mealPolicy(mealId: string): CachePolicy {
+/**
+ * Detailseite (kein „heute“-Bezug): invalidiert per Sync bzw. Bewertung.
+ * Bewertungen und Kommentare hängen am Gerichtsschlüssel der gezeigten
+ * Ausgabe (src/server/dish-key.ts).
+ */
+export function mealPolicy(mealId: string, dishKey: string): CachePolicy {
   return {
     maxAge: DAY,
     swr: 7 * DAY,
-    tags: [TAG.meal(mealId), TAG.ratings(mealId), TAG.comments(mealId)],
+    tags: [TAG.meal(mealId), TAG.ratings(dishKey), TAG.comments(dishKey)],
   };
 }
 
@@ -71,8 +75,8 @@ export function mealPolicy(mealId: string): CachePolicy {
  * teuer neu rendern, ohne dass sich etwas ändert). Die Tags räumen den
  * Eintrag ab, sobald eine neue Version entsteht (Sync, Bewertung).
  */
-export function ogPolicy(mealId: string): CachePolicy {
-  return { maxAge: 30 * DAY, tags: [TAG.meal(mealId), TAG.ratings(mealId)] };
+export function ogPolicy(mealId: string, dishKey: string): CachePolicy {
+  return { maxAge: 30 * DAY, tags: [TAG.meal(mealId), TAG.ratings(dishKey)] };
 }
 
 /** Server Island „Angebotshistorie“: ändert sich nur durch den Sync */
@@ -84,22 +88,30 @@ export function servingStatsPolicy(mealId: string): CachePolicy {
 export function tagsForSync(result: {
   changedDates: string[];
   changedMealIds: string[];
+  changedDishKeys?: string[];
 }): string[] {
   return [
     ...result.changedDates.map(TAG.day),
     ...result.changedMealIds.flatMap((id) => [TAG.meal(id), TAG.mealStats(id)]),
+    // Bewertungen, die der Sync an einen korrigierten Text umgehängt hat
+    ...(result.changedDishKeys ?? []).flatMap((key) => [
+      TAG.ratings(key),
+      TAG.comments(key),
+    ]),
   ];
 }
 
 /**
- * Speisepläne zeigen die Durchschnittsbewertung je Gericht (Anzeige und
+ * Speisepläne zeigen die Durchschnittsbewertung je Ausgabe (Anzeige und
  * Sortierung): neue Bewertungen invalidieren deshalb auch die Tage, an denen
- * das Gericht steht.
+ * ein Gericht mit diesem Gerichtsschlüssel steht.
  */
 export function withRatingTags(
   policy: CachePolicy,
-  groups: { meals: { id: string }[] }[]
+  groups: { meals: { dishKey: string }[] }[]
 ): CachePolicy {
-  const ids = new Set(groups.flatMap((group) => group.meals.map((m) => m.id)));
-  return { ...policy, tags: [...policy.tags, ...[...ids].map(TAG.ratings)] };
+  const keys = new Set(
+    groups.flatMap((group) => group.meals.map((m) => m.dishKey))
+  );
+  return { ...policy, tags: [...policy.tags, ...[...keys].map(TAG.ratings)] };
 }

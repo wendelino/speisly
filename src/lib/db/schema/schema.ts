@@ -39,7 +39,11 @@ export const mensa = pgTable("mensa", {
   ),
   ...timeStampUtils,
 });
-// Meal table
+/**
+ * Gerichte, eins je Quell-ID. `name`/`subtitle` sind der Text der neuesten
+ * Ausgabe (Detailseite, Favoriten, Push); welcher Text an einem Tag galt,
+ * steht in `mensa_meal`.
+ */
 export const meal = pgTable(
   "meal",
   {
@@ -63,12 +67,8 @@ export const meal = pgTable(
   },
   (t) => [
     index("meal_sync_run_id_idx").on(t.syncRunId),
-    uniqueIndex("meal_unique").on(
-      t.name,
-      t.dataSourceSlug,
-      t.subtitle,
-      t.imgPath
-    ),
+    // Identität eines Gerichts ist die Quell-ID. Name und Untertitel wechseln
+    // je Tag (docs/datenpipeline.md) und stehen deshalb auch in `mensa_meal`.
     uniqueIndex("meal_src_id_unique").on(t.srcId, t.dataSourceSlug),
   ]
 );
@@ -152,6 +152,14 @@ export const mensaMeal = pgTable(
       .notNull()
       .references(() => meal.id, { onDelete: "cascade" }),
     date: timestamp("date").notNull(),
+    /**
+     * Text, unter dem das Gericht an diesem Tag lief. Die API wandelt Name und
+     * Untertitel einer Quell-ID je Tag ab (Beilagen, Tagessuppe).
+     */
+    name: varchar("name", { length: 255 }).notNull(),
+    subtitle: varchar("subtitle", { length: 255 }).notNull().default(""),
+    /** Gerichtsschlüssel aus Gericht und Text (src/server/dish-key.ts) */
+    dishKey: varchar("dish_key", { length: ID_LENGTH }).notNull(),
     ingredients: text("ingredients").array().notNull().default([]),
     extras: text("extras").array().notNull().default([]),
     /** Sync-Lauf, der die Ausgabe angelegt hat (null: vor 0009 angelegt) */
@@ -170,16 +178,23 @@ export const mensaMeal = pgTable(
     ),
     index("mensa_meal_date_idx").on(table.date),
     index("mensa_meal_mensa_id_idx").on(table.mensaId),
+    index("mensa_meal_dish_key_idx").on(table.dishKey),
     // Detailseite (neueste Ausgabe) und Angebotshistorie eines Gerichts
     index("mensa_meal_meal_id_date_idx").on(table.mealId, table.date),
   ]
 );
 
 /**
- * Bewertungen. Mensa und Tag der Ausgabe stehen in der Bewertung selbst
- * (`mensa_id`, `serving_date`): Entfernt der Sync die Ausgabe, weil die API
- * sie nicht mehr liefert, bleibt die Bewertung samt Aufschlüsselung erhalten
- * (`mensa_meal_id` wird dann NULL). Nur mit dem Gericht verschwindet sie.
+ * Bewertungen. Mensa, Tag und Text der Ausgabe stehen in der Bewertung selbst
+ * (`mensa_id`, `serving_date`, `rated_name`/`rated_subtitle`): Entfernt der
+ * Sync die Ausgabe, weil die API sie nicht mehr liefert, bleibt die Bewertung
+ * samt Aufschlüsselung erhalten (`mensa_meal_id` wird dann NULL). Nur mit dem
+ * Gericht verschwindet sie.
+ *
+ * Zusammen gezählt werden Bewertungen mit gleichem `dish_key`
+ * (src/server/dish-key.ts), nicht mit gleichem Gericht: Unter einer Quell-ID
+ * laufen teils verschiedene Gerichte (Tagessuppen). Je Nutzer und Schlüssel
+ * gibt es eine Bewertung.
  */
 export const mealRating = pgTable(
   "meal_rating",
@@ -199,6 +214,13 @@ export const mealRating = pgTable(
     ),
     /** Tag der bewerteten Ausgabe (wie `mensa_meal.date`) */
     servingDate: timestamp("serving_date").notNull(),
+    /** Text der bewerteten Ausgabe (korrigiert der Sync ihn, auch hier) */
+    ratedName: varchar("rated_name", { length: 255 }).notNull(),
+    ratedSubtitle: varchar("rated_subtitle", { length: 255 })
+      .notNull()
+      .default(""),
+    /** Gerichtsschlüssel des bewerteten Texts (wie `mensa_meal.dish_key`) */
+    dishKey: varchar("dish_key", { length: ID_LENGTH }).notNull(),
     userId: varchar("user_id", { length: ID_LENGTH })
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -215,7 +237,12 @@ export const mealRating = pgTable(
     ...timeStampUtils,
   },
   (table) => [
-    uniqueIndex("meal_rating_meal_user_idx").on(table.mealId, table.userId),
+    uniqueIndex("meal_rating_user_dish_key_idx").on(
+      table.userId,
+      table.dishKey
+    ),
+    index("meal_rating_dish_key_idx").on(table.dishKey),
+    index("meal_rating_meal_id_idx").on(table.mealId),
     index("meal_rating_comment_status_idx").on(table.commentStatus),
     index("meal_rating_mensa_meal_id_idx").on(table.mensaMealId),
   ]

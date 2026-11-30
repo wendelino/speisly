@@ -6,8 +6,9 @@ import { db } from "../db";
 import { logError } from "../log";
 
 /**
- * Gericht inkl. Zutaten einer Ausgabe (`mensaMealId`: die Ausgabe, deren
- * Zutaten/Extras angezeigt werden) – ohne Bewertungen (eigene Query).
+ * Gericht inkl. Text und Zutaten einer Ausgabe (`mensaMealId`: die Ausgabe,
+ * deren Name, Untertitel, Zutaten und Extras angezeigt werden) – ohne
+ * Bewertungen (eigene Query).
  */
 export type MealDetail = Meal & {
   servedOn: string;
@@ -32,8 +33,10 @@ export async function findMeal(
     const [row] = await db
       .select({
         id: meal.id,
-        name: meal.name,
-        subtitle: meal.subtitle,
+        // Text der gezeigten Ausgabe (ohne `mensaMealId` die neueste, deren
+        // Text auch in `meal` steht)
+        name: mensaMeal.name,
+        subtitle: mensaMeal.subtitle,
         imgPath: meal.imgPath,
         priceStud: meal.priceStud,
         priceWork: meal.priceWork,
@@ -41,6 +44,7 @@ export async function findMeal(
         ingredients: mensaMeal.ingredients,
         extras: mensaMeal.extras,
         mensaMealId: mensaMeal.id,
+        dishKey: mensaMeal.dishKey,
         date: mensaMeal.date,
         mensaName: mensa.name,
       })

@@ -34,6 +34,8 @@ export type ExistingRating = {
 export type RatingDialogProps = {
   mealId: string;
   mensaMealId: string;
+  /** Gerichtsschlüssel der Ausgabe (eine Bewertung je Nutzer und Schlüssel) */
+  dishKey: string;
   existing: ExistingRating | null;
   /** nach Speichern (neue Bewertung) bzw. Löschen (null) */
   onChange: (rating: ExistingRating | null) => void;
@@ -47,6 +49,7 @@ export type RatingDialogProps = {
 export function RatingDialog({
   mealId,
   mensaMealId,
+  dishKey,
   existing,
   onChange,
 }: RatingDialogProps) {
@@ -131,7 +134,7 @@ export function RatingDialog({
 
     setDeleting(true);
     try {
-      const { data: result, error } = await actions.rating.delete({ mealId });
+      const { data: result, error } = await actions.rating.delete({ dishKey });
 
       if (result?.success) {
         resetForm();

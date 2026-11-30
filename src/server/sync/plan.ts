@@ -1,6 +1,7 @@
 import { toIsoDay } from "@/lib/dates";
 import type { meal } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
+import { dishKey } from "../dish-key";
 import type {
   MealData,
   MealFieldChange,
@@ -14,13 +15,18 @@ import type {
  * entfernt werden? Keine DB-Zugriffe; `applySyncPlan` (./db.ts) schreibt den
  * Plan danach in einer Transaktion mit wenigen Batch-Statements.
  *
- * Die Regeln sind dieselben wie im bisherigen Sync (Gericht für Gericht):
- * - Gerichte mit Preis 0 werden übersprungen.
- * - Bestehende Gerichte (per `src_id`) werden aktualisiert, wenn sich Bild,
- *   Name, Untertitel oder Preise geändert haben, jeweils mit Änderungslog.
+ * Regeln (Hintergrund: docs/datenpipeline.md):
+ * - Ein Gericht ist eine `src_id`. Gerichte mit Studierendenpreis 0 werden
+ *   übersprungen, neue Gerichte ohne Namen ebenfalls. Fehlt nur der Gäste-
+ *   oder Bedienstetenpreis, wird das Gericht übernommen (Anzeige „–“).
+ * - Bestehende Gerichte werden aktualisiert, wenn sich Bild oder Preise
+ *   geändert haben, jeweils mit Änderungslog.
+ * - Name und Untertitel gehören zur Ausgabe, weil die API sie je Tag
+ *   abwandelt. Den Text des Gerichts (neueste Ausgabe) setzt `applySyncPlan`.
  * - Neue Ausgaben (Mensa + Gericht + Tag) werden angelegt. Bei bestehenden
- *   werden Zutaten und Extras abgeglichen (Reihenfolge egal), jeweils mit
- *   Änderungslog.
+ *   werden Name, Untertitel, Zutaten und Extras abgeglichen (Reihenfolge
+ *   egal), jeweils mit Änderungslog. Ein leerer Name aus der API behält den
+ *   bisherigen Text.
  * - Ausgaben im Zeitraum, die die API nicht mehr liefert, werden entfernt –
  *   mit Schutzregeln gegen Störungen der API (siehe `guardRemovals`).
  *   Bewertungen bleiben dabei erhalten (Mensa und Tag stehen in der
@@ -44,6 +50,14 @@ type MealValues = Pick<
   "name" | "subtitle" | "imgPath" | "priceStud" | "priceWork" | "priceGuest"
 >;
 
+/** Was der Sync am Gericht selbst abgleicht */
+type MealUpdateValues = Omit<MealValues, "name" | "subtitle">;
+
+type ServingValues = Pick<
+  MensaMealRecord,
+  "name" | "subtitle" | "dishKey" | "ingredients" | "extras"
+>;
+
 export type NewMeal = MealValues & {
   id: string;
   srcId: string;
@@ -53,8 +67,8 @@ export type NewMeal = MealValues & {
 export type MealChange = {
   mealId: string;
   /** vollständiger neuer Stand (für das Batch-Update) */
-  values: MealValues;
-  fields: Partial<MealValues>;
+  values: MealUpdateValues;
+  fields: Partial<MealUpdateValues>;
   logs: MealFieldChange[];
   /** Tage dieses Syncs, an denen das Gericht angeboten wird */
   dates: string[];
@@ -66,18 +80,20 @@ export type ServingChange = {
   /** Tag der Ausgabe (`YYYY-MM-DD`) */
   date: string;
   /** vollständiger neuer Stand (für das Batch-Update) */
-  values: Pick<MensaMealRecord, "ingredients" | "extras">;
+  values: ServingValues;
+  /** Schlüssel vorher; weicht er ab, ziehen die Bewertungen der Ausgabe mit */
+  prevDishKey: string;
   logs: MealFieldChange[];
 };
 
-type NewServing = {
+type NewServing = ServingValues & {
   id: string;
   mensaId: string;
   mealId: string;
   date: Date;
-  ingredients: string[];
-  extras: string[];
 };
+
+export type InvalidMeal = { meal: MealData; reason: "price" | "name" };
 
 export type SyncPlan = {
   newMensen: MensaRecord[];
@@ -91,8 +107,12 @@ export type SyncPlan = {
   keptServings: { serving: MensaMealRecord; reason: KeptReason }[];
   /** Notbremse gezogen: wie viele wären entfernt worden, von wie vielen */
   massRemoval: { wouldRemove: number; existing: number } | null;
-  /** Gerichte mit Preis 0 (werden geloggt, nicht übernommen) */
-  invalidMeals: MealData[];
+  /** Studierendenpreis 0 oder neu ohne Namen (geloggt, nicht übernommen) */
+  invalidMeals: InvalidMeal[];
+  /** `src_id`s mit Ausgaben ohne Namen (bisheriger Text bleibt) */
+  emptyNames: string[];
+  /** alle Gerichte dieses Syncs (Text des Gerichts neu bestimmen) */
+  mealIds: string[];
 };
 
 function toCents(price: number): number {
@@ -110,12 +130,21 @@ function valuesFrom(data: MealData): MealValues {
   };
 }
 
+function updateValues({
+  imgPath,
+  priceStud,
+  priceWork,
+  priceGuest,
+}: MealValues): MealUpdateValues {
+  return { imgPath, priceStud, priceWork, priceGuest };
+}
+
 /** Unterschiede zwischen DB-Stand und API-Daten (Felder + Logeinträge) */
 function diffMeal(
-  current: MealValues,
-  next: MealValues
-): { fields: Partial<MealValues>; logs: MealFieldChange[] } {
-  const fields: Partial<MealValues> = {};
+  current: MealUpdateValues,
+  next: MealUpdateValues
+): { fields: Partial<MealUpdateValues>; logs: MealFieldChange[] } {
+  const fields: Partial<MealUpdateValues> = {};
   const logs: MealFieldChange[] = [];
 
   if (current.imgPath !== next.imgPath) {
@@ -125,18 +154,6 @@ function diffMeal(
       next: next.imgPath ?? "",
     });
     fields.imgPath = next.imgPath;
-  }
-  if (current.name !== next.name) {
-    logs.push({ field: "name", prev: current.name, next: next.name });
-    fields.name = next.name;
-  }
-  if (current.subtitle !== next.subtitle) {
-    logs.push({
-      field: "subtitle",
-      prev: current.subtitle ?? "",
-      next: next.subtitle ?? "",
-    });
-    fields.subtitle = next.subtitle;
   }
   if (
     current.priceStud !== next.priceStud ||
@@ -171,25 +188,35 @@ function sameItems(a: string[], b: string[]): boolean {
   return [...a].sort().every((item, i) => item === sorted[i]);
 }
 
-/** Zutaten/Extras einer bestehenden Ausgabe gegen die API, null wenn gleich */
+/**
+ * Text, Zutaten und Extras einer bestehenden Ausgabe gegen die API, null wenn
+ * gleich. Ein anderer Gerichtsschlüssel bei gleichem Text (Regel in
+ * dish-key.ts geändert) ist auch eine Änderung, nur ohne Log.
+ */
 function diffServing(
   serving: MensaMealRecord,
-  next: Pick<MensaMealRecord, "ingredients" | "extras">
+  next: ServingValues
 ): ServingChange | null {
   const logs: MealFieldChange[] = [];
+  for (const field of ["name", "subtitle"] as const) {
+    if (serving[field] !== next[field]) {
+      logs.push({ field, prev: serving[field], next: next[field] });
+    }
+  }
   for (const field of ["ingredients", "extras"] as const) {
     if (!sameItems(serving[field], next[field])) {
       logs.push({ field, prev: serving[field], next: next[field] });
     }
   }
-  if (logs.length === 0) {
+  if (logs.length === 0 && serving.dishKey === next.dishKey) {
     return null;
   }
   return {
     servingId: serving.id,
     mealId: serving.mealId,
     date: toIsoDay(serving.date),
-    values: { ingredients: next.ingredients, extras: next.extras },
+    values: next,
+    prevDishKey: serving.dishKey,
     logs,
   };
 }
@@ -271,15 +298,31 @@ export function planSync({
     keptServings: [],
     massRemoval: null,
     invalidMeals: [],
+    emptyNames: [],
+    mealIds: [],
   };
 
   const mensaBySlug = new Map(mensen.map((m) => [m.slug, m]));
-  const mealBySrcId = new Map<string, { id: string; values: MealValues }>();
+  /** `text`: bisheriger Text des Gerichts, für Ausgaben ohne Namen */
+  const mealBySrcId = new Map<
+    string,
+    {
+      id: string;
+      values: MealUpdateValues;
+      text: Pick<MealValues, "name" | "subtitle">;
+    }
+  >();
   for (const m of existingMeals) {
     if (!mealBySrcId.has(m.srcId)) {
-      mealBySrcId.set(m.srcId, { id: m.id, values: m });
+      mealBySrcId.set(m.srcId, {
+        id: m.id,
+        values: updateValues(m),
+        text: { name: m.name, subtitle: m.subtitle },
+      });
     }
   }
+  const mealIds = new Set<string>();
+  const emptyNames = new Set<string>();
   // src_ids, deren Gerichtsdaten dieser Sync schon übernommen hat
   const handledSrcIds = new Set<string>();
 
@@ -290,12 +333,16 @@ export function planSync({
 
   for (const mealData of data) {
     const next = valuesFrom(mealData);
-    if (next.priceStud === 0 || next.priceWork === 0 || next.priceGuest === 0) {
-      plan.invalidMeals.push(mealData);
+    let current = mealBySrcId.get(mealData.src_id);
+    if (next.priceStud === 0) {
+      plan.invalidMeals.push({ meal: mealData, reason: "price" });
+      continue;
+    }
+    if (!(current || next.name)) {
+      plan.invalidMeals.push({ meal: mealData, reason: "name" });
       continue;
     }
 
-    let current = mealBySrcId.get(mealData.src_id);
     if (handledSrcIds.has(mealData.src_id) && current) {
       // Mehrere API-Gerichte mit derselben src_id (MEAL_SRC_ID_MAPPINGS):
       // Name/Preis/Bild kommen vom ersten, die weiteren liefern nur Ausgaben.
@@ -303,7 +350,7 @@ export function planSync({
       // veralteten Stand lief, wechselte der Name bei jedem Sync hin und her
       // (jeweils mit Änderungslog).
     } else if (current) {
-      const { fields, logs } = diffMeal(current.values, next);
+      const { fields, logs } = diffMeal(current.values, updateValues(next));
       if (logs.length > 0) {
         current.values = { ...current.values, ...fields };
         plan.mealChanges.push({
@@ -322,10 +369,15 @@ export function planSync({
         ...next,
       };
       plan.newMeals.push(created);
-      current = { id: created.id, values: next };
+      current = {
+        id: created.id,
+        values: updateValues(next),
+        text: { name: next.name, subtitle: next.subtitle },
+      };
       mealBySrcId.set(mealData.src_id, current);
     }
     handledSrcIds.add(mealData.src_id);
+    mealIds.add(current.id);
 
     for (const avail of mealData.availability) {
       let mensaRecord = mensaBySlug.get(avail.mensaSlug);
@@ -345,9 +397,23 @@ export function planSync({
       }
       seen.add(key);
       const existing = unmatched.get(key);
+      if (!avail.name) {
+        emptyNames.add(mealData.src_id);
+      }
+      const text = avail.name
+        ? { name: avail.name, subtitle: avail.subtitle }
+        : (existing ?? current.text);
+      const subtitle = text.subtitle ?? "";
+      const values: ServingValues = {
+        name: text.name,
+        subtitle,
+        dishKey: dishKey({ mealId: current.id, name: text.name, subtitle }),
+        ingredients: avail.ingredients,
+        extras: avail.extras,
+      };
       if (existing) {
         unmatched.delete(key);
-        const change = diffServing(existing, avail);
+        const change = diffServing(existing, values);
         if (change) {
           plan.servingChanges.push(change);
         }
@@ -358,8 +424,7 @@ export function planSync({
         mensaId: mensaRecord.id,
         mealId: current.id,
         date,
-        ingredients: avail.ingredients,
-        extras: avail.extras,
+        ...values,
       });
     }
   }
@@ -371,6 +436,7 @@ export function planSync({
     );
   Object.assign(
     plan,
+    { mealIds: [...mealIds], emptyNames: [...emptyNames] },
     guardRemovals([...unmatched.values()], {
       apiDates: knownDates,
       existingCount: existingServings.length,
