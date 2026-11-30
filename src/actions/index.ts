@@ -11,6 +11,7 @@ import {
   upsertAdminSubscription,
 } from "@/server/admin-notify";
 import { invalidateTags } from "@/server/cache";
+import { tagsForSync } from "@/server/cache-policy";
 import { TAG } from "@/server/cache-tags";
 import { getOwnCommentState, setCommentLike } from "@/server/comment-likes";
 import { moderateComment, notifyHeldComment } from "@/server/comment-notify";
@@ -20,9 +21,18 @@ import { db } from "@/server/db";
 import { saveFeedback } from "@/server/feedback";
 import { logError } from "@/server/log";
 import { deleteMyData, getMyData } from "@/server/my-data";
+import {
+  type CurateError,
+  type CurateResult,
+  mergeDishKeys,
+  splitDishText,
+} from "@/server/pipeline/dish/curate";
 import { deleteSubscription, upsertSubscription } from "@/server/push";
 import { setErrorResolved, setFeedbackDone } from "@/server/queries/admin";
-import { getFavoriteMeals } from "@/server/queries/favorites";
+import {
+  getFavoriteMeals,
+  legacyFavoriteKeys,
+} from "@/server/queries/favorites";
 import {
   RATE_LIMIT_MESSAGE,
   type RateLimitName,
@@ -60,6 +70,28 @@ const withinLimit = (
   name: RateLimitName,
   context: Parameters<typeof ipHash>[0]
 ) => takeRateLimit(name, ipHash(context));
+
+const CURATE_ERRORS: Record<CurateError, string> = {
+  "not-found": "Zuordnung nicht gefunden",
+  "same-key": "Beide Texte haben schon denselben Schlüssel",
+  "other-scope": "Nur Texte desselben Gerichts bzw. Sammelnamens",
+  "own-key": "Der Text hat schon seinen eigenen Schlüssel",
+};
+
+/** Ergebnis von Trennen/Zusammenlegen: Cache leeren oder Fehler melden */
+async function curated(
+  cache: Parameters<typeof invalidateTags>[0],
+  outcome: CurateResult | CurateError
+) {
+  if (typeof outcome === "string") {
+    throw new ActionError({
+      code: "BAD_REQUEST",
+      message: CURATE_ERRORS[outcome],
+    });
+  }
+  await invalidateTags(cache, tagsForSync(outcome), { settle: true });
+  return outcome;
+}
 
 /** Formularwert "true"/"false" (z.coerce.boolean macht aus "false" true) */
 const flag = z.enum(["true", "false"]).transform((value) => value === "true");
@@ -341,17 +373,38 @@ export const server = {
     }),
   },
   favorites: {
-    /** Lieblingsgerichte mit nächstem Termin (/favoriten) */
+    /**
+     * Lieblingsgerichte (Gerichtsschlüssel) mit nächstem Termin (/favoriten).
+     * Heißt `keys`, nicht mehr `ids`: Ältere Seiten im Cache, die noch
+     * Gericht-IDs schicken, scheitern an der Prüfung, statt die Favoriten als
+     * unbekannt zu verwerfen.
+     */
     list: defineAction({
-      input: z.object({ ids: z.array(id).max(MAX_FAVORITES) }),
-      handler: ({ ids }, context) => {
+      input: z.object({ keys: z.array(id).max(MAX_FAVORITES) }),
+      handler: ({ keys }, context) => {
         if (!withinLimit("read", context)) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
             message: RATE_LIMIT_MESSAGE,
           });
         }
-        return getFavoriteMeals([...new Set(ids)], todayBerlin());
+        return getFavoriteMeals([...new Set(keys)], todayBerlin());
+      },
+    }),
+    /**
+     * Favoriten von früher (Gericht-IDs) in Gerichtsschlüssel umrechnen
+     * (lib/favorites-migrate.ts). Unbekannte IDs fehlen in der Antwort.
+     */
+    migrate: defineAction({
+      input: z.object({ ids: z.array(id).max(MAX_FAVORITES) }),
+      handler: async ({ ids }, context) => {
+        if (!withinLimit("read", context)) {
+          throw new ActionError({
+            code: "TOO_MANY_REQUESTS",
+            message: RATE_LIMIT_MESSAGE,
+          });
+        }
+        return Object.fromEntries(await legacyFavoriteKeys([...new Set(ids)]));
       },
     }),
   },
@@ -477,6 +530,27 @@ export const server = {
         return {
           updated: await moderateComment(context.cache, ratingId, status),
         };
+      },
+    }),
+    /** Zwei Gerichtsschlüssel zusammenlegen (pipeline/dish/curate.ts) */
+    mergeDishKeys: defineAction({
+      accept: "form",
+      input: z.object({ from: id, to: id }),
+      handler: async ({ from, to }, context) => {
+        requireAdmin(context.locals);
+        return curated(context.cache, await mergeDishKeys(from, to));
+      },
+    }),
+    /** Einem Text wieder seinen eigenen Schlüssel geben */
+    splitDishText: defineAction({
+      accept: "form",
+      input: z.object({
+        scope: z.string().min(1).max(64),
+        text: z.string().max(255),
+      }),
+      handler: async ({ scope, text }, context) => {
+        requireAdmin(context.locals);
+        return curated(context.cache, await splitDishText(scope, text));
       },
     }),
     /** Push-Meldungen (Fehler, neue Kommentare) auf diesem Gerät */

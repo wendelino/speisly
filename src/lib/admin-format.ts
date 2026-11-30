@@ -62,7 +62,7 @@ export function formatChangeValue(value: unknown): string {
 
 /**
  * Gericht, um das es in einem Fehler geht: `ctx.mealId` oder
- * `ctx.change.mealId` (Sync, src/server/sync/db.ts)
+ * `ctx.change.mealId` (Sync, src/server/pipeline/db.ts)
  */
 export function mealIdOf(ctx: unknown): string | null {
   if (typeof ctx !== "object" || ctx === null) {

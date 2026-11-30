@@ -1,5 +1,5 @@
 ---
-// Lieblingsgerichte (lib/favorites.ts, im Browser gespeichert) mit nächstem
+// Lieblingsgerichte (lib/favorites.ts, Gerichtsschlüssel im Browser) mit nächstem
 // Termin und die Push-Benachrichtigung „Favorit morgen auf dem Plan“
 // (lib/push-client.ts). Für alle gleich (Route Cache); die Liste lädt das Script über die
 // Action favorites.list.
@@ -64,7 +64,8 @@ Astro.cache.set(staticPolicy());
 
 <script>
   import { actions } from "astro:actions";
-  import { readFavorites, setFavorite } from "@/lib/favorites";
+  import { readFavorites, setFavorite, writeFavorites } from "@/lib/favorites";
+  import { migrateFavorites } from "@/lib/favorites-migrate";
   import {
     currentSubscription,
     disablePush,
@@ -117,31 +118,36 @@ Astro.cache.set(staticPolicy());
     if (!(container && template)) {
       return;
     }
-    const ids = readFavorites();
-    if (ids.length === 0) {
+    await migrateFavorites();
+    const keys = readFavorites();
+    if (keys.length === 0) {
       empty("Noch keine Favoriten. Tippe auf einem Gericht auf „Merken“.");
       return;
     }
-    const { data, error } = await actions.favorites.list({ ids });
+    const { data, error } = await actions.favorites.list({ keys });
     if (error || !data) {
       empty("Favoriten konnten nicht geladen werden. Bist du online?");
       return;
     }
-    // Gerichte, die es nicht mehr gibt, aus dem Browser entfernen
-    const known = new Set(data.map((meal) => meal.id));
-    const gone = ids.filter((id) => !known.has(id));
-    if (gone.length > 0) {
-      for (const id of gone) {
-        setFavorite(id, false);
-      }
+    // im Admin zusammengelegte Schlüssel ersetzen, Gerichte, die es nicht
+    // mehr gibt, entfernen
+    const current = new Map(data.map((meal) => [meal.requestedKey, meal.key]));
+    const next = [
+      ...new Set(keys.flatMap((key) => (current.has(key) ? [current.get(key) as string] : []))),
+    ];
+    if (next.join() !== keys.join()) {
+      writeFavorites(next);
       syncPush();
     }
-    if (data.length === 0) {
+    const meals = data.filter(
+      (meal, i) => data.findIndex((other) => other.key === meal.key) === i
+    );
+    if (meals.length === 0) {
       empty("Noch keine Favoriten. Tippe auf einem Gericht auf „Merken“.");
       return;
     }
     // Gerichte mit Termin zuerst, nach Datum
-    const sorted = [...data].sort((a, b) =>
+    const sorted = [...meals].sort((a, b) =>
       (a.next?.date ?? "9999").localeCompare(b.next?.date ?? "9999")
     );
     const list = document.createElement("ul");
@@ -154,9 +160,7 @@ Astro.cache.set(staticPolicy());
       if (!(link && name && when)) {
         continue;
       }
-      link.href = meal.next
-        ? `/meal/${meal.id}?mmid=${meal.next.mensaMealId}`
-        : `/meal/${meal.id}`;
+      link.href = `/meal/${meal.mealId}?mmid=${meal.mensaMealId}`;
       name.textContent = `${meal.name} ${meal.subtitle}`.trim();
       if (meal.next) {
         when.textContent = `${dayLabel(meal.next.date)} · ${meal.next.mensen.join(", ")}`;
@@ -167,7 +171,7 @@ Astro.cache.set(staticPolicy());
           : "Gerade nicht geplant";
       }
       item.querySelector("[data-remove]")?.addEventListener("click", () => {
-        setFavorite(meal.id, false);
+        setFavorite(meal.key, false);
         item.remove();
         syncPush();
         if (!list.children.length) {

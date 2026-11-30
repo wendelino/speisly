@@ -1,18 +1,21 @@
 ---
-// Admin: letzter Lauf je Scope, offene Fehler, offenes Feedback und ungeprüfte Kommentare
+// Admin: letzter Lauf je Scope, offene Fehler, offenes Feedback, ungeprüfte
+// Kommentare und Zuordnungen der letzten Woche
 import RunTable from "@/components/admin/run-table.astro";
 import Card from "@/components/ui/card.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
 import { adminOverview } from "@/server/queries/admin";
+import { listMergeSuggestions, recentDishTextCounts } from "@/server/queries/admin-dishes";
 
 export const prerender = false;
 
-const { openErrors, openFeedback, pendingComments, latestRuns } = await adminOverview();
+const [{ openErrors, openFeedback, pendingComments, latestRuns }, dishCounts, suggestions] =
+  await Promise.all([adminOverview(), recentDishTextCounts(7), listMergeSuggestions()]);
 const TILE = "block transition-transform hover:-translate-y-0.5";
 ---
 
 <AdminLayout title="Übersicht">
-  <div class="mb-8 grid gap-4 sm:grid-cols-3">
+  <div class="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <a class={TILE} href="/admin/errors">
       <Card>
         <p class="text-muted-foreground text-sm">Offene Fehler</p>
@@ -31,6 +34,19 @@ const TILE = "block transition-transform hover:-translate-y-0.5";
       <Card>
         <p class="text-muted-foreground text-sm">Ungeprüfte Kommentare</p>
         <p class="font-bold font-display text-3xl">{pendingComments}</p>
+      </Card>
+    </a>
+    <a class={TILE} href="/admin/dishes">
+      <Card>
+        <p class="text-muted-foreground text-sm">Zuordnungen (7 Tage)</p>
+        <p class="font-bold font-display text-3xl">
+          {(dishCounts.tippfehler ?? 0) + (dishCounts.ki ?? 0)}
+          <span class="font-normal text-base text-muted-foreground">zusammengeführt</span>
+        </p>
+        <p class="text-muted-foreground text-xs">
+          {dishCounts.tippfehler ?? 0} Tippfehler · {dishCounts.ki ?? 0} KI · {dishCounts.neu ?? 0} neu
+          {suggestions.length > 0 && ` · ${suggestions.length} Vorschläge`}
+        </p>
       </Card>
     </a>
   </div>

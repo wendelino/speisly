@@ -59,7 +59,7 @@ export function dayPolicy(day: string, today: string, now?: Date): CachePolicy {
 /**
  * Detailseite (kein „heute“-Bezug): invalidiert per Sync bzw. Bewertung.
  * Bewertungen und Kommentare hängen am Gerichtsschlüssel der gezeigten
- * Ausgabe (src/server/dish-key.ts).
+ * Ausgabe (src/server/pipeline/dish/key.ts).
  */
 export function mealPolicy(mealId: string, dishKey: string): CachePolicy {
   return {

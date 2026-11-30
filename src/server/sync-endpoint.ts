@@ -5,7 +5,7 @@ import { invalidateTags } from "./cache";
 import { tagsForSync } from "./cache-policy";
 import { TAG } from "./cache-tags";
 import { logError } from "./log";
-import type { SyncResult, SyncStats } from "./sync";
+import type { SyncResult, SyncStats } from "./pipeline";
 import {
   collectRunErrors,
   currentSyncRun,

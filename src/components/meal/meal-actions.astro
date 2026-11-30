@@ -1,14 +1,15 @@
 ---
 // „Merken“ (Favorit, lib/favorites.ts) und „Teilen“ (Web Share API, sonst
-// Link kopieren) auf der Detailseite. Statisch gerendert, der Zustand kommt
-// aus dem localStorage. Die Seite braucht das Sprite-Icon "heart".
+// Link kopieren) auf der Detailseite. Gemerkt wird der Gerichtsschlüssel der
+// gezeigten Ausgabe (wie bei den Bewertungen). Statisch gerendert, der
+// Zustand kommt aus dem localStorage. Die Seite braucht das Sprite-Icon "heart".
 import { Share2 } from "@lucide/astro";
 import Icon from "@/components/icons/icon.astro";
 import { buttonVariants } from "@/components/ui/variants";
 import { cn } from "@/lib/utils";
 
-type Props = { mealId: string; title: string; text: string; class?: string };
-const { mealId, title, text, class: className } = Astro.props;
+type Props = { dishKey: string; title: string; text: string; class?: string };
+const { dishKey, title, text, class: className } = Astro.props;
 const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm:flex-none");
 ---
 
@@ -16,7 +17,7 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
   <button
     aria-pressed="false"
     class={cn(button, "meal-fav")}
-    data-favorite={mealId}
+    data-favorite={dishKey}
     type="button"
   ><Icon class="size-4" name="heart" /><span data-fav-label>Merken</span></button>
   <button class={button} data-share data-share-text={text} data-share-title={title} type="button">
@@ -39,6 +40,7 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
 
 <script>
   import { FAVORITES_EVENT, isFavorite, setFavorite } from "@/lib/favorites";
+  import { migrateFavorites } from "@/lib/favorites-migrate";
 
   const status = document.querySelector<HTMLElement>("[data-meal-actions-status]");
   const announce = (message: string) => {
@@ -60,7 +62,10 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
     };
     render();
     document.addEventListener(FAVORITES_EVENT, render);
+    // alte Favoriten (Gericht-IDs) umrechnen, danach stimmt der Zustand
+    const migrated = migrateFavorites().then(render);
     fav.addEventListener("click", async () => {
+      await migrated;
       const on = setFavorite(id, !isFavorite(id));
       announce(on ? "Zu Favoriten hinzugefügt" : "Aus Favoriten entfernt");
       // bestehendes Push-Abo mit den neuen Favoriten aktualisieren

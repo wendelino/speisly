@@ -1,0 +1,107 @@
+---
+// Admin: Zuordnungen von Texten zu Gerichtsschlüsseln (src/server/pipeline/dish).
+// Oben Vorschläge zum Zusammenlegen (Tippfehler-Paare mit verschiedenen
+// Schlüsseln, meist aus der Zeit vor dish_text), darunter die Zuordnungen
+// nach Quelle.
+import { actions } from "astro:actions";
+import CurateNotice from "@/components/admin/curate-notice.astro";
+import DishTextTable from "@/components/admin/dish-text-table.astro";
+import FilterLinks from "@/components/admin/filter-links.astro";
+import Button from "@/components/ui/button.astro";
+import AdminLayout from "@/layouts/admin-layout.astro";
+import { formatDecimal } from "@/lib/format";
+import {
+  type DishTextFilter,
+  listDishTexts,
+  listMergeSuggestions,
+} from "@/server/queries/admin-dishes";
+
+export const prerender = false;
+
+const FILTERS = ["zusammengefuehrt", "tippfehler", "ki", "admin", "neu", "bestand", "all"] as const;
+const param = Astro.url.searchParams.get("source");
+const filter: DishTextFilter = FILTERS.find((f) => f === param) ?? "zusammengefuehrt";
+const [suggestions, entries] = await Promise.all([listMergeSuggestions(), listDishTexts(filter)]);
+const TH = "px-3 py-2 text-left font-semibold";
+const TD = "px-3 py-2 align-top";
+const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
+---
+
+<AdminLayout title="Zuordnungen">
+  <p class="mb-5 max-w-3xl text-muted-foreground text-sm">
+    Der Sync entscheidet einmal je Text, zu welchem Gerichtsschlüssel er gehört: exakt bekannt,
+    Tippfehler eines bekannten Texts (ab 90 % Ähnlichkeit, höchstens 2 Änderungen), von der KI als
+    gleich erkannt oder neu. Ausgaben, Bewertungen und Favoriten hängen am Schlüssel.
+  </p>
+  <CurateNotice />
+
+  <h2 class="mb-1 font-bold font-display text-xl">Vorschläge zum Zusammenlegen ({suggestions.length})</h2>
+  <p class="mb-3 text-muted-foreground text-sm">
+    Texte mit verschiedenen Schlüsseln, die nach den heutigen Regeln ein Tippfehler voneinander sind.
+    Zusammenlegen verschiebt Ausgaben, Bewertungen und Favoriten auf den älteren Schlüssel.
+  </p>
+  {
+    suggestions.length === 0 ? (
+      <p class="mb-8 text-muted-foreground">Keine.</p>
+    ) : (
+      <div class="mb-8 overflow-x-auto rounded-2xl ring-1 ring-border">
+        <table class="w-full min-w-[40rem] text-sm">
+          <thead class="bg-muted/60 text-muted-foreground">
+            <tr>
+              <th class={TH}>Gericht</th>
+              <th class={TH}>Text</th>
+              <th class={TH}>wird zu</th>
+              <th class={TH}>Ähnlichkeit</th>
+              <th class={TH}>
+                <span class="sr-only">Aktion</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border/70">
+            {suggestions.map((s) => (
+              <tr>
+                <td class={TD}>
+                  {s.mealId ? (
+                    <a class={LINK} href={`/admin/meal/${s.mealId}`}>
+                      {s.mealName ?? s.mealId}
+                    </a>
+                  ) : (
+                    <span class="text-muted-foreground">Sammelname „{s.scope.slice(5)}“</span>
+                  )}
+                </td>
+                <td class={`${TD} break-words`}>{s.from.label}</td>
+                <td class={`${TD} break-words font-semibold`}>{s.to.label}</td>
+                <td class={TD}>{formatDecimal(s.similarity * 100)} %</td>
+                <td class={`${TD} text-right`}>
+                  <form action={actions.admin.mergeDishKeys} method="POST">
+                    <input name="from" type="hidden" value={s.from.key}>
+                    <input name="to" type="hidden" value={s.to.key}>
+                    <Button size="sm" type="submit" variant="outline">
+                      Zusammenlegen
+                    </Button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+
+  <h2 class="mb-3 font-bold font-display text-xl">Zuordnungen</h2>
+  <FilterLinks
+    current={filter}
+    options={[
+      { value: "zusammengefuehrt", label: "Zusammengeführt" },
+      { value: "tippfehler", label: "Tippfehler" },
+      { value: "ki", label: "KI" },
+      { value: "admin", label: "Admin" },
+      { value: "neu", label: "Neu" },
+      { value: "bestand", label: "Bestand" },
+      { value: "all", label: "Alle" },
+    ]}
+    param="source"
+  />
+  <DishTextTable entries={entries} />
+</AdminLayout>

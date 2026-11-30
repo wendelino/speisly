@@ -133,6 +133,7 @@ Astro.cache.set(staticPolicy());
 <script>
   import { actions } from "astro:actions";
   import { clearFavorites, readFavorites } from "@/lib/favorites";
+  import { migrateFavorites } from "@/lib/favorites-migrate";
   import { disablePush } from "@/lib/push-client";
   import type { MyData, MyRating } from "@/server/my-data";
 
@@ -284,6 +285,8 @@ Astro.cache.set(staticPolicy());
 
   async function load() {
     showFavorites();
+    // alte Favoriten (Gericht-IDs) umrechnen, damit Anzahl und Export stimmen
+    migrateFavorites().then(showFavorites);
     const { data, error } = await actions.me.data();
     if (error) {
       message(

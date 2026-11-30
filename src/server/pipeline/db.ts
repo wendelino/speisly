@@ -1,6 +1,7 @@
 import { and, gte, inArray, lte, sql } from "drizzle-orm";
 import { toIsoDay } from "@/lib/dates";
 import {
+  dishText,
   meal,
   mealChange,
   mealRating,
@@ -12,7 +13,8 @@ import { genId } from "@/lib/db/utils";
 import { db } from "../db";
 import { logError } from "../log";
 import { currentSyncRun } from "../sync-run-context";
-import type { MealChange, NewMeal, ServingChange, SyncPlan } from "./plan";
+import type { KeyedServingChange, KeyedSyncPlan } from "./dish";
+import type { MealChange, NewMeal } from "./plan";
 import type {
   GetExistingMensaMealsParams,
   MealFieldChange,
@@ -141,10 +143,10 @@ async function updateMeals(
  * Die Listen gehen als JSON hinein, weil drizzle JS-Arrays im `sql`-Template
  * als Werteliste einsetzt statt als ein Array-Parameter.
  */
-function updateServings(tx: Tx, changes: ServingChange[]) {
+function updateServings(tx: Tx, changes: KeyedServingChange[]) {
   const rows = changes.map(
-    ({ servingId, values: v }) =>
-      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${v.dishKey}, ${JSON.stringify(v.ingredients)}::jsonb, ${JSON.stringify(v.extras)}::jsonb)`
+    ({ servingId, dishKey, values: v }) =>
+      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${dishKey}, ${JSON.stringify(v.ingredients)}::jsonb, ${JSON.stringify(v.extras)}::jsonb)`
   );
   return tx.execute(sql`
     update ${mensaMeal} set
@@ -164,10 +166,10 @@ function updateServings(tx: Tx, changes: ServingChange[]) {
  * dorthin), behält die übrige ihren alten Schlüssel. Gibt die Schlüssel
  * zurück, deren Bewertungen sich dadurch geändert haben (alt und neu).
  */
-function followBatch(tx: Tx, batch: ServingChange[]) {
+function followBatch(tx: Tx, batch: KeyedServingChange[]) {
   const rows = batch.map(
-    ({ servingId, values: v }) =>
-      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${v.dishKey})`
+    ({ servingId, dishKey, values: v }) =>
+      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${dishKey})`
   );
   return tx.execute(sql`
     with v(id, name, subtitle, dish_key) as (values ${sql.join(rows, sql`, `)}),
@@ -195,14 +197,11 @@ function followBatch(tx: Tx, batch: ServingChange[]) {
 
 async function followServingText(
   tx: Tx,
-  changes: ServingChange[]
+  changes: KeyedServingChange[]
 ): Promise<Set<string>> {
   const keys = new Set<string>();
-  const textChanges = changes.filter(
-    (c) =>
-      c.prevDishKey !== c.values.dishKey ||
-      c.logs.some((log) => log.field === "name" || log.field === "subtitle")
-  );
+  // auch bei gleichem Schlüssel (Tippfehler): der bewertete Text zieht mit
+  const textChanges = changes.filter((c) => c.textChanged);
   for (const batch of chunks(textChanges)) {
     try {
       // Savepoint: scheitert das, bleiben die Bewertungen beim alten Text,
@@ -347,7 +346,7 @@ export type ApplyResult = {
  * Speiseplan stehen). Statt ein bis zwei Queries pro Ausgabe sind es wenige
  * Batch-Statements.
  */
-export function applySyncPlan(plan: SyncPlan): Promise<ApplyResult> {
+export function applySyncPlan(plan: KeyedSyncPlan): Promise<ApplyResult> {
   const syncRunId = currentSyncRun()?.id ?? null;
   return db.transaction(async (tx) => {
     const dates = new Set<string>();
@@ -367,6 +366,16 @@ export function applySyncPlan(plan: SyncPlan): Promise<ApplyResult> {
     const skippedMeals = new Set(
       plan.newMeals.filter((m) => !inserted.has(m.id)).map((m) => m.id)
     );
+
+    // Entscheidungen der Zuordnung (./dish), ohne die übersprungener
+    // Gerichte. ON CONFLICT: ein paralleler Lauf hat den Text schon entschieden
+    const skippedScopes = new Set([...skippedMeals].map((id) => `meal:${id}`));
+    const dishTexts = plan.dishTexts.filter(
+      (row) => !skippedScopes.has(row.scope)
+    );
+    for (const batch of chunks(dishTexts)) {
+      await tx.insert(dishText).values(batch).onConflictDoNothing();
+    }
 
     const changeLog: ReturnType<typeof changeRows> = [];
     const applied = await updateMeals(tx, plan.mealChanges);

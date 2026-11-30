@@ -1,5 +1,6 @@
 import { actions } from "astro:actions";
 import { readFavorites } from "./favorites";
+import { migrateFavorites } from "./favorites-migrate";
 import { vapidPublicKey } from "./public-config";
 import { registerServiceWorker } from "./service-worker";
 
@@ -65,6 +66,8 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 async function save(subscription: PushSubscription): Promise<boolean> {
+  // alte Favoriten (Gericht-IDs) erst umrechnen, sonst gingen sie verloren
+  await migrateFavorites();
   const json = subscription.toJSON();
   const { data, error } = await actions.push.subscribe({
     endpoint: subscription.endpoint,

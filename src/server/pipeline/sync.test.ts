@@ -13,7 +13,7 @@ import {
 } from "bun:test";
 import { inArray, sql } from "drizzle-orm";
 import { addDays, todayBerlin } from "@/lib/dates";
-import { meal } from "@/lib/db/schema/schema";
+import { dishText, meal } from "@/lib/db/schema/schema";
 import { db } from "../db";
 import { handleSync } from "./index";
 import type { MeineMensaFoodPlanItem, MeineMensaResponse } from "./types";
@@ -118,8 +118,14 @@ async function cleanup() {
   ).map((m) => m.id);
   if (ids.length > 0) {
     // mensa_meal, meal_change und serving_removal hängen per ON DELETE
-    // CASCADE an meal
+    // CASCADE an meal, dish_text nur über den Scope
     await db.delete(meal).where(inArray(meal.id, ids));
+    await db.delete(dishText).where(
+      inArray(
+        dishText.scope,
+        ids.map((id) => `meal:${id}`)
+      )
+    );
   }
 }
 
@@ -494,5 +500,40 @@ describe.skipIf(!hasDb)("handleSync (integration, stubbed API)", () => {
     } finally {
       await db.execute(sql`delete from "user" where id = ${userId}`);
     }
+  });
+
+  test("a corrected typo keeps the dish key and is remembered", async () => {
+    const id = SRC_IDS[3];
+    stubApi([item(20, DAY_1, 1, food(id, 3, "Kürbis-Quinoa-Frikadelle"))]);
+    await handleSync({ from: DAY_1, to: DAY_1 });
+    const keyOf = async () =>
+      (
+        (
+          await db.execute(sql`
+            select mm.dish_key from mensa_meal mm join meal m on m.id = mm.meal_id
+             where m.src_id = ${String(id)} and mm.date::date = ${DAY_1}::date`)
+        ).rows as { dish_key: string }[]
+      )[0].dish_key;
+    const before = await keyOf();
+
+    // die API schreibt sich am selben Tag (Tippfehler)
+    stubApi([item(20, DAY_1, 1, food(id, 3, "Kürbis-Qiunoa-Frikadelle"))]);
+    const result = await handleSync({ from: DAY_1, to: DAY_1 });
+    expect(await keyOf()).toBe(before);
+    expect(result.changedDishKeys).toEqual([]);
+    const rows = (
+      await db.execute(sql`
+        select dt.text, dt.source, dt.dish_key from dish_text dt
+          join meal m on dt.scope = 'meal:' || m.id
+         where m.src_id = ${String(id)} order by dt.created_at`)
+    ).rows;
+    expect(rows).toEqual([
+      { text: "kuerbisquinoafrikadelle", source: "neu", dish_key: before },
+      {
+        text: "kuerbisqiunoafrikadelle",
+        source: "tippfehler",
+        dish_key: before,
+      },
+    ]);
   });
 });

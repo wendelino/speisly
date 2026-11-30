@@ -1,6 +1,7 @@
 import { logError } from "../log";
 import { getVisibleMensen, listMensen } from "../queries/mensen";
 import { applySyncPlan, getExistingMensaMeals, getMealsBySrcIds } from "./db";
+import { assignDishKeys } from "./dish";
 import getMealData from "./meine-mensa";
 import { planSync } from "./plan";
 import type { DateRange } from "./types";
@@ -13,7 +14,7 @@ export type SyncResult = {
   changedDates: string[];
   /** Gerichte mit neuen/entfernten Ausgaben oder geänderten Daten */
   changedMealIds: string[];
-  /** Gerichtsschlüssel, deren Bewertungen umgehängt wurden (dish-key.ts) */
+  /** Gerichtsschlüssel, deren Bewertungen umgehängt wurden (./dish) */
   changedDishKeys?: string[];
 };
 
@@ -29,10 +30,15 @@ export type SyncStats = {
 };
 
 /**
- * Gleicht den Speiseplan im Zeitraum mit meine-mensa.de ab.
+ * Datenpipeline: gleicht den Speiseplan im Zeitraum mit meine-mensa.de ab
+ * (Hintergrund: docs/datenpipeline.md).
  *
- * Ablauf: API und bestehende Daten lesen (3 Queries), Änderungen im Speicher
- * planen (./plan.ts), dann alles in einer Transaktion schreiben (./db.ts).
+ * 1. Holen      ./meine-mensa.ts  API lesen und in `MealData` umformen
+ * 2. Laden      ./db.ts           bestehende Gerichte und Ausgaben (3 Queries)
+ * 3. Planen     ./plan.ts         Änderungen im Speicher, ohne DB
+ * 4. Zuordnen   ./dish            Gerichtsschlüssel für neue Texte (exakt,
+ *                                 Tippfehler, KI)
+ * 5. Schreiben  ./db.ts           alles in einer Transaktion
  */
 export async function handleSync(
   date: string | DateRange,
@@ -89,8 +95,9 @@ export async function handleSync(
       notify: "immediate",
     });
   }
+  const keyed = await assignDishKeys(plan);
   const { dates, mealIds, dishKeys, newMensen, counts } =
-    await applySyncPlan(plan);
+    await applySyncPlan(keyed);
   if (newMensen > 0) {
     getVisibleMensen.clear();
   }

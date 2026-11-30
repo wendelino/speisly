@@ -7,7 +7,7 @@ const round1 = (value: string | null) =>
   value ? Math.round(Number(value) * 10) / 10 : null;
 
 /**
- * Durchschnittsbewertungen eines Gerichtsschlüssels (src/server/dish-key.ts;
+ * Durchschnittsbewertungen eines Gerichtsschlüssels (src/server/pipeline/dish/key.ts;
  * öffentlich, cachebar).
  */
 export async function getMealRatingStats(

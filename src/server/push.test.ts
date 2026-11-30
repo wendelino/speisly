@@ -4,19 +4,24 @@ import { isPushEndpoint } from "./web-push";
 
 const servings = [
   {
-    mealId: "lasagne",
+    dishKey: "lasagne",
     mealName: "Lasagne",
     mensaId: "wb",
     mensaName: "Weinberg",
   },
   {
-    mealId: "lasagne",
+    dishKey: "lasagne",
     mealName: "Lasagne",
     mensaId: "hs",
     mensaName: "Harzmensa",
   },
-  { mealId: "curry", mealName: "Curry", mensaId: "hs", mensaName: "Harzmensa" },
-  { mealId: "suppe", mealName: "Suppe", mensaId: "wb", mensaName: "Weinberg" },
+  {
+    dishKey: "curry",
+    mealName: "Curry",
+    mensaId: "hs",
+    mensaName: "Harzmensa",
+  },
+  { dishKey: "suppe", mealName: "Suppe", mensaId: "wb", mensaName: "Weinberg" },
 ];
 
 describe("buildNotifications", () => {
@@ -50,6 +55,36 @@ describe("buildNotifications", () => {
     expect(result[1].body).toBe(
       "„Lasagne“ (Weinberg, Harzmensa) und 2 weitere Favoriten"
     );
+  });
+
+  test("matches by dish key: the same soup under two meal IDs counts once", () => {
+    const [n] = buildNotifications(
+      [{ id: "a", favorites: ["tomatensuppe"], mensaIds: [] }],
+      [
+        {
+          dishKey: "tomatensuppe",
+          mealName: "Tagessuppe",
+          mensaId: "wb",
+          mensaName: "Weinberg",
+        },
+        {
+          dishKey: "tomatensuppe",
+          mealName: "Tagessuppe",
+          mensaId: "hs",
+          mensaName: "Harzmensa",
+        },
+        {
+          dishKey: "kuerbissuppe",
+          mealName: "Tagessuppe",
+          mensaId: "tg",
+          mensaName: "Tulpe",
+        },
+      ],
+      "2026-11-14",
+      "Morgen"
+    );
+    expect(n.title).toBe("Morgen gibt’s deinen Favoriten");
+    expect(n.body).toBe("„Tagessuppe“ (Weinberg, Harzmensa)");
   });
 
   test("skips subscribers without matches", () => {

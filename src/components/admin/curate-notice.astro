@@ -1,0 +1,30 @@
+---
+// Rückmeldung nach Trennen/Zusammenlegen (Actions admin.splitDishText,
+// admin.mergeDishKeys; Formular ohne Client-JS, die Seite lädt neu)
+import { actions } from "astro:actions";
+
+const results = [
+  Astro.getActionResult(actions.admin.mergeDishKeys),
+  Astro.getActionResult(actions.admin.splitDishText),
+].filter((result) => result !== undefined);
+const result = results[0];
+const message = !result
+  ? null
+  : result.error
+    ? result.error.message
+    : `Erledigt: ${result.data.changedMealIds.length} Gericht(e), ${result.data.changedDates.length} Tag(e) neu gerendert.`;
+---
+
+{
+  message && (
+    <p
+      class:list={[
+        "mb-5 rounded-2xl p-4 font-semibold text-sm",
+        result?.error ? "bg-rose-soft text-rose" : "bg-mint-soft text-mint",
+      ]}
+      role="status"
+    >
+      {message}
+    </p>
+  )
+}

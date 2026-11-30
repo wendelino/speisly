@@ -1,7 +1,8 @@
 ---
 // Gerichtskarte im Speiseplan – statisches HTML, kein JS.
 // data-meal/-veggie/-vegan/-allergens steuern den CSS-Filter (lib/filters/boot.ts),
-// data-meal-id das Favoriten-Herz (lib/favorites.ts), `order` die Sortierung
+// data-dish-key das Favoriten-Herz (lib/favorites.ts; data-meal-id noch für
+// alte, nicht umgerechnete Favoriten), `order` die Sortierung
 // (meal-list.astro, meal.css).
 // Klassen m-*: src/styles/meal.css. data-vt: Rolle für die View Transition,
 // der Name entsteht erst beim Klick (lib/view-transitions.ts).
@@ -31,6 +32,7 @@ const allergens = allergenGroups(meal.ingredients);
   class="m-card group"
   data-allergens={allergens.length > 0 ? allergens.join(" ") : undefined}
   data-astro-prefetch
+  data-dish-key={meal.dishKey}
   data-meal
   data-meal-id={meal.id}
   data-vegan={meal.flags.isVegan ? "" : undefined}

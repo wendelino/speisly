@@ -1,7 +1,7 @@
 /**
  * Die 14 kennzeichnungspflichtigen Allergene (EU-Verordnung 1169/2011) mit
  * den Buchstabencodes des Studentenwerks Halle. Zutaten liegen als
- * `Code:Bezeichnung` vor (src/server/sync); Untergruppen tragen eine Ziffer
+ * `Code:Bezeichnung` vor (src/server/pipeline); Untergruppen tragen eine Ziffer
  * hinter dem Buchstaben (A1 Weizengluten, G3 Walnuss, …) und zählen zur
  * Gruppe des Buchstabens. Zahlen-Codes (45 Schwein, 52 vegan, …) sind
  * keine Allergene.

@@ -41,3 +41,20 @@ export const reportReason = pgEnum("report_reason", [
   "spam",
   "other",
 ]);
+
+/**
+ * Wie ein Text zu seinem Gerichtsschlüssel kam (`dish_text.source`,
+ * src/server/pipeline/dish/match.ts)
+ */
+export const dishTextSource = pgEnum("dish_text_source", [
+  /** aus den Ausgaben vor Einführung von `dish_text` (Migration 0020) */
+  "bestand",
+  /** passte zu keinem bekannten Text: neuer Schlüssel */
+  "neu",
+  /** Tippfehler eines bekannten Texts: dessen Schlüssel */
+  "tippfehler",
+  /** im Graubereich von der KI als gleich erkannt */
+  "ki",
+  /** im Admin getrennt oder zusammengelegt (pipeline/dish/curate.ts) */
+  "admin",
+]);

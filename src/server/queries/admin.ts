@@ -30,8 +30,8 @@ import {
   MEAL_SRC_ID_MAPPINGS,
   type MeineMensaFoodPlanItem,
   type MeineMensaResponse,
-} from "../sync/types";
-import { normalizeSrcId } from "../sync/utils";
+} from "../pipeline/types";
+import { normalizeSrcId } from "../pipeline/utils";
 
 /** Abfragen für den Admin-Bereich (src/pages/admin), nie gecacht */
 
