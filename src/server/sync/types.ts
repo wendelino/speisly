@@ -60,6 +60,8 @@ export type MensaMealRecord = {
   date: Date;
   name: string;
   subtitle: string;
+  /** Gerichtsschlüssel (src/server/dish-key.ts) */
+  dishKey: string;
   ingredients: string[];
   extras: string[];
 };

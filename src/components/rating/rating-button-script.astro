@@ -49,6 +49,7 @@
   if (button) {
     const mealId = button.dataset.mealId as string;
     const mensaMealId = button.dataset.mensaMealId as string;
+    const dishKey = button.dataset.dishKey as string;
 
     // Eigene Bewertung (nur mit Consent); der Dialog wird erst danach vorab
     // gerendert, weil das Formular `existing` beim ersten Rendern übernimmt
@@ -56,7 +57,7 @@
     if (readConsent() === "accepted") {
       setUi("loading");
       existingLoaded = actions.rating
-        .mine({ mealId })
+        .mine({ dishKey })
         .then(({ data }) => {
           existing = data ?? null;
           setUi(existing ? "existing" : "new");
@@ -67,6 +68,7 @@
     const props = (): RatingDialogProps => ({
       mealId,
       mensaMealId,
+      dishKey,
       existing,
       onChange: (next) => {
         existing = next;

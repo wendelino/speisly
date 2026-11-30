@@ -3,6 +3,7 @@ import { toIsoDay } from "@/lib/dates";
 import {
   meal,
   mealChange,
+  mealRating,
   mensa,
   mensaMeal,
   servingRemoval,
@@ -45,6 +46,7 @@ export function getExistingMensaMeals({
       date: mensaMeal.date,
       name: mensaMeal.name,
       subtitle: mensaMeal.subtitle,
+      dishKey: mensaMeal.dishKey,
       ingredients: mensaMeal.ingredients,
       extras: mensaMeal.extras,
     })
@@ -142,17 +144,85 @@ async function updateMeals(
 function updateServings(tx: Tx, changes: ServingChange[]) {
   const rows = changes.map(
     ({ servingId, values: v }) =>
-      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${JSON.stringify(v.ingredients)}::jsonb, ${JSON.stringify(v.extras)}::jsonb)`
+      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${v.dishKey}, ${JSON.stringify(v.ingredients)}::jsonb, ${JSON.stringify(v.extras)}::jsonb)`
   );
   return tx.execute(sql`
     update ${mensaMeal} set
-      name = v.name, subtitle = v.subtitle,
+      name = v.name, subtitle = v.subtitle, dish_key = v.dish_key,
       ingredients = array(select jsonb_array_elements_text(v.ingredients)),
       extras = array(select jsonb_array_elements_text(v.extras)),
       updated_at = now()
     from (values ${sql.join(rows, sql`, `)})
-      as v(id, name, subtitle, ingredients, extras)
+      as v(id, name, subtitle, dish_key, ingredients, extras)
     where ${mensaMeal.id} = v.id`);
+}
+
+/**
+ * Bewertungen folgen dem korrigierten Text ihrer Ausgabe (Text und
+ * Gerichtsschlüssel). Je Nutzer und Schlüssel gibt es eine Bewertung: Hat der
+ * Nutzer den neuen Schlüssel schon (oder ziehen zwei seiner Bewertungen
+ * dorthin), behält die übrige ihren alten Schlüssel. Gibt die Schlüssel
+ * zurück, deren Bewertungen sich dadurch geändert haben (alt und neu).
+ */
+function followBatch(tx: Tx, batch: ServingChange[]) {
+  const rows = batch.map(
+    ({ servingId, values: v }) =>
+      sql`(${servingId}, ${v.name}, ${v.subtitle}, ${v.dishKey})`
+  );
+  return tx.execute(sql`
+    with v(id, name, subtitle, dish_key) as (values ${sql.join(rows, sql`, `)}),
+    cand as (
+      select r.id, r.user_id, r.dish_key as prev, v.name, v.subtitle, v.dish_key as next,
+             row_number() over (
+               partition by r.user_id, v.dish_key
+               order by (r.dish_key = v.dish_key) desc, r.updated_at desc, r.id
+             ) as n
+        from ${mealRating} r join v on r.mensa_meal_id = v.id
+    )
+    update ${mealRating} as r set
+      rated_name = c.name, rated_subtitle = c.subtitle,
+      dish_key = case
+        when c.n = 1 and not exists (
+          select 1 from ${mealRating} o
+           where o.user_id = c.user_id and o.dish_key = c.next
+             and o.id not in (select id from cand)
+        ) then c.next
+        else c.prev end
+    from cand c
+    where r.id = c.id
+    returning c.prev as prev, r.dish_key as next`);
+}
+
+async function followServingText(
+  tx: Tx,
+  changes: ServingChange[]
+): Promise<Set<string>> {
+  const keys = new Set<string>();
+  const textChanges = changes.filter(
+    (c) =>
+      c.prevDishKey !== c.values.dishKey ||
+      c.logs.some((log) => log.field === "name" || log.field === "subtitle")
+  );
+  for (const batch of chunks(textChanges)) {
+    try {
+      // Savepoint: scheitert das, bleiben die Bewertungen beim alten Text,
+      // der Sync selbst läuft weiter
+      const result = await tx.transaction((sp) => followBatch(sp, batch));
+      for (const row of result.rows as { prev: string; next: string }[]) {
+        if (row.prev !== row.next) {
+          keys.add(row.prev);
+          keys.add(row.next);
+        }
+      }
+    } catch (error) {
+      logError({
+        message: "Error moving ratings to corrected serving text",
+        ctx: { servingIds: batch.map((c) => c.servingId), error },
+        source: "sync",
+      });
+    }
+  }
+  return keys;
 }
 
 /**
@@ -258,6 +328,8 @@ function changeRows(
 export type ApplyResult = {
   dates: Set<string>;
   mealIds: Set<string>;
+  /** Gerichtsschlüssel, deren Bewertungen der Sync umgehängt hat */
+  dishKeys: Set<string>;
   newMensen: number;
   /** tatsächlich geschrieben (ohne übersprungene Gerichte und Konflikte) */
   counts: {
@@ -324,10 +396,11 @@ export function applySyncPlan(plan: SyncPlan): Promise<ApplyResult> {
       }
     }
 
-    // Zutaten/Extras bestehender Ausgaben
+    // Text, Zutaten und Extras bestehender Ausgaben
     for (const batch of chunks(plan.servingChanges)) {
       await updateServings(tx, batch);
     }
+    const dishKeys = await followServingText(tx, plan.servingChanges);
     for (const change of plan.servingChanges) {
       changeLog.push(
         ...changeRows(change.mealId, change.logs, syncRunId, change.servingId)
@@ -378,6 +451,7 @@ export function applySyncPlan(plan: SyncPlan): Promise<ApplyResult> {
     return {
       dates,
       mealIds,
+      dishKeys,
       newMensen: plan.newMensen.length,
       counts: {
         newMeals: inserted.size,

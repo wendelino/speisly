@@ -43,6 +43,8 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 - [x] Fehlerquellen: Sync-Läufe `failed`/`partial`, `error_log`, Telegram- und Admin-Push-Meldungen (Verdacht: Konflikte auf `meal_unique`, bestätigt)
 - [x] Vorschlag für die Identität eines Gerichts: `src_id` bleibt, Name/Untertitel je Ausgabe, `meal_unique` entfällt
 - [x] Entscheidung: Migration mit Rekonstruktion (exakt ab 28.10. aus `api_response`, davor aus `meal_change`), Sync und Tests angepasst; nur Studierendenpreis 0 verwirft ein Gericht, fehlende Preise als „–“; hängende Sync-Läufe beim Start abgeschlossen; Tests räumen `error_log`/`api_response` auf
+- [x] Bewertungen am Gerichtsschlüssel statt an der Quell-ID (Gericht + Name, bei Sammelnamen wie Tagessuppe Name + Untertitel über alle IDs), Migration `0018_dish_key`
+- [ ] Offen: Favoriten (und Push „Favorit morgen“) ebenfalls auf den Gerichtsschlüssel umstellen
 
 ## 4 – Mehrsprachigkeit
 

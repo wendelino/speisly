@@ -131,14 +131,14 @@ describe.skipIf(!hasDb)("queries (integration)", () => {
 
   describe("getMealRatingStats", () => {
     test("matches a direct aggregate", async () => {
-      const { meal_id: ratedMeal, n } = await one<{
-        meal_id: string;
+      const { dish_key: ratedKey, n } = await one<{
+        dish_key: string;
         n: string;
       }>(
-        sql`select meal_id, count(*) as n from meal_rating group by meal_id
-             order by count(*) desc, meal_id limit 1`
+        sql`select dish_key, count(*) as n from meal_rating group by dish_key
+             order by count(*) desc, dish_key limit 1`
       );
-      const stats = await getMealRatingStats(ratedMeal);
+      const stats = await getMealRatingStats(ratedKey);
       expect(stats.ratingCount).toBe(Number(n));
       expect(stats.avgRating.value).toBeGreaterThanOrEqual(1);
       expect(stats.avgRating.value).toBeLessThanOrEqual(5);
@@ -161,15 +161,15 @@ describe.skipIf(!hasDb)("queries (integration)", () => {
     test("returns only approved comments", async () => {
       const rows = (
         await db.execute(
-          sql`select meal_id from meal_rating where comment_status <> 'approved' limit 1`
+          sql`select dish_key from meal_rating where comment_status <> 'approved' limit 1`
         )
-      ).rows as { meal_id: string }[];
-      for (const { meal_id } of rows) {
-        const comments = await getApprovedComments(meal_id);
+      ).rows as { dish_key: string }[];
+      for (const { dish_key } of rows) {
+        const comments = await getApprovedComments(dish_key);
         const approved = (
           await db.execute(
             sql`select count(*)::int as n from meal_rating
-                where meal_id = ${meal_id} and comment_status = 'approved'`
+                where dish_key = ${dish_key} and comment_status = 'approved'`
           )
         ).rows[0] as { n: number };
         expect(comments.length).toBe(Math.min(approved.n, 20));

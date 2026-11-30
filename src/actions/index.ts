@@ -111,12 +111,15 @@ export const server = {
     }),
   },
   rating: {
-    /** Eigene Bewertung (für Button-Beschriftung und Vorbelegung des Dialogs) */
+    /**
+     * Eigene Bewertung zum Gerichtsschlüssel der gezeigten Ausgabe (für
+     * Button-Beschriftung und Vorbelegung des Dialogs)
+     */
     mine: defineAction({
-      input: z.object({ mealId: id }),
-      handler: async ({ mealId }, context) => {
+      input: z.object({ dishKey: id }),
+      handler: async ({ dishKey }, context) => {
         const userId = await getUserId(context);
-        return userId ? await getUserRating(userId, mealId) : null;
+        return userId ? await getUserRating(userId, dishKey) : null;
       },
     }),
 
@@ -138,9 +141,16 @@ export const server = {
           if (!withinLimit("rating", context)) {
             return { success: false, message: RATE_LIMIT_MESSAGE };
           }
-          // Die Ausgabe muss zum Gericht gehören
+          // Die Ausgabe muss zum Gericht gehören; ihr Text und Schlüssel
+          // kommen aus der DB, nie vom Client
           const [serving] = await db
-            .select({ mensaId: mensaMeal.mensaId, date: mensaMeal.date })
+            .select({
+              mensaId: mensaMeal.mensaId,
+              date: mensaMeal.date,
+              name: mensaMeal.name,
+              subtitle: mensaMeal.subtitle,
+              dishKey: mensaMeal.dishKey,
+            })
             .from(mensaMeal)
             .where(
               and(
@@ -171,7 +181,7 @@ export const server = {
               ...heldComment,
             });
           }
-          await invalidateTags(context.cache, [TAG.ratings(input.mealId)], {
+          await invalidateTags(context.cache, [TAG.ratings(serving.dishKey)], {
             settle: true,
           });
           return {
@@ -197,9 +207,10 @@ export const server = {
       },
     }),
 
+    /** per Gerichtsschlüssel (Detailseite) oder Bewertungs-ID (Meine Daten) */
     delete: defineAction({
-      input: z.object({ mealId: id }),
-      handler: async ({ mealId }, context): Promise<RatingResult> => {
+      input: z.union([z.object({ ratingId: id }), z.object({ dishKey: id })]),
+      handler: async (input, context): Promise<RatingResult> => {
         try {
           if (!hasConsent(context.cookies)) {
             return { success: false, message: NO_CONSENT };
@@ -211,20 +222,21 @@ export const server = {
           if (!userId) {
             return { success: false, message: "Keine Bewertung gefunden" };
           }
-          if (!(await deleteUserRating(userId, mealId))) {
+          const dishKey = await deleteUserRating(userId, input);
+          if (!dishKey) {
             return {
               success: false,
               message: "Fehler beim Löschen der Bewertung",
             };
           }
-          await invalidateTags(context.cache, [TAG.ratings(mealId)], {
+          await invalidateTags(context.cache, [TAG.ratings(dishKey)], {
             settle: true,
           });
           return { success: true, message: "Bewertung gelöscht" };
         } catch (error) {
           logError({
             message: "Error deleting rating",
-            ctx: { mealId, error },
+            ctx: { input, error },
             source: "ratings",
             notify: false,
           });
@@ -237,13 +249,16 @@ export const server = {
     }),
   },
   comments: {
-    /** Eigene Likes und eigener Kommentar eines Gerichts (Zustand der Herzen) */
+    /**
+     * Eigene Likes und eigener Kommentar zu einem Gerichtsschlüssel (Zustand
+     * der Herzen)
+     */
     mine: defineAction({
-      input: z.object({ mealId: id }),
-      handler: async ({ mealId }, context) => {
+      input: z.object({ dishKey: id }),
+      handler: async ({ dishKey }, context) => {
         const userId = await getUserId(context);
         return userId
-          ? await getOwnCommentState(userId, mealId)
+          ? await getOwnCommentState(userId, dishKey)
           : { liked: [], own: null };
       },
     }),
@@ -275,7 +290,7 @@ export const server = {
                   : "Kommentar nicht gefunden",
             };
           }
-          await invalidateTags(context.cache, [TAG.comments(result.mealId)], {
+          await invalidateTags(context.cache, [TAG.comments(result.dishKey)], {
             settle: true,
           });
           return { success: true, likes: result.likes };

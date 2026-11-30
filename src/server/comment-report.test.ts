@@ -1,8 +1,18 @@
-import { afterAll, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  describe,
+  expect,
+  mock,
+  setDefaultTimeout,
+  test,
+} from "bun:test";
 import type { APIContext } from "astro";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { commentReport, mealRating, user } from "@/lib/db/schema/schema";
 import { db } from "./db";
+
+// mehrere Queries je Test; gegen eine entfernte DB reichen die 5 s von bun nicht
+setDefaultTimeout(60_000);
 
 // keine echten Benachrichtigungen (Telegram/Push)
 const notified: unknown[] = [];
@@ -37,9 +47,15 @@ describe.skipIf(!process.env.DATABASE_URL)(
     test("report hides, decision resolves, new report hides again", async () => {
       const serving = (
         await db.execute(
-          sql`select meal_id, mensa_id, date from mensa_meal order by id limit 1`
+          sql`select meal_id, mensa_id, date, name, dish_key from mensa_meal order by id limit 1`
         )
-      ).rows[0] as { meal_id: string; mensa_id: string; date: Date };
+      ).rows[0] as {
+        meal_id: string;
+        mensa_id: string;
+        date: Date;
+        name: string;
+        dish_key: string;
+      };
       await db
         .insert(user)
         .values({ id: userId, ipHash: "" })
@@ -49,6 +65,8 @@ describe.skipIf(!process.env.DATABASE_URL)(
         mealId: serving.meal_id,
         mensaId: serving.mensa_id,
         servingDate: new Date(serving.date),
+        ratedName: serving.name,
+        dishKey: serving.dish_key,
         userId,
         value: 1,
         comment: "fieser Kommentar",
@@ -85,9 +103,14 @@ describe.skipIf(!process.env.DATABASE_URL)(
           reason: "hate",
           note: "  beleidigend  ",
         })
-      ).toEqual({ ok: true, mealId: serving.meal_id, hidden: true });
+      ).toEqual({
+        ok: true,
+        mealId: serving.meal_id,
+        dishKey: serving.dish_key,
+        hidden: true,
+      });
       expect(await status()).toEqual({ status: "pending", at: null });
-      expect(invalidated.at(-1)).toEqual([`comments:${serving.meal_id}`]);
+      expect(invalidated.at(-1)).toEqual([`comments:${serving.dish_key}`]);
       expect(notified).toHaveLength(1);
       expect(notified[0]).toMatchObject({
         reason: "hate",

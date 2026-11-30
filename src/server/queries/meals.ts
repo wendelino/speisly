@@ -7,25 +7,25 @@ import { logError } from "../log";
 
 function selectMealsOfDay(isoDay: string) {
   const day = toUtcDate(isoDay);
-  // Durchschnittsbewertung je Gericht (für Anzeige und Sortierung), nur für
-  // die Gerichte dieses Tages
+  // Durchschnittsbewertung je Gerichtsschlüssel (für Anzeige und
+  // Sortierung), nur für die Ausgaben dieses Tages
   const ratings = db
     .select({
-      mealId: mealRating.mealId,
+      dishKey: mealRating.dishKey,
       avg: sql<string>`avg(${mealRating.value})`.as("rating_avg"),
       count: sql<number>`count(*)::int`.as("rating_count"),
     })
     .from(mealRating)
     .where(
       inArray(
-        mealRating.mealId,
+        mealRating.dishKey,
         db
-          .select({ id: mensaMeal.mealId })
+          .select({ key: mensaMeal.dishKey })
           .from(mensaMeal)
           .where(eq(mensaMeal.date, day))
       )
     )
-    .groupBy(mealRating.mealId)
+    .groupBy(mealRating.dishKey)
     .as("ratings");
   return db
     .select({
@@ -43,13 +43,14 @@ function selectMealsOfDay(isoDay: string) {
       priceWork: meal.priceWork,
       priceGuest: meal.priceGuest,
       mensaMealId: mensaMeal.id,
+      dishKey: mensaMeal.dishKey,
       ratingAvg: ratings.avg,
       ratingCount: ratings.count,
     })
     .from(mensaMeal)
     .innerJoin(mensa, eq(mensaMeal.mensaId, mensa.id))
     .innerJoin(meal, eq(mensaMeal.mealId, meal.id))
-    .leftJoin(ratings, eq(ratings.mealId, meal.id))
+    .leftJoin(ratings, eq(ratings.dishKey, mensaMeal.dishKey))
     .where(eq(mensaMeal.date, day))
     .orderBy(asc(mensa.name), asc(mensaMeal.name));
 }

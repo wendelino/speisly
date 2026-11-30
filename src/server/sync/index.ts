@@ -13,6 +13,8 @@ export type SyncResult = {
   changedDates: string[];
   /** Gerichte mit neuen/entfernten Ausgaben oder geänderten Daten */
   changedMealIds: string[];
+  /** Gerichtsschlüssel, deren Bewertungen umgehängt wurden (dish-key.ts) */
+  changedDishKeys?: string[];
 };
 
 /** Zahlen eines Daten-Syncs für das Protokoll (src/server/sync-runs.ts) */
@@ -87,7 +89,8 @@ export async function handleSync(
       notify: "immediate",
     });
   }
-  const { dates, mealIds, newMensen, counts } = await applySyncPlan(plan);
+  const { dates, mealIds, dishKeys, newMensen, counts } =
+    await applySyncPlan(plan);
   if (newMensen > 0) {
     getVisibleMensen.clear();
   }
@@ -102,6 +105,7 @@ export async function handleSync(
   return {
     changedDates: [...dates].sort(),
     changedMealIds: [...mealIds].sort(),
+    changedDishKeys: [...dishKeys].sort(),
     stats: {
       ...counts,
       keptServings: plan.keptServings.length,

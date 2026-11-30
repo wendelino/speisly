@@ -14,6 +14,8 @@ declare type MealFlags = {
 declare type Meal = {
   id: string;
   mensaMealId: string;
+  /** Gerichtsschlüssel der Ausgabe: welche Bewertungen dazugehören */
+  dishKey: string;
   name: string;
   subtitle: string;
   imgPath: string | null;
@@ -23,7 +25,7 @@ declare type Meal = {
   priceWork: number;
   priceGuest: number;
   flags: MealFlags;
-  /** Durchschnitt aller Bewertungen des Gerichts (null: noch keine) */
+  /** Durchschnitt der Bewertungen zum Gerichtsschlüssel (null: noch keine) */
   rating?: { value: number; count: number } | null;
 };
 
@@ -52,6 +54,11 @@ declare type MealComment = {
   value: number;
   comment: string;
   updatedAt: Date;
+  /** Text, Tag und Mensa der bewerteten Ausgabe */
+  ratedName: string;
+  ratedSubtitle: string;
+  servingDate: Date;
+  mensaName: string | null;
   /** Anzahl „Gefällt mir“ */
   likes: number;
 };

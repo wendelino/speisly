@@ -44,6 +44,7 @@ export async function findMeal(
         ingredients: mensaMeal.ingredients,
         extras: mensaMeal.extras,
         mensaMealId: mensaMeal.id,
+        dishKey: mensaMeal.dishKey,
         date: mensaMeal.date,
         mensaName: mensa.name,
       })

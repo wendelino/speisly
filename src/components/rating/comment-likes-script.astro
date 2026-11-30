@@ -14,7 +14,8 @@
 
   const container = () =>
     document.querySelector<HTMLElement>('[data-rating-summary="comments"]');
-  const mealId = container()?.dataset.mealId;
+  /** Gerichtsschlüssel der gezeigten Ausgabe: deren Kommentare */
+  const dishKey = container()?.dataset.dishKey;
 
   const liked = new Set<string>();
   /** Kommentare, deren Like gerade gesendet wird (gegen Doppelklicks) */
@@ -52,11 +53,11 @@
   }
 
   function loadState(): Promise<void> {
-    if (!mealId) {
+    if (!dishKey) {
       return Promise.resolve();
     }
     loaded ??= actions.comments
-      .mine({ mealId })
+      .mine({ dishKey })
       .then(({ data }) => {
         liked.clear();
         for (const id of data?.liked ?? []) {
@@ -140,7 +141,7 @@
     }
   }
 
-  if (mealId) {
+  if (dishKey) {
     document.addEventListener("click", (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
         "[data-like]"

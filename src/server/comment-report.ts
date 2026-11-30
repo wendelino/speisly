@@ -23,7 +23,7 @@ import { db } from "./db";
  */
 
 export type ReportResult =
-  | { ok: true; mealId: string; hidden: boolean }
+  | { ok: true; mealId: string; dishKey: string; hidden: boolean }
   | { ok: false; reason: "not-found" };
 
 export async function reportComment(
@@ -33,6 +33,7 @@ export async function reportComment(
   const [rating] = await db
     .select({
       mealId: mealRating.mealId,
+      dishKey: mealRating.dishKey,
       comment: mealRating.comment,
       status: mealRating.commentStatus,
       stars: mealRating.value,
@@ -45,7 +46,12 @@ export async function reportComment(
     return { ok: false, reason: "not-found" };
   }
   if (rating.status === "rejected") {
-    return { ok: true, mealId: rating.mealId, hidden: true };
+    return {
+      ok: true,
+      mealId: rating.mealId,
+      dishKey: rating.dishKey,
+      hidden: true,
+    };
   }
 
   const note = input.note?.trim() || null;
@@ -69,7 +75,7 @@ export async function reportComment(
     }
   });
   if (rating.status === "approved") {
-    await invalidateTags(cache, [TAG.comments(rating.mealId)], {
+    await invalidateTags(cache, [TAG.comments(rating.dishKey)], {
       settle: true,
     });
   }
@@ -82,5 +88,10 @@ export async function reportComment(
     reason: input.reason,
     note,
   });
-  return { ok: true, mealId: rating.mealId, hidden: true };
+  return {
+    ok: true,
+    mealId: rating.mealId,
+    dishKey: rating.dishKey,
+    hidden: true,
+  };
 }

@@ -1,5 +1,5 @@
 import type { APIContext } from "astro";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { meal, mealRating } from "@/lib/db/schema/schema";
 import { REPORT_REASONS, type ReportReason } from "@/lib/report-reasons";
 import { notifyAdmins } from "./admin-notify";
@@ -94,9 +94,13 @@ async function send({
   heading: string;
   detail: string;
 }): Promise<void> {
+  // Text der bewerteten Ausgabe, sonst der des Gerichts
   const [row] = await db
-    .select({ name: meal.name })
+    .select({
+      name: sql<string>`coalesce(${mealRating.ratedName}, ${meal.name})`,
+    })
     .from(meal)
+    .leftJoin(mealRating, eq(mealRating.id, ratingId))
     .where(eq(meal.id, mealId))
     .limit(1);
   const [approve, reject] = await Promise.all([
@@ -121,12 +125,12 @@ export async function moderateComment(
   ratingId: string,
   status: CommentStatus
 ): Promise<boolean> {
-  const mealId = await setCommentStatus(ratingId, status);
+  const dishKey = await setCommentStatus(ratingId, status);
   // Detailseite zeigt freigegebene Kommentare (das OG-Bild nicht)
-  if (mealId) {
-    await invalidateTags(cache, [TAG.comments(mealId)], { settle: true });
+  if (dishKey) {
+    await invalidateTags(cache, [TAG.comments(dishKey)], { settle: true });
   }
-  return mealId !== null;
+  return dishKey !== null;
 }
 
 export type ModerateByTokenResult =

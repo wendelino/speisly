@@ -25,13 +25,12 @@ export const prerender = false;
 
 export const GET: APIRoute = async ({ params, url, cache }) => {
   const mealId = params.mealId ?? "";
-  const [meal, stats] = await Promise.all([
-    findMeal(mealId),
-    getMealRatingStats(mealId),
-  ]);
+  const meal = await findMeal(mealId);
   if (!meal) {
     return new Response(null, { status: 404 });
   }
+  // Bewertungen zum Schlüssel der neuesten Ausgabe
+  const stats = await getMealRatingStats(meal.dishKey);
 
   const data = mealOgData(meal, stats);
   if (url.searchParams.get("v") !== mealOgVersion(data)) {
@@ -57,7 +56,7 @@ export const GET: APIRoute = async ({ params, url, cache }) => {
     return new Response(null, { status: 500 });
   }
 
-  cache.set(ogPolicy(meal.id));
+  cache.set(ogPolicy(meal.id, meal.dishKey));
   // Body als ReadableStream, nicht als Uint8Array/Blob/ArrayBuffer: unter
   // Bun (1.4.2) kommt der Body sonst beim Cache-MISS leer an (der Memory
   // Cache klont die Response, der Client-Zweig liefert dann sofort `done`).

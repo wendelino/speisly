@@ -20,6 +20,7 @@ import {
   mensaMeal,
   user,
 } from "../../src/lib/db/schema/schema";
+import { dishKey } from "../../src/server/dish-key";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -214,6 +215,11 @@ async function main() {
             date,
             name: candidate.name,
             subtitle: candidate.subtitle,
+            dishKey: dishKey({
+              mealId: candidate.id,
+              name: candidate.name,
+              subtitle: candidate.subtitle,
+            }),
             ingredients: candidate.ingredients,
             extras: rand() < 0.3 ? ["Tagesangebot"] : [],
           });
@@ -243,7 +249,8 @@ async function main() {
   while (ratingRows.length < RATINGS) {
     const serving = pick(pastServings);
     const u = pick(userRows);
-    const key = `${serving.mealId}:${u.id}`;
+    // eine Bewertung je Nutzer und Gerichtsschlüssel (wie der Unique-Index)
+    const key = `${serving.dishKey}:${u.id}`;
     if (ratingKeys.has(key)) {
       continue;
     }
@@ -255,6 +262,9 @@ async function main() {
       mensaMealId: serving.id,
       mensaId: serving.mensaId as string,
       servingDate: serving.date as Date,
+      ratedName: serving.name,
+      ratedSubtitle: serving.subtitle,
+      dishKey: serving.dishKey,
       userId: u.id,
       value: stars(),
       value_price: rand() < 0.7 ? stars() : null,

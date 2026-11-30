@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { dishKey } from "../dish-key";
 import { MASS_REMOVAL_MIN, planSync } from "./plan";
 import type { MealData, MensaMealRecord } from "./types";
 
@@ -62,6 +63,7 @@ function serving(mealId: string, date: string, id = `s-${date}`) {
     date: new Date(date),
     name: "Gericht 1",
     subtitle: "",
+    dishKey: dishKey({ mealId, name: "Gericht 1", subtitle: "" }),
     ingredients: ["A:Gluten"],
     extras: [],
   } satisfies MensaMealRecord;
@@ -109,9 +111,19 @@ describe("planSync", () => {
         values: {
           name: "Gericht 1",
           subtitle: "",
+          dishKey: dishKey({
+            mealId: "meal-1",
+            name: "Gericht 1",
+            subtitle: "",
+          }),
           ingredients: ["G:Milch", "A:Gluten"],
           extras: ["Salat"],
         },
+        prevDishKey: dishKey({
+          mealId: "meal-1",
+          name: "Gericht 1",
+          subtitle: "",
+        }),
         logs: [
           {
             field: "ingredients",
@@ -313,6 +325,77 @@ describe("planSync", () => {
     ]);
   });
 
+  test("dish key: a new name is a new key, a new side dish is not", () => {
+    const keyOf = (dish: string, side: string) =>
+      planSync({
+        ...base,
+        data: [mealData("1", {}, [{ date: "2026-11-02", dish, side }])],
+        existingMeals: [EXISTING],
+        existingServings: [],
+      }).newServings[0].dishKey;
+    expect(keyOf("Spaghetti Napoli", "mit Parmesan")).toBe(
+      keyOf("Spaghetti Napoli", "ohne Käse")
+    );
+    // Schreibweise und Marker zählen nicht
+    expect(keyOf("Riesen-Currywurst [15]", "")).toBe(
+      keyOf("riesen currywurst", "")
+    );
+    expect(keyOf("Spaghetti Napoli", "")).not.toBe(keyOf("Tomatensuppe", ""));
+  });
+
+  test("dish key of a generic name: the soup counts, not the source id", () => {
+    const soup = (srcId: string, mealId: string, side: string) =>
+      planSync({
+        ...base,
+        data: [
+          mealData(srcId, { name: "Tagessuppe" }, [
+            { date: "2026-11-02", side },
+          ]),
+        ],
+        existingMeals: [{ ...EXISTING, id: mealId, srcId, name: "Tagessuppe" }],
+        existingServings: [],
+      }).newServings[0].dishKey;
+    expect(soup("1610", "meal-a", "Zucchini-Creme-Suppe")).toBe(
+      soup("1737", "meal-b", "Zucchini-Creme-Suppe")
+    );
+    expect(soup("1610", "meal-a", "Zucchini-Creme-Suppe")).not.toBe(
+      soup("1610", "meal-a", "Linsensuppe")
+    );
+    // ohne Untertitel wie ein normales Gericht (an die Quell-ID gebunden)
+    expect(soup("1610", "meal-a", "")).not.toBe(soup("1737", "meal-b", ""));
+  });
+
+  test("changed text moves the serving to a new dish key", () => {
+    const plan = planSync({
+      ...base,
+      data: [
+        mealData("1", {}, [{ date: "2026-11-02", dish: "Schweinegulasch" }]),
+      ],
+      existingMeals: [EXISTING],
+      existingServings: [serving("meal-1", "2026-11-02")],
+    });
+    expect(plan.servingChanges[0].prevDishKey).toBe(
+      serving("meal-1", "2026-11-02").dishKey
+    );
+    expect(plan.servingChanges[0].values.dishKey).toBe(
+      dishKey({ mealId: "meal-1", name: "Schweinegulasch", subtitle: "" })
+    );
+  });
+
+  test("a stale dish key is corrected even if the text is unchanged", () => {
+    const plan = planSync({
+      ...base,
+      data: [mealData("1")],
+      existingMeals: [EXISTING],
+      existingServings: [
+        { ...serving("meal-1", "2026-11-02"), dishKey: "old-rule" },
+      ],
+    });
+    expect(plan.servingChanges).toMatchObject([
+      { prevDishKey: "old-rule", logs: [] },
+    ]);
+  });
+
   test("a serving without a name keeps its text (or the meal's)", () => {
     const plan = planSync({
       ...base,
@@ -324,7 +407,15 @@ describe("planSync", () => {
       ],
       existingMeals: [{ ...EXISTING, name: "Gulasch", subtitle: "mit Klößen" }],
       existingServings: [
-        { ...serving("meal-1", "2026-11-02"), name: "Rindergulasch" },
+        {
+          ...serving("meal-1", "2026-11-02"),
+          name: "Rindergulasch",
+          dishKey: dishKey({
+            mealId: "meal-1",
+            name: "Rindergulasch",
+            subtitle: "",
+          }),
+        },
       ],
     });
     expect(plan.servingChanges).toEqual([]);

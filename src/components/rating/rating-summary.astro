@@ -10,12 +10,14 @@
 import Icon from "@/components/icons/icon.astro";
 import Meter from "@/components/ui/meter.astro";
 import Stars from "@/components/ui/stars.astro";
-import { TIME_ZONE } from "@/lib/dates";
+import { TIME_ZONE, toIsoDay } from "@/lib/dates";
 import { formatDay, formatDecimal } from "@/lib/format";
 import RatingButton from "./rating-button.astro";
 
 type Props = {
   mealId: string;
+  /** Gerichtsschlüssel der gezeigten Ausgabe (src/server/dish-key.ts) */
+  dishKey: string;
   stats: MealRatingStats;
   /** Bewertungen nach Mensa und Ausgabe (getRatingBreakdown) */
   breakdown?: MealRatingBreakdown;
@@ -25,7 +27,17 @@ type Props = {
   mensaMealId?: string;
 };
 
-const { mealId, stats, breakdown, comments = [], mensaMealId } = Astro.props;
+const { mealId, dishKey, stats, breakdown, comments = [], mensaMealId } =
+  Astro.props;
+/** Wofür der Kommentar abgegeben wurde, z. B. „Spaghetti Napoli · 10.11. · Harzmensa“ */
+const ratedFor = (entry: MealComment) =>
+  [
+    `${entry.ratedName} ${entry.ratedSubtitle}`.trim(),
+    formatDay(toIsoDay(entry.servingDate), "d.M.yy"),
+    entry.mensaName,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 const commentDate = (value: Date) =>
   value.toLocaleDateString("de-DE", {
     timeZone: TIME_ZONE,
@@ -151,8 +163,8 @@ const breakdownHint = [
       )
     }
   </div>
-  {mensaMealId && <RatingButton class="mt-5" mealId={mealId} mensaMealId={mensaMealId} />}
-  <div data-meal-id={mealId} data-rating-summary="comments">
+  {mensaMealId && <RatingButton class="mt-5" dishKey={dishKey} mealId={mealId} mensaMealId={mensaMealId} />}
+  <div data-dish-key={dishKey} data-rating-summary="comments">
     {comments.length > 0 && (
       <section aria-labelledby="rating-comments" class="mt-6 border-border/70 border-t pt-5">
         <h3 class="mb-3 font-display font-semibold" id="rating-comments">
@@ -169,6 +181,7 @@ const breakdownHint = [
                 </time>
               </div>
               <p class="whitespace-pre-line break-words text-sm leading-relaxed">{entry.comment}</p>
+              <p class="mt-1.5 text-muted-foreground text-xs">{ratedFor(entry)}</p>
               <div class="mt-2 flex items-center justify-between gap-2">
                 <button
                   aria-haspopup="dialog"

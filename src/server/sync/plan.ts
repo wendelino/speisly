@@ -1,6 +1,7 @@
 import { toIsoDay } from "@/lib/dates";
 import type { meal } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
+import { dishKey } from "../dish-key";
 import type {
   MealData,
   MealFieldChange,
@@ -54,7 +55,7 @@ type MealUpdateValues = Omit<MealValues, "name" | "subtitle">;
 
 type ServingValues = Pick<
   MensaMealRecord,
-  "name" | "subtitle" | "ingredients" | "extras"
+  "name" | "subtitle" | "dishKey" | "ingredients" | "extras"
 >;
 
 export type NewMeal = MealValues & {
@@ -80,6 +81,8 @@ export type ServingChange = {
   date: string;
   /** vollständiger neuer Stand (für das Batch-Update) */
   values: ServingValues;
+  /** Schlüssel vorher; weicht er ab, ziehen die Bewertungen der Ausgabe mit */
+  prevDishKey: string;
   logs: MealFieldChange[];
 };
 
@@ -187,7 +190,8 @@ function sameItems(a: string[], b: string[]): boolean {
 
 /**
  * Text, Zutaten und Extras einer bestehenden Ausgabe gegen die API, null wenn
- * gleich
+ * gleich. Ein anderer Gerichtsschlüssel bei gleichem Text (Regel in
+ * dish-key.ts geändert) ist auch eine Änderung, nur ohne Log.
  */
 function diffServing(
   serving: MensaMealRecord,
@@ -204,7 +208,7 @@ function diffServing(
       logs.push({ field, prev: serving[field], next: next[field] });
     }
   }
-  if (logs.length === 0) {
+  if (logs.length === 0 && serving.dishKey === next.dishKey) {
     return null;
   }
   return {
@@ -212,6 +216,7 @@ function diffServing(
     mealId: serving.mealId,
     date: toIsoDay(serving.date),
     values: next,
+    prevDishKey: serving.dishKey,
     logs,
   };
 }
@@ -398,9 +403,11 @@ export function planSync({
       const text = avail.name
         ? { name: avail.name, subtitle: avail.subtitle }
         : (existing ?? current.text);
+      const subtitle = text.subtitle ?? "";
       const values: ServingValues = {
         name: text.name,
-        subtitle: text.subtitle ?? "",
+        subtitle,
+        dishKey: dishKey({ mealId: current.id, name: text.name, subtitle }),
         ingredients: avail.ingredients,
         extras: avail.extras,
       };

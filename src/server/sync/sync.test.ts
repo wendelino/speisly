@@ -293,15 +293,22 @@ describe.skipIf(!hasDb)("handleSync (integration, stubbed API)", () => {
   test("a rated serving is removed, its rating survives with mensa and day", async () => {
     const [target] = (
       await db.execute(sql`
-        select mm.id, mm.meal_id, mm.mensa_id, mm.date from mensa_meal mm join meal m on m.id = mm.meal_id
+        select mm.id, mm.meal_id, mm.mensa_id, mm.date, mm.name, mm.dish_key from mensa_meal mm join meal m on m.id = mm.meal_id
          where m.src_id = ${String(SRC_IDS[0])} limit 1`)
-    ).rows as { id: string; meal_id: string; mensa_id: string; date: Date }[];
+    ).rows as {
+      id: string;
+      meal_id: string;
+      mensa_id: string;
+      date: Date;
+      name: string;
+      dish_key: string;
+    }[];
     const userId = "sync-test-user";
     await db.execute(sql`
       insert into "user" (id, ip_hash) values (${userId}, 'sync-test') on conflict do nothing`);
     await db.execute(sql`
-      insert into meal_rating (id, meal_id, mensa_meal_id, mensa_id, serving_date, user_id, value)
-      values ('sync-test-rating', ${target.meal_id}, ${target.id}, ${target.mensa_id}, ${target.date}, ${userId}, 5)`);
+      insert into meal_rating (id, meal_id, mensa_meal_id, mensa_id, serving_date, rated_name, dish_key, user_id, value)
+      values ('sync-test-rating', ${target.meal_id}, ${target.id}, ${target.mensa_id}, ${target.date}, ${target.name}, ${target.dish_key}, ${userId}, 5)`);
     try {
       // DAY_1 ist bekannt (anderes Gericht), Gericht 1 fehlt aber
       stubApi([
@@ -430,5 +437,62 @@ describe.skipIf(!hasDb)("handleSync (integration, stubbed API)", () => {
         per_serving: true,
       },
     ]);
+  });
+
+  test("a corrected serving text moves its rating to the new dish key", async () => {
+    const id = String(SRC_IDS[1]);
+    const [target] = (
+      await db.execute(sql`
+        select mm.id, mm.meal_id, mm.mensa_id, mm.date, mm.name, mm.dish_key from mensa_meal mm
+          join meal m on m.id = mm.meal_id
+         where m.src_id = ${id} and mm.date::date = ${DAY_2}::date`)
+    ).rows as {
+      id: string;
+      meal_id: string;
+      mensa_id: string;
+      date: Date;
+      name: string;
+      dish_key: string;
+    }[];
+    const userId = "sync-test-user-dishkey";
+    await db.execute(sql`
+      insert into "user" (id, ip_hash) values (${userId}, 'sync-test') on conflict do nothing`);
+    await db.execute(sql`
+      insert into meal_rating (id, meal_id, mensa_meal_id, mensa_id, serving_date, rated_name, dish_key, user_id, value)
+      values ('sync-test-rating-dishkey', ${target.meal_id}, ${target.id}, ${target.mensa_id}, ${target.date}, ${target.name}, ${target.dish_key}, ${userId}, 4)`);
+    try {
+      // die API korrigiert den Namen von DAY_2 (anderes Gericht)
+      stubApi([
+        item(3, DAY_1, 1, {
+          ...food(SRC_IDS[1], 2.5),
+          name_2: "mit Basmatireis",
+        }),
+        item(8, DAY_2, 1, {
+          ...food(SRC_IDS[1], 2.5, "Sync-Test Tomatensuppe"),
+          name_2: "mit Bulgur",
+        }),
+      ]);
+      const result = await handleSync({ from: DAY_1, to: DAY_2 });
+      const [serving] = (
+        await db.execute(
+          sql`select dish_key from mensa_meal where id = ${target.id}`
+        )
+      ).rows as { dish_key: string }[];
+      expect(serving.dish_key).not.toBe(target.dish_key);
+      const [rating] = (
+        await db.execute(sql`
+          select rated_name, dish_key from meal_rating where id = 'sync-test-rating-dishkey'`)
+      ).rows;
+      expect(rating).toEqual({
+        rated_name: "Sync-Test Tomatensuppe",
+        dish_key: serving.dish_key,
+      });
+      // alte und neue Bewertungsseiten werden invalidiert
+      expect(result.changedDishKeys).toEqual(
+        [target.dish_key, serving.dish_key].sort()
+      );
+    } finally {
+      await db.execute(sql`delete from "user" where id = ${userId}`);
+    }
   });
 });

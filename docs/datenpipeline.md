@@ -155,3 +155,46 @@ Gäste-/Bedienstetenpreis wird übernommen, alle drei Nebenbefunde mit erledigt.
 - `tests/setup.ts`: Tests nutzen immer `https://api.example.test`, ihre
   `api_response`-Zeilen werden danach gelöscht, `error_log` wird auf den
   Stand vor den Tests zurückgesetzt
+
+## Bewertungen am Gerichtsschlüssel
+
+Die Quell-ID trennt nicht sauber, was bewertet wird: Die 34 Tagessuppen-IDs
+liefen mit 172 verschiedenen Suppen (5,6 je ID), 15 Suppen unter mehreren
+IDs. Und unter einer ID läuft gelegentlich ein anderes Gericht
+([Namensverlauf](datenpipeline-namen.md)). Bewertungen hängen deshalb am
+**Gerichtsschlüssel** (`dish_key`, src/server/dish-key.ts):
+
+| Fall | Schlüssel |
+| --- | --- |
+| normales Gericht | Gericht + Name: Beilagen-Varianten bleiben zusammen, ein anderer Name ist ein anderes Gericht |
+| Sammelname (Tagessuppe, Dessertteller, Pizza nach Tagesangebot) | Name + Untertitel, ohne Gericht: dieselbe Suppe unter allen IDs zusammen; ohne Untertitel wie ein normales Gericht |
+
+Verglichen wird normalisiert: ohne Groß-/Kleinschreibung, Satzzeichen,
+Leerzeichen und Marker wie `[15]`, Umlaute ausgeschrieben, nur ASCII (damit
+die Postgres-Funktion unabhängig von der Locale gleich rechnet).
+
+- Migration `0018_dish_key`: temporäre SQL-Funktionen
+  `pg_temp.speisly_dish_text` und `pg_temp.speisly_dish_key` (rechnen wie
+  dish-key.ts, existieren nur während der Migration; `dish-key.test.ts` legt
+  sie aus der Migration an und vergleicht, dazu alle Schlüssel der DB), `dish_key` an `mensa_meal` und `meal_rating`,
+  dazu `rated_name`/`rated_subtitle` an der Bewertung (aus ihrer Ausgabe, sonst
+  aus dem Gericht). Eindeutig ist jetzt Nutzer + Schlüssel statt Nutzer +
+  Gericht. Hätte ein Nutzer dieselbe Suppe unter zwei IDs bewertet, behält
+  die neueste den gemeinsamen Schlüssel, die älteren bleiben an ihrem Gericht;
+  gelöscht wird nichts. Auf der Kopie: 14 445 Ausgaben ergeben 824 Schlüssel
+  (601 Gerichte), die 96 Bewertungen bleiben in ihren 54 Gruppen
+- Bewerten: Text und Schlüssel kommen aus der Ausgabe in der DB. Bewertet
+  jemand denselben Schlüssel an einer anderen Ausgabe (dieselbe Suppe an einem
+  anderen Tag oder unter anderer ID), wird seine Bewertung aktualisiert und
+  zieht dorthin um
+- Anzeige: Sterne im Speiseplan, Detailseite (Statistik, Aufschlüsselung,
+  Kommentare), OG-Bild und Cache-Tags (`ratings:`/`comments:`) gehen nach dem
+  Schlüssel der gezeigten Ausgabe. Kommentare zeigen, wofür sie abgegeben
+  wurden („Champignon-Creme-Suppe · 26.11.26 · Weinbergmensa“), „Meine Daten“
+  zeigt den bewerteten Text
+- Sync: Korrigiert die API den Text einer Ausgabe, ziehen ihre Bewertungen mit
+  (Text und Schlüssel); hat der Nutzer den neuen Schlüssel schon bewertet,
+  bleibt die Bewertung beim alten. Ändert sich die Regel in dish-key.ts, rechnet
+  der nächste Sync die Schlüssel der Ausgaben im Zeitraum neu; für ältere
+  Ausgaben und Bewertungen braucht es eine Migration (Text steht an beiden)
+- Favoriten bleiben am Gericht (offen: Favoriten auf Schlüssel umstellen)
