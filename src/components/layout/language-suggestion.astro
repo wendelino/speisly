@@ -1,0 +1,112 @@
+---
+// Hinweis „Speisly gibt es auch auf …“, wenn die Browsersprache unterstützt
+// wird, aber noch keine Sprache gewählt wurde. Nur auf deutschen Seiten, in
+// der Zielsprache; bleibt nach Schließen oder Wechseln weg (localStorage).
+// Ein leerer Hinweis im HTML, die Texte je Sprache als kleines JSON: Das
+// Script füllt ihn nur, wenn er gebraucht wird.
+import { X } from "@lucide/astro";
+import { DEFAULT_LOCALE, LOCALE_INFO, LOCALES, localizePath, splitLocale } from "@/i18n";
+import { MESSAGES } from "@/i18n/messages";
+
+const { locale } = Astro.locals.i18n;
+const { path } = splitLocale(Astro.url.pathname);
+const offers =
+  locale === DEFAULT_LOCALE
+    ? Object.fromEntries(
+        LOCALES.filter((code) => code !== DEFAULT_LOCALE).map((code) => {
+          const text = MESSAGES[code].common.language;
+          return [
+            code,
+            {
+              href: localizePath(path, code) + Astro.url.search,
+              tag: LOCALE_INFO[code].tag,
+              dir: LOCALE_INFO[code].dir,
+              suggestion: text.suggestion,
+              switch: text.switch,
+              dismiss: text.dismiss,
+            },
+          ];
+        })
+      )
+    : null;
+const json = offers && JSON.stringify(offers).replaceAll("<", "\\u003c");
+---
+
+{
+  json && (
+    <div class="container-page" data-language-suggestion hidden>
+      <div class="mb-2 flex items-center gap-3 rounded-2xl bg-secondary px-4 py-2.5 text-sm">
+        <p class="flex-1" data-text></p>
+        <a class="font-semibold text-primary underline-offset-4 hover:underline" data-switch href="/"></a>
+        <button
+          class="rounded-full p-1 text-muted-foreground hover:text-foreground"
+          data-dismiss
+          type="button"
+        >
+          <X class="size-4" />
+        </button>
+      </div>
+      <script data-offers is:inline set:html={json} type="application/json" />
+    </div>
+  )
+}
+
+<script>
+  import { LOCALE_STORAGE_KEY, SUGGESTION_DISMISSED_KEY } from "@/i18n/preference";
+
+  type Offer = {
+    href: string;
+    tag: string;
+    dir: string;
+    suggestion: string;
+    switch: string;
+    dismiss: string;
+  };
+
+  const root = document.querySelector<HTMLElement>("[data-language-suggestion]");
+  try {
+    if (
+      root &&
+      !localStorage.getItem(LOCALE_STORAGE_KEY) &&
+      !localStorage.getItem(SUGGESTION_DISMISSED_KEY)
+    ) {
+      const offers = JSON.parse(
+        root.querySelector("[data-offers]")?.textContent ?? "{}"
+      ) as Record<string, Offer>;
+      // erste Browsersprache mit Angebot; Deutsch davor heißt: passt schon
+      for (const language of navigator.languages) {
+        const code = language.toLowerCase().split("-")[0];
+        if (code === "de") {
+          break;
+        }
+        const offer = offers[code];
+        if (!offer) {
+          continue;
+        }
+        const box = root.firstElementChild as HTMLElement;
+        box.lang = offer.tag;
+        box.dir = offer.dir;
+        const text = root.querySelector("[data-text]");
+        const link = root.querySelector<HTMLAnchorElement>("[data-switch]");
+        const dismiss = root.querySelector<HTMLButtonElement>("[data-dismiss]");
+        if (text && link && dismiss) {
+          text.textContent = offer.suggestion;
+          link.textContent = offer.switch;
+          link.href = offer.href;
+          dismiss.setAttribute("aria-label", offer.dismiss);
+          link.addEventListener("click", () => {
+            localStorage.setItem(LOCALE_STORAGE_KEY, code);
+          });
+          dismiss.addEventListener("click", () => {
+            localStorage.setItem(SUGGESTION_DISMISSED_KEY, "1");
+            root.hidden = true;
+          });
+          root.hidden = false;
+        }
+        break;
+      }
+    }
+  } catch {
+    // kein Speicher: kein Hinweis
+  }
+</script>

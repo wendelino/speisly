@@ -8,26 +8,29 @@ import EmptyState from "@/components/ui/empty-state.astro";
 import BaseLayout from "@/layouts/base-layout.astro";
 import { staticPolicy } from "@/server/cache-policy";
 
+const { t, href } = Astro.locals.i18n;
+const o = t.pages.offline;
+
 Astro.cache.set(staticPolicy());
 ---
 
-<BaseLayout title="Offline">
+<BaseLayout title={o.title}>
   <main class="container-page flex min-h-[60vh] flex-col items-center justify-center">
     <EmptyState
       class="pt-0"
-      description="Diese Seite war noch nicht gespeichert. Sobald du wieder Netz hast, geht’s weiter."
+      description={o.description}
       headingLevel="h1"
-      title="Gerade kein Netz"
+      title={o.heading}
       tone="sky"
     >
       <WifiOff slot="icon" />
       <div class="flex flex-col items-center gap-4">
-        <Button href="/" size="lg">
+        <Button href={href("/")} size="lg">
           <House class="size-4" />
-          Zum Speiseplan
+          {o.toPlan}
         </Button>
-        <div data-offline-plans hidden>
-          <p class="mb-2 text-muted-foreground text-sm">Offline verfügbar:</p>
+        <div data-offline-plans data-texts={JSON.stringify(o.script)} hidden>
+          <p class="mb-2 text-muted-foreground text-sm">{o.available}</p>
           <ul class="flex flex-wrap justify-center gap-2" data-offline-list></ul>
         </div>
       </div>
@@ -36,17 +39,16 @@ Astro.cache.set(staticPolicy());
 </BaseLayout>
 
 <script>
+  import { clientI18n } from "@/i18n/client";
+  import type { Messages } from "@/i18n/types";
+  import { splitLocale } from "@/i18n/path";
+  import { todayBerlin } from "@/lib/dates";
+  import { formatDay } from "@/lib/format";
+
   const DAY = /^\/day\/(\d{4}-\d{2}-\d{2})$/;
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Berlin",
-  }).format(new Date());
-  const label = (iso: string) =>
-    new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-DE", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      timeZone: "UTC",
-    });
+  const { locale } = clientI18n();
+  const today = todayBerlin();
+  const label = (iso: string) => formatDay(iso, "weekdayDayMonth", locale);
 
   async function listPlans() {
     if (!("caches" in window)) {
@@ -59,9 +61,14 @@ Astro.cache.set(staticPolicy());
     for (const name of names) {
       for (const request of await (await caches.open(name)).keys()) {
         const { pathname } = new URL(request.url);
-        const day = DAY.exec(pathname)?.[1];
+        // nur Speisepläne in der Sprache dieser Seite
+        const page = splitLocale(pathname);
+        if (page.locale !== locale) {
+          continue;
+        }
+        const day = DAY.exec(page.path)?.[1];
         // vergangene Tage helfen offline nicht weiter
-        if (pathname === "/" || (day && day >= today)) {
+        if (page.path === "/" || (day && day >= today)) {
           paths.add(pathname);
         }
       }
@@ -71,14 +78,17 @@ Astro.cache.set(staticPolicy());
     if (!(list && box) || paths.size === 0) {
       return;
     }
+    const s: Messages["pages"]["offline"]["script"] = JSON.parse(
+      box.dataset.texts ?? "{}"
+    );
     const sorted = [...paths].sort();
     for (const path of sorted) {
-      const day = DAY.exec(path)?.[1];
+      const day = DAY.exec(splitLocale(path).path)?.[1];
       const link = document.createElement("a");
       link.href = path;
       link.className =
         "inline-flex rounded-full bg-muted px-3 py-1.5 font-semibold text-sm transition-colors hover:bg-secondary";
-      link.textContent = day ? label(day) : "Startseite (zuletzt geladen)";
+      link.textContent = day ? label(day) : s.home;
       const item = document.createElement("li");
       item.append(link);
       list.append(item);

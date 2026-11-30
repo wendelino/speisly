@@ -51,9 +51,10 @@ Geplante Änderungen in dieser Reihenfolge. Jeder Schritt bekommt einen eigenen 
 
 ## 4 – Mehrsprachigkeit
 
-- [ ] Englisch zuerst, weitere Sprachen nur ein Config-Eintrag
-- [ ] URLs: Deutsch ohne Präfix, `/en/…`; Vorschlag per Browsersprache, `hreflang`, Cache und Pre-Warm je Sprache, Service Worker, OG-Bilder
-- [ ] UI-Texte: Wörterbuch-Dateien im Repo (einmal per KI erzeugt)
-- [ ] Zutaten/Allergene/Mensen: feste Liste, einmal übersetzt
-- [ ] Gerichte: OpenAI im Sync (Batch), Schlüssel = Hash von Name + Untertitel (Rückwechsel kostet nichts), bei Fehler Deutsch + erneuter Versuch beim nächsten Sync; ohne API-Key keine Übersetzung. Datenschutzerklärung ergänzen, sobald OpenAI genutzt wird (nur Gerichtsnamen, keine Nutzerdaten)
+- [x] Oberfläche in 9 Sprachen (de, en, es, fr, it, tr, uk, ar mit RTL, zh), weitere Sprache = Config-Eintrag + Wörterbuch ([i18n.md](i18n.md)); Datenschutz und Impressum nur de/en; Admin bleibt deutsch
+- [x] URLs: Deutsch ohne Präfix, `/en/…` (Routen per Integration, keine Kopien); Sprachwahl im Kopf, Vorschlag per Browsersprache, gewählte Sprache beim Einstieg von außen; `hreflang`, Cache und Pre-Warm je Sprache, Service Worker, OG-Bilder, Manifest, Push in der Sprache des Abos (Migration `0021_push_locale`)
+- [x] UI-Texte: Wörterbuch-Dateien im Repo (`src/i18n/messages`, einmal per KI übersetzt, typgeprüft)
+- [x] Zutaten/Allergene: feste Liste nach Code, einmal übersetzt; Mensa-Namen bleiben Eigennamen
+- [ ] Übersetzungen von Muttersprachlern gegenlesen lassen (v. a. ar, zh, uk, tr; Install-Anleitung: Button-Namen der Browser)
+- [ ] Gerichte: Anleitung [gerichte-uebersetzen.md](gerichte-uebersetzen.md). Einmaliges Script für den Bestand, dann OpenAI im Sync (Batch), Schlüssel = Hash von Name + Untertitel (Rückwechsel kostet nichts), bei Fehler Deutsch + erneuter Versuch beim nächsten Sync; ohne API-Key keine Übersetzung. Datenschutzerklärung ergänzen, sobald OpenAI genutzt wird (nur Gerichtsnamen, keine Nutzerdaten)
 - [ ] Admin: Übersicht der Übersetzungen, neu anstoßen, kein Editieren

@@ -12,7 +12,7 @@ import {
   formatDuration,
 } from "@/lib/admin-format";
 import { toIsoDay } from "@/lib/dates";
-import { formatDay } from "@/lib/format";
+import { formatDayDe } from "@/lib/format";
 import { getChangeDetail } from "@/server/queries/admin";
 
 export const prerender = false;
@@ -24,7 +24,7 @@ if (!detail) {
 const { change, removal, run, original } = detail;
 const entry = (change ?? removal)!;
 const day = (date: Date | string) =>
-  formatDay(typeof date === "string" ? date : toIsoDay(date), "EEE, dd.MM.yy");
+  formatDayDe(typeof date === "string" ? date : toIsoDay(date), "EEE, dd.MM.yy");
 const LINK = "text-primary underline-offset-4 hover:underline";
 
 const serving = change?.servingDate

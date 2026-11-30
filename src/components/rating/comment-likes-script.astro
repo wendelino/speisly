@@ -9,8 +9,12 @@
 
 <script>
   import { actions } from "astro:actions";
+  import { clientI18n, count as countText, fmt } from "@/i18n/client";
   import { askConsent } from "@/lib/ask-consent";
   import { readConsent } from "@/lib/cookies";
+
+  const { t, locale } = clientI18n();
+  const texts = t.rating.likes;
 
   const container = () =>
     document.querySelector<HTMLElement>('[data-rating-summary="comments"]');
@@ -37,8 +41,10 @@
     button.setAttribute(
       "aria-label",
       id === own
-        ? `Dein Kommentar, ${count} „Gefällt mir“`
-        : `Gefällt mir${count > 0 ? ` (${count})` : ""}`
+        ? countText(texts.own, count, locale)
+        : count > 0
+          ? fmt(texts.labelCount, { count })
+          : texts.label
     );
     const label = button.querySelector("[data-like-count]");
     if (label) {
@@ -136,7 +142,7 @@
       }
       render(button, before);
       showStatus(
-        (error instanceof Error && error.message) || "Das hat nicht geklappt"
+        (error instanceof Error && error.message) || texts.failed
       );
     }
   }

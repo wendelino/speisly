@@ -11,6 +11,7 @@ import latinExtExtrabold from "@fontsource/bricolage-grotesque/files/bricolage-g
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import sharp from "sharp";
+import { count, fmt, i18nFor, type Locale } from "@/i18n";
 import { formatDecimal, formatEuro } from "@/lib/format";
 import { images } from "@/server/images";
 // 180 px, ~2 KB (reicht für 2× der Anzeigegröße), beim Build inline
@@ -41,7 +42,23 @@ const LOGO_SIZE = 88;
  * Hochzählen, wenn sich das Layout ändert: geht in die Version (`?v=`) ein,
  * damit Plattformen auch dann das neue Bild holen
  */
-const LAYOUT_VERSION = 3;
+const LAYOUT_VERSION = 4;
+
+/**
+ * Sprachen, deren Schrift Bricolage nicht hat (Kyrillisch, Arabisch,
+ * Chinesisch): Satori würde Kästchen zeichnen (und kann kein Arabisch von
+ * rechts nach links). Deren Bild zeigt die Texte auf Englisch; der
+ * Gerichtsname aus den Daten ist ohnehin deutsch.
+ */
+const LATIN_FALLBACK: Partial<Record<Locale, Locale>> = {
+  uk: "en",
+  ar: "en",
+  zh: "en",
+};
+
+/** Sprache der Texte im Bild */
+export const ogTextLocale = (locale: Locale): Locale =>
+  LATIN_FALLBACK[locale] ?? locale;
 
 export type MealOgData = {
   name: string;
@@ -50,6 +67,8 @@ export type MealOgData = {
   priceStud: number;
   avgRating: number | null;
   ratingCount: number;
+  /** Sprache der Seite; die Texte im Bild in `ogTextLocale(locale)` */
+  locale: Locale;
 };
 
 // Je Schnitt latin und latin-ext (č, ğ, ł …). Satori sucht fehlende Zeichen
@@ -155,10 +174,12 @@ function Stars({ value, size }: { value: number; size: number }) {
 }
 
 function MealCard({ data, photo }: { data: MealOgData; photo: string | null }) {
-  const price = `${formatEuro(data.priceStud)} €`;
+  const locale = ogTextLocale(data.locale);
+  const { t } = i18nFor(locale);
+  const price = fmt(t.meal.price, {
+    price: formatEuro(data.priceStud, locale),
+  });
   const hasRating = data.avgRating !== null && data.ratingCount > 0;
-  const countText =
-    data.ratingCount === 1 ? "1 Bewertung" : `${data.ratingCount} Bewertungen`;
 
   return (
     <div
@@ -248,15 +269,15 @@ function MealCard({ data, photo }: { data: MealOgData; photo: string | null }) {
             <>
               <Stars size={44} value={data.avgRating ?? 0} />
               <span style={{ fontSize: 44, fontWeight: 800 }}>
-                {formatDecimal(data.avgRating ?? 0)}
+                {formatDecimal(data.avgRating ?? 0, locale)}
               </span>
-              <span
-                style={{ opacity: 0.8 }}
-              >{`· ${countText} · ${price}`}</span>
+              <span style={{ opacity: 0.8 }}>
+                {count(t.meal.og.rating, data.ratingCount, locale, { price })}
+              </span>
             </>
           ) : (
             <span style={{ opacity: 0.85 }}>
-              {`Noch keine Bewertungen · ${price}`}
+              {fmt(t.meal.og.noRatings, { price })}
             </span>
           )}
         </div>
@@ -323,12 +344,17 @@ export function mealOgVersion(data: MealOgData): string {
         data.ratingCount,
         data.imgPath,
         hasPhoto,
+        ogTextLocale(data.locale),
       ])
     )
     .digest("hex")
     .slice(0, 12);
 }
 
+/**
+ * Pfad ohne Sprachpräfix; Aufrufer setzen ihn mit `href()` in die Sprache
+ * der Seite (`/en/og/meal/…`, dieselbe Route, i18n/integration.mjs)
+ */
 export function mealOgImageUrl(mealId: string, data: MealOgData): string {
   return `/og/meal/${encodeURIComponent(mealId)}.jpg?v=${mealOgVersion(data)}`;
 }
@@ -336,7 +362,8 @@ export function mealOgImageUrl(mealId: string, data: MealOgData): string {
 /** Daten fürs Bild aus Gericht und Bewertungsstatistik */
 export function mealOgData(
   meal: Pick<Meal, "name" | "imgPath" | "priceStud">,
-  stats: MealRatingStats
+  stats: MealRatingStats,
+  locale: Locale
 ): MealOgData {
   return {
     name: meal.name,
@@ -344,5 +371,6 @@ export function mealOgData(
     priceStud: meal.priceStud,
     avgRating: stats.avgRating.value,
     ratingCount: stats.ratingCount,
+    locale,
   };
 }

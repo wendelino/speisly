@@ -5,6 +5,7 @@
 import { CalendarX2, SearchX } from "@lucide/astro";
 import Button from "@/components/ui/button.astro";
 import EmptyState from "@/components/ui/empty-state.astro";
+import { fmt } from "@/i18n";
 import { formatRelativeDay } from "@/lib/format";
 
 type Props = {
@@ -16,13 +17,17 @@ type Props = {
 };
 
 const { type = "date", date, today } = Astro.props;
+const { t, locale } = Astro.locals.i18n;
+const n = t.plan.noMeals;
 
-const day = date && today ? formatRelativeDay(date, today) : null;
+const day = date && today ? formatRelativeDay(date, today, locale) : null;
 const isFilter = type === "filter";
-const title = isFilter ? "Nichts gefunden" : "Die Küche bleibt kalt";
+const title = isFilter ? n.filterTitle : n.dayTitle;
 const description = isFilter
-  ? "Keine Gerichte passen zu deinen Filtern. Probier’s mit einer anderen Auswahl!"
-  : `Für ${day ?? "diesen Tag"} gibt es keine Gerichte. Schau doch an einem anderen Tag vorbei.`;
+  ? n.filterText
+  : day
+    ? fmt(n.dayText, { day })
+    : n.dayTextUnknown;
 ---
 
 <div class="container-page">
@@ -35,7 +40,7 @@ const description = isFilter
     {
       isFilter && (
         <Button data-filter-reset variant="outline">
-          Filter zurücksetzen
+          {n.resetFilter}
         </Button>
       )
     }

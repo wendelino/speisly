@@ -106,5 +106,4 @@ export function takeRateLimit(name: RateLimitName, key: string): boolean {
   return limiter.take(`${name}:${key}`, RATE_LIMITS[name]);
 }
 
-export const RATE_LIMIT_MESSAGE =
-  "Das ging etwas schnell. Bitte versuch es in ein paar Minuten noch einmal.";
+// Meldung für Nutzer: `t.errors.rateLimit` (src/i18n, in den Actions)

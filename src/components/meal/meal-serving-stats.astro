@@ -5,34 +5,38 @@ import { CalendarDays } from "@lucide/astro";
 import Meter from "@/components/ui/meter.astro";
 import Stat from "@/components/ui/stat.astro";
 import { toneAt } from "@/components/ui/tones";
+import { count, fmt, formatNumber, i18nFor, type Locale } from "@/i18n";
 import { formatDay } from "@/lib/format";
 import type { MealServingStats } from "@/server/queries/serving-stats";
 
-type Props = { stats: MealServingStats };
-const { totalServings, mensaCount, firstServed, lastServed, byMensa } =
-  Astro.props.stats;
+// Sprache als Prop: In der Server Island ist `Astro.locals.i18n` immer
+// Deutsch (docs/i18n.md)
+type Props = { stats: MealServingStats; locale: Locale };
+const { stats, locale } = Astro.props;
+const { totalServings, mensaCount, firstServed, lastServed, byMensa } = stats;
+const { t } = i18nFor(locale);
+const h = t.meal.history;
 
-const formatDate = (isoDay: string, pattern = "dd.MM.yyyy") =>
-  formatDay(isoDay, pattern);
+const formatDate = (isoDay: string) => formatDay(isoDay, "numericLong", locale);
 const maxCount = Math.max(1, ...byMensa.map((entry) => entry.servingCount));
 ---
 
 {
   totalServings === 0 ? (
     <p class="rounded-2xl bg-muted/60 p-5 text-center text-muted-foreground text-sm">
-      Noch keine Angebotsdaten vorhanden
+      {h.empty}
     </p>
   ) : (
     <div class="space-y-5">
       <div class="grid grid-cols-3 gap-2">
-        <Stat label={totalServings === 1 ? "Angebot" : "Angebote"} value={String(totalServings)} />
-        <Stat label={mensaCount === 1 ? "Mensa" : "Mensen"} tone="mint" value={String(mensaCount)} />
-        {lastServed && <Stat label="zuletzt" tone="sun" value={formatDate(lastServed, "dd.MM.yy")} />}
+        <Stat label={count(h.servings, totalServings, locale)} value={formatNumber(totalServings, locale)} />
+        <Stat label={count(h.mensas, mensaCount, locale)} tone="mint" value={formatNumber(mensaCount, locale)} />
+        {lastServed && <Stat label={h.last} tone="sun" value={formatDay(lastServed, "numeric", locale)} />}
       </div>
       {firstServed && (
         <p class="flex items-center gap-1.5 text-muted-foreground text-sm">
           <CalendarDays class="size-4" />
-          {`Erstmals am ${formatDate(firstServed)}`}
+          {fmt(h.firstServed, { date: formatDate(firstServed) })}
         </p>
       )}
       <ul class="space-y-4">
@@ -40,11 +44,14 @@ const maxCount = Math.max(1, ...byMensa.map((entry) => entry.servingCount));
           <li>
             <div class="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
               <span class="truncate font-semibold">{entry.mensaName}</span>
-              <span class="shrink-0 font-bold font-display tabular-nums">{`${entry.servingCount}×`}</span>
+              <span class="shrink-0 font-bold font-display tabular-nums">{fmt(h.times, { count: formatNumber(entry.servingCount, locale) })}</span>
             </div>
             <Meter tone={toneAt(index)} value={entry.servingCount / maxCount} />
             <p class="mt-1 text-muted-foreground text-xs">
-              {`${formatDate(entry.firstServed)} – ${formatDate(entry.lastServed)}`}
+              {fmt(h.range, {
+                from: formatDate(entry.firstServed),
+                to: formatDate(entry.lastServed),
+              })}
             </p>
           </li>
         ))}

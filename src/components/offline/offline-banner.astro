@@ -3,6 +3,8 @@
 // Service Workers (src/service-worker/sw.js) und zeigt den zuletzt
 // geladenen Stand. Außerdem registriert das Script den Service Worker.
 import { WifiOff } from "@lucide/astro";
+
+const { t } = Astro.locals.i18n;
 ---
 
 <div
@@ -13,7 +15,7 @@ import { WifiOff } from "@lucide/astro";
 >
   <p class="inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2 font-semibold text-background text-xs shadow-lift">
     <WifiOff class="size-4" />
-    Offline – du siehst den zuletzt geladenen Stand
+    {t.pages.offline.banner}
   </p>
 </div>
 

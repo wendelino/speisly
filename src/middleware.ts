@@ -1,20 +1,56 @@
 import { SITE_URL } from "astro:env/server";
 import { defineMiddleware, sequence } from "astro:middleware";
+import { i18nFor } from "@/i18n";
+import { isLegalPath, localizePath, splitLocale } from "@/i18n/path";
 import { parseDayParam } from "@/lib/dates";
 import { isForbiddenCrossSite, originsOf } from "@/server/origin-check";
 
 const DAY_ROUTE = /^\/day\/([^/]+)\/?$/;
 
+const ACTION = /^\/_actions\//;
+
 /**
- * - /day/heute (alte URL) → 301 auf /
+ * Sprache der Anfrage aus dem URL-Präfix (`/en/…`, Deutsch ohne) als
+ * `Astro.locals.i18n` (src/i18n). Actions übernehmen die Sprache der Seite,
+ * von der sie kommen (Referer). Server Islands (`/_server-islands/…`) stehen
+ * hier auf Deutsch und bekommen die Sprache als Prop: Ihr Cache-Key kennt
+ * nur URL und Props, nicht den Referer.
+ *
+ * Rechtstexte gibt es nur auf Deutsch und Englisch: `/fr/datenschutz` → 302
+ * auf `/en/datenschutz`.
+ */
+const locale = defineMiddleware((context, next) => {
+  const pathname = context.url.pathname;
+  let { locale: current, path } = splitLocale(pathname);
+  if (ACTION.test(pathname)) {
+    const referer = context.request.headers.get("referer");
+    let refererPath = "/";
+    try {
+      refererPath = referer ? new URL(referer).pathname : "/";
+    } catch {
+      // ungültiger Referer: Deutsch
+    }
+    current = splitLocale(refererPath).locale;
+  } else if (isLegalPath(path)) {
+    const target = localizePath(path, current);
+    if (target !== pathname) {
+      return context.redirect(target + context.url.search, 302);
+    }
+  }
+  context.locals.i18n = i18nFor(current);
+  return next();
+});
+
+/**
+ * - /day/heute (alte URL) → 301 auf / (bzw. /en …)
  * - /day/<ungültig oder außerhalb des Fensters> → 404, bevor gerendert wird
  */
 const dayRoute = defineMiddleware((context, next) => {
-  const match = DAY_ROUTE.exec(context.url.pathname);
+  const match = DAY_ROUTE.exec(splitLocale(context.url.pathname).path);
   if (match) {
     const param = decodeURIComponent(match[1]);
     if (param === "heute") {
-      return context.redirect("/", 301);
+      return context.redirect(context.locals.i18n.href("/"), 301);
     }
     if (!parseDayParam(param)) {
       return new Response(null, { status: 404 });
@@ -124,6 +160,7 @@ const browserCaching = defineMiddleware(async (context, next) => {
 
 export const onRequest = sequence(
   originCheck,
+  locale,
   dayRoute,
   adminGuard,
   browserCaching

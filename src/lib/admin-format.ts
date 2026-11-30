@@ -1,5 +1,5 @@
 import { TIME_ZONE } from "./dates";
-import { formatDecimal, formatEuro } from "./format";
+import { formatDecimalDe, formatEuroDe } from "./format";
 
 /** Anzeige im Admin-Bereich (src/pages/admin) */
 
@@ -18,7 +18,7 @@ export function formatDuration(ms: number | null): string {
   if (ms === null) {
     return "–";
   }
-  return ms < 1000 ? `${ms} ms` : `${formatDecimal(ms / 1000)} s`;
+  return ms < 1000 ? `${ms} ms` : `${formatDecimalDe(ms / 1000)} s`;
 }
 
 export function formatBytes(bytes: number): string {
@@ -26,8 +26,8 @@ export function formatBytes(bytes: number): string {
     return `${bytes} B`;
   }
   return bytes < 1024 * 1024
-    ? `${formatDecimal(bytes / 1024)} KB`
-    : `${formatDecimal(bytes / 1024 / 1024)} MB`;
+    ? `${formatDecimalDe(bytes / 1024)} KB`
+    : `${formatDecimalDe(bytes / 1024 / 1024)} MB`;
 }
 
 type Prices = { stud: number; work: number; guest: number };
@@ -45,7 +45,7 @@ function isPrices(value: unknown): value is Prices {
 /** Wert einer Gerichtsänderung (`meal_change.prev`/`next`) */
 export function formatChangeValue(value: unknown): string {
   if (isPrices(value)) {
-    return `${formatEuro(value.stud)} / ${formatEuro(value.work)} / ${formatEuro(value.guest)} €`;
+    return `${formatEuroDe(value.stud)} / ${formatEuroDe(value.work)} / ${formatEuroDe(value.guest)} €`;
   }
   if (typeof value === "string") {
     return value === "" ? "(leer)" : value;

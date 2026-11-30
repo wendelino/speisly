@@ -22,27 +22,53 @@ export type AllergenCode =
   | "M"
   | "N";
 
-export type Allergen = { code: AllergenCode; label: string; hint?: string };
-
-export const ALLERGENS: readonly Allergen[] = [
-  { code: "A", label: "Gluten", hint: "Weizen, Roggen, Gerste, Hafer, Dinkel" },
-  { code: "B", label: "Krebstiere" },
-  { code: "C", label: "Ei" },
-  { code: "D", label: "Erdnüsse" },
-  { code: "E", label: "Soja" },
-  { code: "F", label: "Milch", hint: "inkl. Laktose" },
-  { code: "G", label: "Schalenfrüchte", hint: "Mandeln, Walnüsse, Cashew, …" },
-  { code: "H", label: "Sellerie" },
-  { code: "I", label: "Senf" },
-  { code: "J", label: "Sesam" },
-  { code: "K", label: "Sulfite" },
-  { code: "L", label: "Lupine" },
-  { code: "M", label: "Weichtiere" },
-  { code: "N", label: "Fisch" },
+/** Bezeichnung und Hinweis je Sprache: Wörterbuch `food.allergens` */
+export const ALLERGEN_CODES: readonly AllergenCode[] = [
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "H",
+  "I",
+  "J",
+  "K",
+  "L",
+  "M",
+  "N",
 ];
 
+type IngredientMessages = import("@/i18n/types").Messages["ingredients"];
+
+/**
+ * Bezeichnung einer Kennzeichnung `Code:Bezeichnung`. Auf Deutsch die aus
+ * den Daten (wie geliefert), sonst die Übersetzung nach Code aus
+ * `ingredients`; unbekannte Codes behalten die Bezeichnung der Daten.
+ */
+export function ingredientName(
+  ingredient: string,
+  messages: IngredientMessages,
+  locale: string
+) {
+  const index = ingredient.indexOf(":");
+  const code = index < 0 ? ingredient : ingredient.slice(0, index);
+  const name = index < 0 ? "" : ingredient.slice(index + 1);
+  if (locale === "de") {
+    return { code, name };
+  }
+  const translated = (messages.codes as Record<string, string | undefined>)[
+    code
+  ];
+  return {
+    code,
+    name: translated ?? (name === "Unbekannt" ? messages.unknown : name),
+  };
+}
+
 const CODE = /^([A-N])\d?:/;
-const VALID = new Set<string>(ALLERGENS.map((a) => a.code));
+const VALID = new Set<string>(ALLERGEN_CODES);
 
 export function isAllergenCode(value: string): value is AllergenCode {
   return VALID.has(value);

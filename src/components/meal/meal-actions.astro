@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 
 type Props = { dishKey: string; title: string; text: string; class?: string };
 const { dishKey, title, text, class: className } = Astro.props;
+const { t } = Astro.locals.i18n;
+const a = t.rating.mealActions;
 const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm:flex-none");
 ---
 
@@ -19,10 +21,10 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
     class={cn(button, "meal-fav")}
     data-favorite={dishKey}
     type="button"
-  ><Icon class="size-4" name="heart" /><span data-fav-label>Merken</span></button>
+  ><Icon class="size-4" name="heart" /><span data-fav-label>{a.favorite}</span></button>
   <button class={button} data-share data-share-text={text} data-share-title={title} type="button">
     <Share2 class="size-4" />
-    <span data-share-label>Teilen</span>
+    <span data-share-label>{a.share}</span>
   </button>
 </div>
 <p aria-live="polite" class="sr-only" data-meal-actions-status></p>
@@ -39,8 +41,11 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
 </style>
 
 <script>
+  import { clientI18n } from "@/i18n/client";
   import { FAVORITES_EVENT, isFavorite, setFavorite } from "@/lib/favorites";
   import { migrateFavorites } from "@/lib/favorites-migrate";
+
+  const texts = clientI18n().t.rating.mealActions;
 
   const status = document.querySelector<HTMLElement>("[data-meal-actions-status]");
   const announce = (message: string) => {
@@ -57,7 +62,7 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
       const on = isFavorite(id);
       fav.setAttribute("aria-pressed", String(on));
       if (label) {
-        label.textContent = on ? "Gemerkt" : "Merken";
+        label.textContent = on ? texts.favorited : texts.favorite;
       }
     };
     render();
@@ -67,7 +72,7 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
     fav.addEventListener("click", async () => {
       await migrated;
       const on = setFavorite(id, !isFavorite(id));
-      announce(on ? "Zu Favoriten hinzugefügt" : "Aus Favoriten entfernt");
+      announce(on ? texts.favoriteAdded : texts.favoriteRemoved);
       // bestehendes Push-Abo mit den neuen Favoriten aktualisieren
       const { syncPush } = await import("@/lib/push-client");
       syncPush();
@@ -86,7 +91,7 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
       announce(text);
       clearTimeout(reset);
       reset = setTimeout(() => {
-        label.textContent = "Teilen";
+        label.textContent = texts.share;
       }, 2500);
     };
     share.addEventListener("click", async () => {
@@ -106,9 +111,9 @@ const button = cn(buttonVariants({ variant: "outline", size: "sm" }), "flex-1 sm
       }
       try {
         await navigator.clipboard.writeText(url);
-        flash("Link kopiert");
+        flash(texts.linkCopied);
       } catch {
-        flash("Kopieren nicht möglich");
+        flash(texts.copyFailed);
       }
     });
   }

@@ -4,6 +4,7 @@
 // calendar-dialog.mount.tsx). Ein Tag außerhalb der Leiste steht im
 // Kalender-Button.
 import { CalendarDays } from "@lucide/astro";
+import { fmt } from "@/i18n";
 import { addDays } from "@/lib/dates";
 import { formatDay, isoDayToLocalDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,8 @@ type Props = {
 
 const DAYS_IN_STRIP = 5;
 const { today, selected = today } = Astro.props;
+const { t, href, locale } = Astro.locals.i18n;
+const ds = t.plan.daySelector;
 
 const isWeekend = (isoDay: string) =>
   [0, 6].includes(isoDayToLocalDate(isoDay).getDay());
@@ -27,9 +30,9 @@ for (let d = addDays(today, 1); days.length < DAYS_IN_STRIP; d = addDays(d, 1)) 
   }
 }
 const isCustomDate = !days.includes(selected);
-const fullDate = (day: string) => formatDay(day, "EEEE, d. MMMM");
-const weekday = (day: string) => formatDay(day, "EEEEEE");
-const dayOfMonth = (day: string) => formatDay(day, "dd");
+const fullDate = (day: string) => formatDay(day, "weekdayDayMonth", locale);
+const weekday = (day: string) => formatDay(day, "weekdayShort", locale);
+const dayOfMonth = (day: string) => formatDay(day, "dayOfMonth", locale);
 
 const PILL =
   "relative flex h-14 min-w-0 flex-col items-center justify-center rounded-2xl leading-tight outline-none ring-1 transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring md:w-14";
@@ -39,7 +42,7 @@ const pillState = (active: boolean) =>
     : "bg-card shadow-soft ring-border/70 hover:bg-accent hover:ring-primary/30";
 ---
 
-<nav aria-label="Tag wählen" data-selected={selected} id="day-selector">
+<nav aria-label={ds.label} data-selected={selected} id="day-selector">
   <ul class="grid grid-cols-6 gap-1.5 md:flex md:gap-2">
     {
       days.map((day) => {
@@ -49,23 +52,23 @@ const pillState = (active: boolean) =>
           <li class="min-w-0">
             <a
               aria-current={active ? "date" : undefined}
-              aria-label={`${isToday ? "Heute, " : ""}${fullDate(day)}`}
+              aria-label={isToday ? fmt(ds.todayLabel, { day: fullDate(day) }) : fullDate(day)}
               class={cn(PILL, pillState(active))}
               data-astro-prefetch
               data-day
-              href={isToday ? "/" : `/day/${day}`}
+              href={href(isToday ? "/" : `/day/${day}`)}
             >
-              <span class="font-semibold text-[0.7rem] opacity-75 -mb-1.5 mt-1.5">{isToday ? "Heute" : weekday(day)}</span>
+              <span class="font-semibold text-[0.7rem] opacity-75 -mb-1.5 mt-1.5">{isToday ? ds.today : weekday(day)}</span>
               <span class="font-bold font-display text-lg tabular-nums">{dayOfMonth(day)}</span>
             </a>
           </li>
         );
       })
     }
-    <li class="min-w-0 md:ml-1">
+    <li class="min-w-0 md:ms-1">
       <button
         aria-haspopup="dialog"
-        aria-label={isCustomDate ? `Kalender, gewählt: ${fullDate(selected)}` : "Anderen Tag im Kalender wählen"}
+        aria-label={isCustomDate ? fmt(ds.calendarSelected, { day: fullDate(selected) }) : ds.calendar}
         class={cn(PILL, "w-full", isCustomDate ? pillState(true) : "bg-transparent text-primary ring-border hover:bg-accent")}
         data-calendar-trigger
         type="button"
@@ -79,7 +82,7 @@ const pillState = (active: boolean) =>
           ) : (
             <>
               <CalendarDays class="size-5" />
-              <span class="mt-0.5 font-semibold text-[0.7rem]">Mehr</span>
+              <span class="mt-0.5 font-semibold text-[0.7rem]">{ds.more}</span>
             </>
           )
         }
@@ -89,19 +92,27 @@ const pillState = (active: boolean) =>
 </nav>
 
 <script>
+  import { clientI18n } from "@/i18n/client";
   import { loadOnIntent } from "@/lib/load-on-intent";
+  import { loadDayPickerLocale } from "./day-picker-locale";
 
   const nav = document.getElementById("day-selector");
   const trigger = nav?.querySelector<HTMLElement>("[data-calendar-trigger]");
 
   if (nav && trigger) {
+    const selected = nav.dataset.selected as string;
+    // Kalender und Sprache (Monatsnamen, Beschriftungen) parallel laden
     loadOnIntent(
       trigger,
-      () => import("./calendar-dialog.mount"),
-      ({ openCalendar }) => openCalendar(nav.dataset.selected as string),
+      () =>
+        Promise.all([
+          import("./calendar-dialog.mount"),
+          loadDayPickerLocale(clientI18n().locale),
+        ]),
+      ([{ openCalendar }, dayPickerLocale]) => openCalendar(selected, dayPickerLocale),
       {
         idle: true,
-        warm: ({ mountCalendar }) => mountCalendar(nav.dataset.selected as string),
+        warm: ([{ mountCalendar }, dayPickerLocale]) => mountCalendar(selected, dayPickerLocale),
       }
     );
   }

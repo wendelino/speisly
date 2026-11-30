@@ -1,27 +1,31 @@
 ---
-// Kopfzeile aller Seiten: Logo/Wortmarke (Link zur Startseite), Feedback und
-// „Meine Daten“ (dort auch die Favoriten)
+// Kopfzeile aller Seiten: Logo/Wortmarke (Link zur Startseite), Feedback,
+// „Meine Daten“ (dort auch die Favoriten) und Sprachwahl
 import { CircleUserRound, MessageCircleHeart } from "@lucide/astro";
 import Button from "@/components/ui/button.astro";
 import Brand from "./brand.astro";
+import LanguageMenu from "./language-menu.astro";
+
+const { t, href } = Astro.locals.i18n;
 ---
 
 <header class="container-page flex items-center justify-between gap-4 py-4">
   <a
-    aria-label="Speisly – zur Startseite"
+    aria-label={t.common.header.home}
     class="group flex items-center gap-2.5 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-    href="/"
+    href={href("/")}
   >
     <Brand priority />
   </a>
-  <nav aria-label="Weitere Seiten" class="flex items-center gap-1">
-    <Button class="text-muted-foreground" href="/feedback" size="sm" variant="ghost">
+  <nav aria-label={t.common.header.nav} class="flex items-center gap-1">
+    <Button class="text-muted-foreground" href={href("/feedback")} size="sm" variant="ghost">
       <MessageCircleHeart class="size-4" />
-      <span class="max-sm:sr-only">Feedback</span>
+      <span class="max-sm:sr-only">{t.common.header.feedback}</span>
     </Button>
-    <Button class="text-muted-foreground" href="/meine-daten" size="sm" variant="ghost">
+    <Button class="text-muted-foreground" href={href("/meine-daten")} size="sm" variant="ghost">
       <CircleUserRound class="size-4" />
-      <span class="max-sm:sr-only">Meine Daten</span>
+      <span class="max-sm:sr-only">{t.common.header.myData}</span>
     </Button>
+    <LanguageMenu />
   </nav>
 </header>

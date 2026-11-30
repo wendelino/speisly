@@ -27,10 +27,10 @@ const servings = [
 describe("buildNotifications", () => {
   test("one notification per subscriber, listing mensen of the first match", () => {
     const [n] = buildNotifications(
-      [{ id: "a", favorites: ["lasagne"], mensaIds: [] }],
+      [{ id: "a", favorites: ["lasagne"], mensaIds: [], locale: "de" }],
       servings,
       "2026-11-14",
-      "Morgen"
+      { tomorrow: true }
     );
     expect(n).toEqual({
       subscriptionId: "a",
@@ -43,12 +43,22 @@ describe("buildNotifications", () => {
   test("respects the mensa selection and summarizes further matches", () => {
     const result = buildNotifications(
       [
-        { id: "a", favorites: ["lasagne", "curry", "suppe"], mensaIds: ["hs"] },
-        { id: "b", favorites: ["lasagne", "curry", "suppe"], mensaIds: [] },
+        {
+          id: "a",
+          favorites: ["lasagne", "curry", "suppe"],
+          mensaIds: ["hs"],
+          locale: "de",
+        },
+        {
+          id: "b",
+          favorites: ["lasagne", "curry", "suppe"],
+          mensaIds: [],
+          locale: "de",
+        },
       ],
       servings,
       "2026-11-14",
-      "Morgen"
+      { tomorrow: true }
     );
     expect(result[0].title).toBe("Morgen gibt’s 2 deiner Favoriten");
     expect(result[0].body).toBe("„Lasagne“ (Harzmensa) und „Curry“");
@@ -59,7 +69,7 @@ describe("buildNotifications", () => {
 
   test("matches by dish key: the same soup under two meal IDs counts once", () => {
     const [n] = buildNotifications(
-      [{ id: "a", favorites: ["tomatensuppe"], mensaIds: [] }],
+      [{ id: "a", favorites: ["tomatensuppe"], mensaIds: [], locale: "de" }],
       [
         {
           dishKey: "tomatensuppe",
@@ -81,22 +91,56 @@ describe("buildNotifications", () => {
         },
       ],
       "2026-11-14",
-      "Morgen"
+      { tomorrow: true }
     );
     expect(n.title).toBe("Morgen gibt’s deinen Favoriten");
     expect(n.body).toBe("„Tagessuppe“ (Weinberg, Harzmensa)");
+  });
+
+  test("other days name the weekday", () => {
+    const [n] = buildNotifications(
+      [
+        {
+          id: "a",
+          favorites: ["lasagne", "curry"],
+          mensaIds: [],
+          locale: "de",
+        },
+      ],
+      servings,
+      "2026-11-13",
+      { tomorrow: false }
+    );
+    expect(n.title).toBe("Am Freitag gibt’s 2 deiner Favoriten");
+  });
+
+  test("writes in the subscriber's language with a localized link", () => {
+    const [de, en, unknown] = buildNotifications(
+      [
+        { id: "a", favorites: ["lasagne"], mensaIds: [], locale: "de" },
+        { id: "b", favorites: ["lasagne"], mensaIds: [], locale: "en" },
+        { id: "c", favorites: ["lasagne"], mensaIds: [], locale: "xx" },
+      ],
+      servings,
+      "2026-11-14",
+      { tomorrow: true }
+    );
+    expect(de.url).toBe("/day/2026-11-14");
+    expect(en.url).toBe("/en/day/2026-11-14");
+    expect(unknown.url).toBe("/day/2026-11-14");
+    expect(unknown.title).toBe("Morgen gibt’s deinen Favoriten");
   });
 
   test("skips subscribers without matches", () => {
     expect(
       buildNotifications(
         [
-          { id: "a", favorites: ["schnitzel"], mensaIds: [] },
-          { id: "b", favorites: ["suppe"], mensaIds: ["hs"] },
+          { id: "a", favorites: ["schnitzel"], mensaIds: [], locale: "de" },
+          { id: "b", favorites: ["suppe"], mensaIds: ["hs"], locale: "de" },
         ],
         servings,
         "2026-11-14",
-        "Morgen"
+        { tomorrow: true }
       )
     ).toEqual([]);
   });

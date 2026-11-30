@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import de from "@/i18n/messages/de";
 import {
-  ALLERGENS,
+  ALLERGEN_CODES,
   allergenGroups,
+  ingredientName,
   isAllergenCode,
   normalizeAllergenCodes,
 } from "./allergens";
@@ -46,13 +48,36 @@ describe("normalizeAllergenCodes", () => {
   });
 });
 
-describe("ALLERGENS", () => {
+describe("ALLERGEN_CODES", () => {
   test("covers A to N exactly once", () => {
-    const codes = ALLERGENS.map((a) => a.code);
+    const codes = [...ALLERGEN_CODES];
     expect(codes.join("")).toBe("ABCDEFGHIJKLMN");
     for (const code of codes) {
       expect(isAllergenCode(code)).toBe(true);
     }
     expect(isAllergenCode("O")).toBe(false);
+  });
+});
+
+describe("ingredientName", () => {
+  test("translated by code, unknown codes keep the data label", () => {
+    // Deutsch: Bezeichnung aus den Daten, wie geliefert
+    expect(ingredientName("1:Farbstoffe", de.ingredients, "de")).toEqual({
+      code: "1",
+      name: "Farbstoffe",
+    });
+    const en = {
+      ...de.ingredients,
+      codes: { ...de.ingredients.codes, A1: "contains wheat gluten" },
+      unknown: "Unknown",
+    };
+    expect(ingredientName("A1:enthält Weizengluten", en, "en").name).toBe(
+      "contains wheat gluten"
+    );
+    expect(ingredientName("99:Neu", en, "en")).toEqual({
+      code: "99",
+      name: "Neu",
+    });
+    expect(ingredientName("Grillen:Unbekannt", en, "en").name).toBe("Unknown");
   });
 });

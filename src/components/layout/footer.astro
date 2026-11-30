@@ -5,12 +5,14 @@ import { Heart, MessageCircleHeart } from "@lucide/astro";
 import Button from "@/components/ui/button.astro";
 import Brand from "./brand.astro";
 
+const { t, href } = Astro.locals.i18n;
+const f = t.common.footer;
 const LINKS = [
-  { href: "/", label: "Speiseplan" },
-  { href: "/kontakt", label: "Kontakt" },
-  { href: "/feedback", label: "Feedback" },
-  { href: "/datenschutz", label: "Datenschutz" },
-  { href: "/impressum", label: "Impressum" },
+  { href: href("/"), label: f.plan },
+  { href: href("/kontakt"), label: f.contact },
+  { href: href("/feedback"), label: f.feedback },
+  { href: href("/datenschutz"), label: f.privacy },
+  { href: href("/impressum"), label: f.imprint },
 ];
 ---
 
@@ -28,16 +30,15 @@ const LINKS = [
   </svg>
   <div class="container-page grid gap-10 py-12 md:grid-cols-[1.2fr_1fr_1.2fr] md:items-start">
     <div class="space-y-3">
-      <a class="inline-flex items-center gap-2.5" href="/">
+      <a class="inline-flex items-center gap-2.5" href={href("/")}>
         <Brand />
       </a>
       <p class="max-w-xs text-muted-foreground leading-relaxed">
-        Die Speisepläne der Mensen in Halle – schnell, übersichtlich und mit
-        euren Bewertungen.
+        {f.tagline}
       </p>
     </div>
 
-    <nav aria-label="Fußzeile">
+    <nav aria-label={f.nav}>
       <ul class="grid grid-cols-2 gap-x-6 gap-y-2.5">
         {
           LINKS.map((link) => (
@@ -55,28 +56,25 @@ const LINKS = [
     </nav>
 
     <div class="rounded-3xl bg-card p-5 shadow-soft ring-1 ring-border/60">
-      <p class="font-bold font-display text-base">Fehlt dir was?</p>
+      <p class="font-bold font-display text-base">{f.missingTitle}</p>
       <p class="mt-1 text-muted-foreground">
-        Speisly ist noch in Entwicklung und wird ständig besser. Wir freuen uns
-        über jede Idee!
+        {f.missingText}
       </p>
-      <Button class="mt-4" href="/feedback" size="sm" variant="secondary">
+      <Button class="mt-4" href={href("/feedback")} size="sm" variant="secondary">
         <MessageCircleHeart class="size-4" />
-        Feedback geben
+        {f.giveFeedback}
       </Button>
     </div>
   </div>
   <div class="border-border/70 border-t">
     <p class="container-page pt-5 text-center text-muted-foreground text-xs leading-relaxed">
-      Alle Angaben ohne Gewähr, insbesondere zu Gerichten, Preisen,
-      Inhaltsstoffen und Allergenen. Die Daten stammen vom Studentenwerk Halle;
-      verbindlich sind die Aushänge in der Mensa.
+      {f.disclaimer}
     </p>
     <p class="container-page flex flex-wrap items-center justify-center gap-1.5 pt-3 pb-5 text-muted-foreground text-xs">
       <span>{`© ${new Date().getFullYear()} Speisly`}</span>
       <span aria-hidden="true">·</span>
       <span class="inline-flex items-center gap-1">
-        Mit <Heart class="size-3.5 fill-primary text-primary" /><span class="sr-only">Liebe</span> für die Studis in Halle
+        {f.madeWithBefore} <Heart class="size-3.5 fill-primary text-primary" /><span class="sr-only">{f.love}</span> {f.madeWithAfter}
       </span>
     </p>
   </div>

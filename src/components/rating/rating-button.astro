@@ -15,6 +15,7 @@ type Props = {
   class?: string;
 };
 const { mealId, mensaMealId, dishKey, class: className } = Astro.props;
+const b = Astro.locals.i18n.t.rating.button;
 
 const classFor = (variant: "default" | "outline") =>
   cn(buttonVariants({ variant, size: "lg" }), "w-full", className);
@@ -30,4 +31,4 @@ const classFor = (variant: "default" | "outline") =>
   data-mensa-meal-id={mensaMealId}
   data-rate-button="new"
   type="button"
-><span data-rate-label="new"><Icon class="size-4 fill-current" name="star" />Jetzt bewerten</span><span data-rate-label="existing"><Icon class="size-4" name="star" />Bewertung ändern</span><span data-rate-label="loading"><Icon class="size-4 animate-spin" name="loader-circle" />Laden...</span></button>
+><span data-rate-label="new"><Icon class="size-4 fill-current" name="star" />{b.rate}</span><span data-rate-label="existing"><Icon class="size-4" name="star" />{b.change}</span><span data-rate-label="loading"><Icon class="size-4 animate-spin" name="loader-circle" />{b.loading}</span></button>

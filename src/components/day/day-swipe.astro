@@ -1,6 +1,7 @@
 ---
 // Wischgeste zwischen Tagen (nur Handy): nach links wischen → nächster
-// Werktag, nach rechts → vorheriger. Beim Ziehen fährt vom Rand eine
+// Werktag, nach rechts → vorheriger (bei `dir="rtl"` umgekehrt, die Karten
+// sitzen dann am anderen Rand). Beim Ziehen fährt vom Rand eine
 // Vorschau-Karte herein („Morgen · Mittwoch, 15. Oktober“), ab der Schwelle
 // färbt sie sich und Loslassen wechselt den Tag; bis der neue Tag da ist,
 // dreht sich ein Spinner in der Karte und Platzhalter-Karten erscheinen. Die Liste folgt dem Finger
@@ -20,6 +21,7 @@ type Props = {
 };
 
 const { date, today } = Astro.props;
+const { href, locale } = Astro.locals.i18n;
 
 const isWeekend = (isoDay: string) =>
   [0, 6].includes(isoDayToLocalDate(isoDay).getDay());
@@ -40,9 +42,11 @@ function preview(day: string | null) {
   }
   const near = Math.abs(diffDays(today, day)) <= 2;
   return {
-    href: day === today ? "/" : `/day/${day}`,
-    title: near ? formatRelativeDay(day, today) : formatDay(day, "EEEE"),
-    subtitle: formatDay(day, near ? "EEEE, d. MMMM" : "d. MMMM"),
+    href: href(day === today ? "/" : `/day/${day}`),
+    title: near
+      ? formatRelativeDay(day, today, locale)
+      : formatDay(day, "weekday", locale),
+    subtitle: formatDay(day, near ? "weekdayDayMonth" : "dayMonth", locale),
   };
 }
 
@@ -60,13 +64,13 @@ const sides = [
           aria-hidden="true"
           class={cn(
             "swipe-peek pointer-events-none fixed top-[42%] z-40 -translate-y-1/2 flex items-center gap-3 rounded-3xl bg-card py-3 text-foreground opacity-0 shadow-lift ring-1 ring-border/70 transition-[background-color,color,box-shadow] duration-200 md:hidden",
-            side === "prev" ? "left-0 origin-left flex-row rounded-l-none pr-5 pl-3" : "right-0 origin-right flex-row-reverse rounded-r-none pr-3 pl-5 text-right"
+            side === "prev" ? "start-0 origin-left rtl:origin-right flex-row rounded-s-none ps-3 pe-5" : "end-0 origin-right rtl:origin-left flex-row-reverse rounded-e-none ps-5 pe-3 text-end"
           )}
           data-href={target.href}
           data-swipe-peek={side}
         >
           <span class="swipe-peek-icon grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-[background-color,color,scale] duration-200">
-            {side === "prev" ? <ArrowLeft class="swipe-peek-arrow size-5" /> : <ArrowRight class="swipe-peek-arrow size-5" />}
+            {side === "prev" ? <ArrowLeft class="swipe-peek-arrow size-5 rtl:-scale-x-100" /> : <ArrowRight class="swipe-peek-arrow size-5 rtl:-scale-x-100" />}
             <LoaderCircle class="swipe-peek-spin size-5 animate-spin" />
           </span>
           <span class="flex flex-col leading-tight">
@@ -95,7 +99,7 @@ const sides = [
           style={`--i: ${i}`}
         >
           <Skeleton class="aspect-4/3 rounded-2xl" />
-          <div class="flex flex-col gap-2 py-1 pr-1.5">
+          <div class="flex flex-col gap-2 py-1 pe-1.5">
             <Skeleton class="h-4 w-full rounded-md" />
             <Skeleton class="h-4 w-2/3 rounded-md" />
             <div class="flex justify-between pt-4">
@@ -114,11 +118,18 @@ const sides = [
   [data-swipe-skeleton][data-from] {
     display: block;
   }
+  /* Richtung in Leserichtung: bei rtl kommt „weiter“ von links */
   [data-swipe-skeleton][data-from="next"] {
     --swipe-from: 40px;
   }
   [data-swipe-skeleton][data-from="prev"] {
     --swipe-from: -40px;
+  }
+  [dir="rtl"] [data-swipe-skeleton][data-from="next"] {
+    --swipe-from: -40px;
+  }
+  [dir="rtl"] [data-swipe-skeleton][data-from="prev"] {
+    --swipe-from: 40px;
   }
   [data-swipe-skeleton][data-from] .swipe-skel {
     animation: swipe-enter 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -147,6 +158,12 @@ const sides = [
   }
   html[data-swipe-enter="prev"] [data-swipe-surface] {
     --swipe-from: -56px;
+  }
+  html[dir="rtl"][data-swipe-enter="next"] [data-swipe-surface] {
+    --swipe-from: -56px;
+  }
+  html[dir="rtl"][data-swipe-enter="prev"] [data-swipe-surface] {
+    --swipe-from: 56px;
   }
   @media (prefers-reduced-motion: reduce) {
     html[data-swipe-enter] [data-swipe-surface],
@@ -182,6 +199,8 @@ const sides = [
   const EDGE = 24;
   /** Bewegung, ab der die Richtung (horizontal/vertikal) feststeht */
   const LOCK = 10;
+  /** Leserichtung von rechts nach links: Wischen nach rechts → nächster Tag */
+  const RTL = document.documentElement.dir === "rtl";
 
   const surface = document.querySelector<HTMLElement>("[data-swipe-surface]");
   const skeleton = document.querySelector<HTMLElement>("[data-swipe-skeleton]");
@@ -209,7 +228,7 @@ const sides = [
   let settling: { stop: () => void } | null = null;
 
   const threshold = () => Math.min(110, window.innerWidth * 0.28);
-  const sideOf = (value: number): Side => (value < 0 ? "next" : "prev");
+  const sideOf = (value: number): Side => ((value < 0) !== RTL ? "next" : "prev");
   const loadMotion = () => import("motion");
 
   /** Start in Eingaben, Dialogen oder horizontal scrollbaren Leisten ignorieren */
@@ -266,7 +285,9 @@ const sides = [
       // fährt vom Rand herein und bleibt an ihm kleben
       const offset = (1 - progress) * 100;
       peek.style.opacity = String(Math.min(progress * 1.6, 1));
-      peek.style.transform = `translateX(${side === "next" ? offset : -offset}%) scale(${0.85 + progress * 0.15 + exit * 0.08})`;
+      // `next` sitzt am Ende der Zeile: rechts, bei rtl links
+      const fromRight = (side === "next") !== RTL;
+      peek.style.transform = `translateX(${fromRight ? offset : -offset}%) scale(${0.85 + progress * 0.15 + exit * 0.08})`;
     }
 
     const isArmed = progress >= 1;

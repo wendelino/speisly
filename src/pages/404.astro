@@ -5,9 +5,12 @@ import { House, UtensilsCrossed } from "@lucide/astro";
 import Button from "@/components/ui/button.astro";
 import EmptyState from "@/components/ui/empty-state.astro";
 import BaseLayout from "@/layouts/base-layout.astro";
+
+const { t, href } = Astro.locals.i18n;
+const n = t.common.notFound;
 ---
 
-<BaseLayout title="Seite nicht gefunden">
+<BaseLayout title={n.title}>
   <main class="container-page flex min-h-[60vh] flex-col items-center justify-center">
     <p
       aria-hidden="true"
@@ -17,15 +20,15 @@ import BaseLayout from "@/layouts/base-layout.astro";
     </p>
     <EmptyState
       class="pt-0"
-      description="Diese Seite gibt’s leider nicht (mehr). Vielleicht findest du dein Gericht auf dem Speiseplan?"
+      description={n.description}
       headingLevel="h1"
-      title="Hier ist der Teller leer"
+      title={n.heading}
       tone="peach"
     >
       <UtensilsCrossed slot="icon" />
-      <Button href="/" size="lg">
+      <Button href={href("/")} size="lg">
         <House class="size-4" />
-        Zum Speiseplan
+        {n.toPlan}
       </Button>
     </EmptyState>
   </main>

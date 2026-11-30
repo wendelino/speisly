@@ -1,3 +1,27 @@
+import type { I18n } from "@/i18n";
+import { LOCALE_INFO } from "@/i18n/locales";
+
+type PluralForms = {
+  other: string;
+  zero?: string;
+  one?: string;
+  two?: string;
+  few?: string;
+  many?: string;
+};
+
+/** Texte für `filterBoot` (als JSON eingebettet) */
+export type FilterBootTexts = {
+  /** Locale für `Intl` (LOCALE_INFO) */
+  intl: string;
+  mensen: PluralForms;
+  allergens: PluralForms;
+  hidden: PluralForms;
+  shown: PluralForms;
+  show: string;
+  hideAgain: string;
+};
+
 /**
  * Filter (Mensen, vegetarisch/vegan) werden rein per CSS angewendet: Die Seite
  * ist für alle gleich (gecacht), der Filterzustand lebt in Cookies.
@@ -17,9 +41,11 @@
  * per `toString()` inline eingebettet wird.
  *
  * `totalMensen`: Zahl der angezeigten Mensen; sind alle ausgewählt, gibt es
- * keinen Chip „N Mensen“.
+ * keinen Chip „N Mensen“. `texts`: Texte in der Sprache der Seite
+ * (`filterBootTexts`), weil das Script vor den Browser-Texten läuft
+ * (i18n/client.ts).
  */
-export function filterBoot(totalMensen: number) {
+export function filterBoot(totalMensen: number, texts: FilterBootTexts) {
   const COOKIES = {
     mensen: "speisly_mensa_preferences",
     veggie: "speisly_veggie_filter",
@@ -70,8 +96,17 @@ export function filterBoot(totalMensen: number) {
 
   let current = state;
 
-  const plural = (n: number, one: string, many: string) =>
-    `${n} ${n === 1 ? one : many}`;
+  // Mehrzahl wie `count` in i18n/format.ts (hier in sich geschlossen)
+  const rules = new Intl.PluralRules(texts.intl);
+  const numbers = new Intl.NumberFormat(texts.intl);
+  const count = (forms: PluralForms, n: number) => {
+    const category = rules.select(n) as keyof PluralForms;
+    const template =
+      (n === 0 ? forms.zero : undefined) ?? forms[category] ?? forms.other;
+    return template.replaceAll("{count}", numbers.format(n));
+  };
+  // Text als CSS-String für `content`
+  const cssString = (text: string) => JSON.stringify(text);
 
   // Hinweis je Mensa: Gerichte zählen, die Ernährungs- oder Allergen-Filter
   // ausblenden. Nur sichtbar, wenn > 0.
@@ -115,14 +150,11 @@ export function filterBoot(totalMensen: number) {
       }
       note.hidden = total === 0;
       if (group.hasAttribute("data-show-all")) {
-        text.textContent =
-          total === 1
-            ? "1 ausgeblendetes Gericht wird angezeigt"
-            : `${total} ausgeblendete Gerichte werden angezeigt`;
-        toggle.textContent = "Wieder ausblenden";
+        text.textContent = count(texts.shown, total);
+        toggle.textContent = texts.hideAgain;
       } else {
-        text.textContent = `${plural(total, "Gericht", "Gerichte")} ausgeblendet`;
-        toggle.textContent = "Anzeigen";
+        text.textContent = count(texts.hidden, total);
+        toggle.textContent = texts.show;
       }
     }
   };
@@ -158,10 +190,10 @@ export function filterBoot(totalMensen: number) {
     }
     // Chip „N Mensen“ (nicht bei „alle Mensen“ ausgewählt) und Punkt am
     // Filter-Button
-    const count = next.selectedMensen.length;
-    const mensaChip = count > 0 && count !== totalMensen;
+    const mensaCount = next.selectedMensen.length;
+    const mensaChip = mensaCount > 0 && mensaCount !== totalMensen;
     if (mensaChip) {
-      css += `[data-chip="mensen"]{display:inline-flex!important}[data-chip="mensen"] [data-chip-label]::before{content:"${count} ${count === 1 ? "Mensa" : "Mensen"}"}`;
+      css += `[data-chip="mensen"]{display:inline-flex!important}[data-chip="mensen"] [data-chip-label]::before{content:${cssString(count(texts.mensen, mensaCount))}}`;
     }
     // Allergene: Karten mit einer der Gruppen ausblenden, Chip „Ohne N Allergene“
     const allergens = next.hiddenAllergens.filter((code) =>
@@ -174,7 +206,7 @@ export function filterBoot(totalMensen: number) {
         .join(",");
       css +=
         `[data-meal]:is(${sel}):not([data-show-all] *){display:none!important}` +
-        `[data-chip="allergens"]{display:inline-flex!important}[data-chip="allergens"] [data-chip-label]::before{content:"${allergens.length} ${allergens.length === 1 ? "Allergen" : "Allergene"}"}`;
+        `[data-chip="allergens"]{display:inline-flex!important}[data-chip="allergens"] [data-chip-label]::before{content:${cssString(count(texts.allergens, allergens.length))}}`;
     }
     root.toggleAttribute(
       "data-filter-active",
@@ -200,5 +232,21 @@ export function filterBoot(totalMensen: number) {
     apply,
     refresh: hints,
     cookies: COOKIES,
+  };
+}
+
+/** Texte für `filterBoot` aus den Wörterbüchern `filter` und `plan` */
+export function filterBootTexts({
+  t,
+  locale,
+}: Pick<I18n, "t" | "locale">): FilterBootTexts {
+  return {
+    intl: LOCALE_INFO[locale].intl,
+    mensen: t.filter.fab.mensaChip,
+    allergens: t.filter.fab.allergenChip,
+    hidden: t.plan.hiddenNote.hidden,
+    shown: t.plan.hiddenNote.shown,
+    show: t.plan.hiddenNote.show,
+    hideAgain: t.plan.hiddenNote.hideAgain,
   };
 }

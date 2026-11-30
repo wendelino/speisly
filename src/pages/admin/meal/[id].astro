@@ -13,7 +13,7 @@ import Card from "@/components/ui/card.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
 import { FIELD_LABEL, formatChangeValue, formatDateTime } from "@/lib/admin-format";
 import { toIsoDay } from "@/lib/dates";
-import { formatDay, formatDecimal, formatEuro } from "@/lib/format";
+import { formatDayDe, formatDecimalDe, formatEuroDe } from "@/lib/format";
 import { getAdminMeal } from "@/server/queries/admin";
 import { getMealDishKeys } from "@/server/queries/admin-dishes";
 
@@ -29,8 +29,8 @@ const mergeTargets = (key: string, scope: string) =>
   dishKeys.filter((other) => other.key !== key && other.scope === scope);
 const { meal, changes, servings, removals, ratings, errors } = detail;
 const day = (date: Date | string) =>
-  formatDay(typeof date === "string" ? date : toIsoDay(date), "EEE, dd.MM.yy");
-const euro = (cents: number) => `${formatEuro(cents)} €`;
+  formatDayDe(typeof date === "string" ? date : toIsoDay(date), "EEE, dd.MM.yy");
+const euro = (cents: number) => `${formatEuroDe(cents)} €`;
 const facts = [
   ["Preise (Stud. / Mitarb. / Gast)", `${euro(meal.priceStud)} / ${euro(meal.priceWork)} / ${euro(meal.priceGuest)}`],
   ["Quelle", `${meal.dataSourceSlug} · ${meal.srcId}`],
@@ -39,7 +39,7 @@ const facts = [
   [
     "Bewertungen",
     ratings.count > 0 && ratings.avg !== null
-      ? `${ratings.count} · Ø ${formatDecimal(ratings.avg)} ★`
+      ? `${ratings.count} · Ø ${formatDecimalDe(ratings.avg)} ★`
       : "keine",
   ],
 ];

@@ -3,11 +3,13 @@
 // Leerlauf vorgeladen (cookie-preferences.mount.tsx).
 import { Cookie } from "@lucide/astro";
 import Button from "@/components/ui/button.astro";
+
+const { t } = Astro.locals.i18n;
 ---
 
 <Button aria-haspopup="dialog" class="mt-2" data-cookie-preferences variant="outline">
   <Cookie class="size-4" />
-  Cookie-Einstellungen ändern
+  {t.consent.change}
 </Button>
 
 <script>

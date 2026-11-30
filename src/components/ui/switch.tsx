@@ -21,7 +21,7 @@ function Switch({
     >
       <SwitchPrimitiveThumb
         className={cn(
-          "pointer-events-none block size-5 rounded-full bg-white shadow-soft ring-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
+          "rtl:data-[state=checked]:-translate-x-5 pointer-events-none block size-5 rounded-full bg-white shadow-soft ring-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0"
         )}
         data-slot="switch-thumb"
       />

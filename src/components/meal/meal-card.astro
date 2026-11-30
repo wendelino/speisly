@@ -7,6 +7,7 @@
 // Klassen m-*: src/styles/meal.css. data-vt: Rolle für die View Transition,
 // der Name entsteht erst beim Klick (lib/view-transitions.ts).
 import Icon from "@/components/icons/icon.astro";
+import { count } from "@/i18n";
 import { allergenGroups } from "@/lib/allergens";
 import { formatDecimal } from "@/lib/format";
 import { visibleIngredientTypes } from "@/lib/ingredients";
@@ -22,6 +23,7 @@ type Props = {
 };
 
 const { meal, priority = false, order } = Astro.props;
+const { t, href, locale } = Astro.locals.i18n;
 const style = order
   ? `--o-pa:${order.priceAsc};--o-pd:${order.priceDesc};--o-r:${order.rating}`
   : undefined;
@@ -37,11 +39,11 @@ const allergens = allergenGroups(meal.ingredients);
   data-meal-id={meal.id}
   data-vegan={meal.flags.isVegan ? "" : undefined}
   data-veggie={meal.flags.isVeggie ? "" : undefined}
-  href={`/meal/${meal.id}?mmid=${meal.mensaMealId}`}
+  href={href(`/meal/${meal.id}?mmid=${meal.mensaMealId}`)}
   style={style}
 >
   <MealImage alt={meal.name} priority={priority} src={meal.imgPath} vt />
-  <div class="absolute -top-2 left-0.5 " data-vt="ingredients">
+  <div class="absolute -top-2 start-0.5 " data-vt="ingredients">
     {
       visibleIngredientTypes(meal.flags).map((type) => (
         <DietBadge type={type} />
@@ -50,20 +52,20 @@ const allergens = allergenGroups(meal.ingredients);
   </div>
   <span aria-hidden="true" class="m-fav"><Icon class="size-3.5" name="heart" /></span>
   <div class="m-body">
-    <h3 class="m-title" data-vt="title">
+    <h3 class="m-title" data-vt="title" dir="auto">
       {`${meal.name} ${meal.subtitle}`}
     </h3><div class="m-foot">
       <span class="m-price-row"><PriceTag cents={meal.priceStud} vt />{
         meal.rating && (
           <span class="m-rate">
             <Icon class="size-3.5 fill-gold text-gold" name="star" />
-            {formatDecimal(meal.rating.value)}
-            <span class="sr-only">{` von 5 Sternen (${meal.rating.count} ${meal.rating.count === 1 ? "Bewertung" : "Bewertungen"})`}</span>
+            <span aria-hidden="true">{formatDecimal(meal.rating.value, locale)}</span>
+            <span class="sr-only">{count(t.plan.cardRating, meal.rating.count, locale, { rating: formatDecimal(meal.rating.value, locale) })}</span>
           </span>
         )
       }</span><span
         aria-hidden="true"
-        class="m-go">→</span>
+        class="m-go rtl:-scale-x-100">→</span>
     </div>
   </div></a
 >

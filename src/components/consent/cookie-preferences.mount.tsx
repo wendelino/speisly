@@ -15,7 +15,12 @@ function CookiePreferences() {
         open={open}
         returnFocus="[data-cookie-preferences]"
       />
-      <Toaster position="top-right" />
+      {/* oben am Zeilenende, bei Arabisch also links */}
+      <Toaster
+        position={
+          document.documentElement.dir === "rtl" ? "top-left" : "top-right"
+        }
+      />
     </>
   );
 }

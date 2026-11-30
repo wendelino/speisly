@@ -1,6 +1,7 @@
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { and, eq } from "drizzle-orm";
+import { isLocale } from "@/i18n/locales";
 import { todayBerlin } from "@/lib/dates";
 import { mensaMeal } from "@/lib/db/schema/schema";
 import { MAX_FAVORITES } from "@/lib/favorites";
@@ -21,6 +22,7 @@ import { db } from "@/server/db";
 import { saveFeedback } from "@/server/feedback";
 import { logError } from "@/server/log";
 import { deleteMyData, getMyData } from "@/server/my-data";
+import { aiConfig, testAi } from "@/server/pipeline/dish/ai";
 import {
   type CurateError,
   type CurateResult,
@@ -33,11 +35,7 @@ import {
   getFavoriteMeals,
   legacyFavoriteKeys,
 } from "@/server/queries/favorites";
-import {
-  RATE_LIMIT_MESSAGE,
-  type RateLimitName,
-  takeRateLimit,
-} from "@/server/rate-limit";
+import { type RateLimitName, takeRateLimit } from "@/server/rate-limit";
 import {
   deleteUserRating,
   getUserRating,
@@ -96,7 +94,13 @@ async function curated(
 /** Formularwert "true"/"false" (z.coerce.boolean macht aus "false" true) */
 const flag = z.enum(["true", "false"]).transform((value) => value === "true");
 
-const NO_CONSENT = "Bewertungen sind nur mit Cookie-Consent möglich";
+/**
+ * Meldungen für Nutzer in der Sprache der Seite, von der die Action kommt
+ * (Referer, src/middleware.ts); Admin-Actions bleiben deutsch
+ */
+const errorsOf = (context: { locals: App.Locals }) =>
+  context.locals.i18n.t.errors;
+
 const id = z.string().min(1).max(64);
 const stars = z.number().int().min(1).max(5);
 
@@ -119,10 +123,11 @@ export const server = {
         type: z.enum(["contact", "feedback"]).default("feedback"),
       }),
       handler: async (input, context) => {
+        const errors = errorsOf(context);
         if (!withinLimit("feedback", context)) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
-            message: RATE_LIMIT_MESSAGE,
+            message: errors.rateLimit,
           });
         }
         try {
@@ -135,8 +140,7 @@ export const server = {
           });
           throw new ActionError({
             code: "INTERNAL_SERVER_ERROR",
-            message:
-              "Da ist etwas schiefgelaufen. Bitte versuch es noch einmal.",
+            message: errors.generic,
           });
         }
       },
@@ -166,12 +170,13 @@ export const server = {
         comment: z.string().max(500).optional(),
       }),
       handler: async (input, context): Promise<RatingResult> => {
+        const errors = errorsOf(context);
         try {
           if (!hasConsent(context.cookies)) {
-            return { success: false, message: NO_CONSENT };
+            return { success: false, message: errors.rating.noConsent };
           }
           if (!withinLimit("rating", context)) {
-            return { success: false, message: RATE_LIMIT_MESSAGE };
+            return { success: false, message: errors.rateLimit };
           }
           // Die Ausgabe muss zum Gericht gehören; ihr Text und Schlüssel
           // kommen aus der DB, nie vom Client
@@ -192,10 +197,7 @@ export const server = {
             )
             .limit(1);
           if (!serving) {
-            return {
-              success: false,
-              message: "Fehler beim Speichern der Bewertung",
-            };
+            return { success: false, message: errors.rating.saveFailed };
           }
           const userId = await getOrCreateUser(context);
           const { result, ratingId, heldComment } = await upsertRating(
@@ -220,8 +222,8 @@ export const server = {
             success: true,
             message:
               result === "created"
-                ? "Bewertung erstellt"
-                : "Bewertung aktualisiert",
+                ? errors.rating.created
+                : errors.rating.updated,
             updatedAt: new Date(),
           };
         } catch (error) {
@@ -231,10 +233,7 @@ export const server = {
             source: "ratings",
             notify: false,
           });
-          return {
-            success: false,
-            message: "Fehler beim Speichern der Bewertung",
-          };
+          return { success: false, message: errors.rating.saveFailed };
         }
       },
     }),
@@ -243,28 +242,26 @@ export const server = {
     delete: defineAction({
       input: z.union([z.object({ ratingId: id }), z.object({ dishKey: id })]),
       handler: async (input, context): Promise<RatingResult> => {
+        const errors = errorsOf(context);
         try {
           if (!hasConsent(context.cookies)) {
-            return { success: false, message: NO_CONSENT };
+            return { success: false, message: errors.rating.noConsent };
           }
           if (!withinLimit("rating", context)) {
-            return { success: false, message: RATE_LIMIT_MESSAGE };
+            return { success: false, message: errors.rateLimit };
           }
           const userId = await getUserId(context);
           if (!userId) {
-            return { success: false, message: "Keine Bewertung gefunden" };
+            return { success: false, message: errors.rating.notFound };
           }
           const dishKey = await deleteUserRating(userId, input);
           if (!dishKey) {
-            return {
-              success: false,
-              message: "Fehler beim Löschen der Bewertung",
-            };
+            return { success: false, message: errors.rating.deleteFailed };
           }
           await invalidateTags(context.cache, [TAG.ratings(dishKey)], {
             settle: true,
           });
-          return { success: true, message: "Bewertung gelöscht" };
+          return { success: true, message: errors.rating.deleted };
         } catch (error) {
           logError({
             message: "Error deleting rating",
@@ -272,10 +269,7 @@ export const server = {
             source: "ratings",
             notify: false,
           });
-          return {
-            success: false,
-            message: "Fehler beim Löschen der Bewertung",
-          };
+          return { success: false, message: errors.rating.deleteFailed };
         }
       },
     }),
@@ -301,14 +295,12 @@ export const server = {
         { ratingId, liked },
         context
       ): Promise<{ success: boolean; message?: string; likes?: number }> => {
+        const errors = errorsOf(context);
         if (!hasConsent(context.cookies)) {
-          return {
-            success: false,
-            message: "Liken ist nur mit Cookie-Consent möglich",
-          };
+          return { success: false, message: errors.comment.likeNoConsent };
         }
         if (!withinLimit("like", context)) {
-          return { success: false, message: RATE_LIMIT_MESSAGE };
+          return { success: false, message: errors.rateLimit };
         }
         try {
           const userId = await getOrCreateUser(context);
@@ -318,8 +310,8 @@ export const server = {
               success: false,
               message:
                 result.reason === "own"
-                  ? "Den eigenen Kommentar kannst du nicht liken"
-                  : "Kommentar nicht gefunden",
+                  ? errors.comment.likeOwn
+                  : errors.comment.notFound,
             };
           }
           await invalidateTags(context.cache, [TAG.comments(result.dishKey)], {
@@ -333,7 +325,7 @@ export const server = {
             source: "ratings",
             notify: false,
           });
-          return { success: false, message: "Das hat nicht geklappt" };
+          return { success: false, message: errors.failed };
         }
       },
     }),
@@ -353,21 +345,22 @@ export const server = {
         input,
         context
       ): Promise<{ success: boolean; message?: string }> => {
+        const errors = errorsOf(context);
         if (!withinLimit("report", context)) {
-          return { success: false, message: RATE_LIMIT_MESSAGE };
+          return { success: false, message: errors.rateLimit };
         }
         try {
           const result = await reportComment(context.cache, input);
           return result.ok
             ? { success: true }
-            : { success: false, message: "Kommentar nicht gefunden" };
+            : { success: false, message: errors.comment.notFound };
         } catch (error) {
           logError({
             message: "Error reporting comment",
             ctx: { ratingId: input.ratingId, error },
             source: "ratings",
           });
-          return { success: false, message: "Das hat nicht geklappt" };
+          return { success: false, message: errors.failed };
         }
       },
     }),
@@ -385,7 +378,7 @@ export const server = {
         if (!withinLimit("read", context)) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
-            message: RATE_LIMIT_MESSAGE,
+            message: errorsOf(context).rateLimit,
           });
         }
         return getFavoriteMeals([...new Set(keys)], todayBerlin());
@@ -401,7 +394,7 @@ export const server = {
         if (!withinLimit("read", context)) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
-            message: RATE_LIMIT_MESSAGE,
+            message: errorsOf(context).rateLimit,
           });
         }
         return Object.fromEntries(await legacyFavoriteKeys([...new Set(ids)]));
@@ -421,13 +414,20 @@ export const server = {
         }),
         favorites: z.array(id).max(MAX_FAVORITES),
         mensaIds: z.array(id).max(50),
+        /** Sprache der Seite (Texte der Benachrichtigungen) */
+        locale: z.string().max(8).optional(),
       }),
-      handler: async (input, context) => {
+      handler: async ({ locale, ...input }, context) => {
+        const errors = errorsOf(context);
         if (!withinLimit("push", context)) {
-          return { success: false, message: RATE_LIMIT_MESSAGE };
+          return { success: false, message: errors.rateLimit };
         }
         try {
-          await upsertSubscription(input);
+          await upsertSubscription({
+            ...input,
+            // ältere Seiten schicken keine: Sprache der Seite (Referer)
+            locale: isLocale(locale) ? locale : context.locals.i18n.locale,
+          });
           return { success: true };
         } catch (error) {
           logError({
@@ -436,7 +436,7 @@ export const server = {
             source: "push",
             notify: false,
           });
-          return { success: false, message: "Das hat nicht geklappt" };
+          return { success: false, message: errors.failed };
         }
       },
     }),
@@ -458,7 +458,7 @@ export const server = {
         if (!withinLimit("read", context)) {
           throw new ActionError({
             code: "TOO_MANY_REQUESTS",
-            message: RATE_LIMIT_MESSAGE,
+            message: errorsOf(context).rateLimit,
           });
         }
         const userId = await getUserId(context);
@@ -472,8 +472,9 @@ export const server = {
         _input,
         context
       ): Promise<{ success: boolean; message?: string }> => {
+        const errors = errorsOf(context);
         if (!withinLimit("rating", context)) {
-          return { success: false, message: RATE_LIMIT_MESSAGE };
+          return { success: false, message: errors.rateLimit };
         }
         const userId = await getUserId(context);
         if (!userId) {
@@ -493,11 +494,7 @@ export const server = {
             source: "ratings",
             notify: false,
           });
-          return {
-            success: false,
-            message:
-              "Das hat nicht geklappt. Bitte versuch es später noch einmal.",
-          };
+          return { success: false, message: errors.failedLater };
         }
       },
     }),
@@ -551,6 +548,20 @@ export const server = {
       handler: async ({ scope, text }, context) => {
         requireAdmin(context.locals);
         return curated(context.cache, await splitDishText(scope, text));
+      },
+    }),
+    /** Probeaufruf an die KI (Übersicht, Karte „Umgebung“) */
+    testAi: defineAction({
+      accept: "form",
+      handler: async (_input, context) => {
+        requireAdmin(context.locals);
+        if (!aiConfig) {
+          throw new ActionError({
+            code: "BAD_REQUEST",
+            message: "KI nicht eingerichtet (AI_API_URL, AI_API_TOKEN)",
+          });
+        }
+        return await testAi(aiConfig);
       },
     }),
     /** Push-Meldungen (Fehler, neue Kommentare) auf diesem Gerät */

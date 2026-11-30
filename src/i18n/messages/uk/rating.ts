@@ -1,0 +1,117 @@
+import { plural } from "@/i18n/format";
+import type { Messages } from "@/i18n/types";
+
+export default {
+  criteria: {
+    price: "Ціна/якість",
+    quantity: "Порція",
+    taste: "Смак",
+  },
+  summary: {
+    empty: "Ще немає оцінок",
+    emptyHint: "Уже куштував(-ла)? Розкажи, як смакувало!",
+    fromCount: plural({
+      one: "на основі {count} оцінки",
+      few: "на основі {count} оцінок",
+      many: "на основі {count} оцінок",
+      other: "на основі {count} оцінки",
+    }),
+    count: plural({
+      one: "{count} оцінка",
+      few: "{count} оцінки",
+      many: "{count} оцінок",
+      other: "{count} оцінки",
+    }),
+    mensaCount: plural({
+      one: ", {count} оцінка",
+      few: ", {count} оцінки",
+      many: ", {count} оцінок",
+      other: ", {count} оцінки",
+    }),
+    showMore: "Показати більше",
+    showLess: "Показати менше",
+    byMensa: "За їдальнями",
+    recent: "Останні дні в меню",
+    comments: "Коментарі",
+    report: "Поскаржитися",
+  },
+  likes: {
+    label: "Подобається",
+    labelCount: "Подобається ({count})",
+    own: plural({
+      one: "Твій коментар, {count} вподобання",
+      few: "Твій коментар, {count} вподобання",
+      many: "Твій коментар, {count} вподобань",
+      other: "Твій коментар, {count} вподобання",
+    }),
+    failed: "Не вдалося",
+  },
+  button: {
+    rate: "Оцінити",
+    change: "Змінити оцінку",
+    loading: "Завантаження...",
+  },
+  dialog: {
+    title: "Оцінити страву",
+    description: "Як тобі смакувало? Твої зірки допомагають усім обирати.",
+    overall: "Загальна оцінка *",
+    comment: "Коментар (необов’язково)",
+    commentPlaceholder: "Було дуже смачно, але...",
+    commentHint:
+      "Коментарі публікуються без імені. Ми їх переглядаємо й видаляємо образливе чи непристойне.",
+    existing: "Твоя оцінка від {date}",
+    delete: "Видалити оцінку",
+    confirmDelete: "Справді видалити твою оцінку?",
+    cancel: "Скасувати",
+    save: "Зберегти оцінку",
+    saving: "Збереження...",
+    saved: "Оцінку збережено",
+    saveFailed: "Не вдалося зберегти оцінку",
+    deleted: "Оцінку видалено",
+    deleteFailed: "Не вдалося видалити оцінку",
+  },
+  stars: {
+    star: plural({
+      one: "{count} зірка",
+      few: "{count} зірки",
+      many: "{count} зірок",
+      other: "{count} зірки",
+    }),
+    moods: {
+      1: "Ну таке",
+      2: "Так собі",
+      3: "Непогано",
+      4: "Смачно",
+      5: "Чудово",
+    },
+  },
+  report: {
+    title: "Поскаржитися на коментар",
+    intro: "Коментар одразу буде приховано, доки ми його не перевіримо.",
+    question: "Чому ти скаржишся?",
+    reasons: {
+      illegal: "Протиправний вміст (напр., карається законом)",
+      hate: "Образи, ненависть чи цькування",
+      personal: "Персональні дані або відомості про людину",
+      spam: "Спам або реклама",
+      other: "Щось інше",
+    },
+    note: "Пояснення",
+    optional: "(необов’язково)",
+    notePlaceholder: "Що не так із цим коментарем?",
+    cancel: "Скасувати",
+    submit: "Поскаржитися",
+    thanks:
+      "Дякуємо за скаргу. Коментар приховано, доки ми його не перевіримо.",
+    failed: "Не вдалося. Спробуй ще раз.",
+  },
+  mealActions: {
+    favorite: "В обране",
+    favorited: "В обраному",
+    favoriteAdded: "Додано в обране",
+    favoriteRemoved: "Видалено з обраного",
+    share: "Поділитися",
+    linkCopied: "Посилання скопійовано",
+    copyFailed: "Не вдалося скопіювати",
+  },
+} satisfies Messages["rating"];

@@ -1,6 +1,7 @@
 ---
 // Admin: letzter Lauf je Scope, offene Fehler, offenes Feedback, ungeprüfte
-// Kommentare und Zuordnungen der letzten Woche
+// Kommentare, Zuordnungen der letzten Woche und Stand der Umgebung
+import EnvStatus from "@/components/admin/env-status.astro";
 import RunTable from "@/components/admin/run-table.astro";
 import Card from "@/components/ui/card.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
@@ -50,6 +51,7 @@ const TILE = "block transition-transform hover:-translate-y-0.5";
       </Card>
     </a>
   </div>
+  <EnvStatus />
   <h2 class="mb-3 font-bold font-display text-xl">Letzter Lauf je Scope</h2>
   <RunTable runs={latestRuns} />
 </AdminLayout>

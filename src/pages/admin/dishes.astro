@@ -9,7 +9,7 @@ import DishTextTable from "@/components/admin/dish-text-table.astro";
 import FilterLinks from "@/components/admin/filter-links.astro";
 import Button from "@/components/ui/button.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
-import { formatDecimal } from "@/lib/format";
+import { formatDecimalDe } from "@/lib/format";
 import {
   type DishTextFilter,
   listDishTexts,
@@ -71,7 +71,7 @@ const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
                 </td>
                 <td class={`${TD} break-words`}>{s.from.label}</td>
                 <td class={`${TD} break-words font-semibold`}>{s.to.label}</td>
-                <td class={TD}>{formatDecimal(s.similarity * 100)} %</td>
+                <td class={TD}>{formatDecimalDe(s.similarity * 100)} %</td>
                 <td class={`${TD} text-right`}>
                   <form action={actions.admin.mergeDishKeys} method="POST">
                     <input name="from" type="hidden" value={s.from.key}>

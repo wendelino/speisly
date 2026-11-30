@@ -1,4 +1,4 @@
-import { formatDecimal } from "@/lib/format";
+import { formatDecimalDe } from "@/lib/format";
 import { notifyAdmins } from "./admin-notify";
 import { markNotified } from "./log";
 import type { RunError } from "./sync-run-context";
@@ -41,7 +41,7 @@ export function formatSummary({
   errors,
 }: RunSummary): string {
   const lines = [
-    `Sync ${scope}: ${STATUS_LABEL[status]} (${formatDecimal(durationMs / 1000)} s)`,
+    `Sync ${scope}: ${STATUS_LABEL[status]} (${formatDecimalDe(durationMs / 1000)} s)`,
   ];
   if (counts.massRemoval) {
     lines.push("Notbremse gezogen – keine Ausgaben entfernt.");

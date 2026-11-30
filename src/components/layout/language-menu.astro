@@ -1,0 +1,82 @@
+---
+// Sprachwahl im Kopf: dieselbe Seite in jeder Sprache (normale Links, ohne
+// JS nutzbar). Das Script merkt sich die Wahl (i18n/preference.ts) und
+// schließt das Menü bei Klick daneben oder Escape.
+import { Check, Languages } from "@lucide/astro";
+import { LOCALE_INFO, LOCALES, localizePath, splitLocale } from "@/i18n";
+import Flag from "@/components/ui/flag.astro";
+import { buttonVariants } from "@/components/ui/variants";
+import { cn } from "@/lib/utils";
+
+const { locale, t } = Astro.locals.i18n;
+const { path } = splitLocale(Astro.url.pathname);
+const mmid = Astro.url.searchParams.get("mmid");
+const search = mmid ? `?mmid=${encodeURIComponent(mmid)}` : "";
+---
+
+<details class="relative" data-language-menu>
+  <summary
+    aria-label={t.common.language.choose}
+    class={cn(
+      buttonVariants({ variant: "ghost", size: "sm" }),
+      "cursor-pointer list-none text-muted-foreground [&::-webkit-details-marker]:hidden"
+    )}
+  >
+    <Languages class="size-4" />
+    <span class="font-semibold uppercase">{locale}</span>
+  </summary>
+  <ul
+    aria-label={t.common.language.label}
+    class="absolute end-0 top-full z-50 mt-2 w-48 rounded-2xl bg-card p-1.5 shadow-lift ring-1 ring-border"
+  >
+    {
+      LOCALES.map((code) => (
+        <li>
+          <a
+            aria-current={code === locale ? "true" : undefined}
+            class="flex items-center justify-between gap-3 rounded-xl px-3 py-2 font-medium text-sm transition-colors hover:bg-secondary aria-[current]:text-primary"
+            data-locale={code}
+            href={localizePath(path, code) + search}
+            hreflang={LOCALE_INFO[code].tag}
+            lang={LOCALE_INFO[code].tag}
+          >
+            <span class="flex items-center gap-2.5">
+              <Flag locale={code} />
+              <span dir={LOCALE_INFO[code].dir}>{LOCALE_INFO[code].name}</span>
+            </span>
+            {code === locale && <Check class="size-4" />}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>
+
+<script>
+  import { LOCALE_STORAGE_KEY } from "@/i18n/preference";
+
+  for (const menu of document.querySelectorAll<HTMLDetailsElement>(
+    "[data-language-menu]"
+  )) {
+    for (const link of menu.querySelectorAll<HTMLAnchorElement>("[data-locale]")) {
+      link.addEventListener("click", () => {
+        try {
+          localStorage.setItem(LOCALE_STORAGE_KEY, link.dataset.locale ?? "de");
+        } catch {
+          // kein Speicher: Wahl gilt nur über die URL
+        }
+      });
+    }
+    document.addEventListener("click", (event) => {
+      if (menu.open && !menu.contains(event.target as Node)) {
+        menu.open = false;
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (menu.open && event.key === "Escape") {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    });
+  }
+</script>

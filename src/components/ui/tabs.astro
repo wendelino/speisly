@@ -1,6 +1,7 @@
 ---
 // Tabs ohne Framework: Leiste mit role="tab", Inhalte als <TabPanel> im Slot
-// (gleiche `id`). Der erste Tab ist aktiv; Pfeiltasten, Pos1/Ende wechseln.
+// (gleiche `id`). Der erste Tab ist aktiv; Pfeiltasten (bei rtl gespiegelt),
+// Pos1/Ende wechseln.
 import { cn } from "@/lib/utils";
 
 type Tab = {
@@ -73,9 +74,12 @@ const { tabs, label, class: className } = Astro.props;
     for (const [index, tab] of tabs.entries()) {
       tab.addEventListener("click", () => select(tab));
       tab.addEventListener("keydown", (event) => {
+        const forward = (index + 1) % tabs.length;
+        const back = (index - 1 + tabs.length) % tabs.length;
+        const rtl = getComputedStyle(root).direction === "rtl";
         const next: Record<string, number> = {
-          ArrowRight: (index + 1) % tabs.length,
-          ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+          ArrowRight: rtl ? back : forward,
+          ArrowLeft: rtl ? forward : back,
           Home: 0,
           End: tabs.length - 1,
         };

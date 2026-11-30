@@ -6,11 +6,12 @@ import Button from "@/components/ui/button.astro";
 
 type Props = { class?: string };
 const { class: className } = Astro.props;
+const { t, href } = Astro.locals.i18n;
 ---
 
-<Button class={className} data-back-button href="/" size="sm" variant="outline">
-  <ArrowLeft class="size-4" />
-  Zurück
+<Button class={className} data-back-button href={href("/")} size="sm" variant="outline">
+  <ArrowLeft class="size-4 rtl:-scale-x-100" />
+  {t.common.back}
 </Button>
 
 <script>

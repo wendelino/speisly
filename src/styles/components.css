@@ -22,10 +22,10 @@
     @apply my-3 space-y-1.5 text-sm;
   }
   .prose-speisly :where(li) {
-    @apply relative pl-5;
+    @apply relative ps-5;
   }
   .prose-speisly :where(li)::before {
-    @apply absolute top-[0.6em] left-1 size-1.5 rounded-full bg-primary/60 content-[""];
+    @apply absolute top-[0.6em] start-1 size-1.5 rounded-full bg-primary/60 content-[""];
   }
   .prose-speisly :where(a) {
     @apply font-semibold text-primary underline-offset-4 hover:underline;
@@ -114,6 +114,6 @@ html[data-filter-active] [data-filter-fab] svg {
   }
   /* „Melden“ (comment-report.astro): bewusst unauffällig */
   .c-report {
-    @apply -ml-2 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-muted-foreground text-xs outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring;
+    @apply -ms-2 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-muted-foreground text-xs outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring;
   }
 }

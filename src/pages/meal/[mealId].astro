@@ -24,6 +24,7 @@ import Card from "@/components/ui/card.astro";
 import TabPanel from "@/components/ui/tab-panel.astro";
 import Tabs from "@/components/ui/tabs.astro";
 import BackLayout from "@/layouts/back-layout.astro";
+import { count, fmt } from "@/i18n";
 import { formatDay, formatDecimal, formatEuro } from "@/lib/format";
 import { visibleIngredientTypes } from "@/lib/ingredients";
 import { mealPolicy } from "@/server/cache-policy";
@@ -42,6 +43,7 @@ import {
 
 export const prerender = false;
 
+const { t, href, locale } = Astro.locals.i18n;
 const mealId = Astro.params.mealId as string;
 const mmid = Astro.url.searchParams.get("mmid") || undefined;
 
@@ -50,7 +52,7 @@ if (!meal) {
   // Ausgabe vom Sync entfernt (alter Link, Favoriten, „Meine Daten“): zum
   // Gericht statt 404, sofern es das noch gibt
   if (mmid && (await findMeal(mealId))) {
-    return Astro.redirect(`/meal/${encodeURIComponent(mealId)}`, 302);
+    return Astro.redirect(href(`/meal/${encodeURIComponent(mealId)}`), 302);
   }
   return new Response(null, { status: 404 });
 }
@@ -64,16 +66,21 @@ const [ratingStats, comments, breakdown] = await Promise.all([
 Astro.cache.set(mealPolicy(meal.id, meal.dishKey));
 
 // 0: kein Preis aus der API (Gäste/Mitarbeitende), dann „–“
-const euro = (cents: number) => (cents > 0 ? `${formatEuro(cents)} €` : "–");
+const euro = (cents: number) =>
+  cents > 0
+    ? fmt(t.meal.price, { price: formatEuro(cents, locale) })
+    : t.meal.noPrice;
 // Beschreibung (auch og:description): Beilage, Preise, Bewertung nur wenn vorhanden
-const ratingCountText =
-  ratingStats.ratingCount === 1
-    ? "1 Bewertung"
-    : `${ratingStats.ratingCount} Bewertungen`;
 const ratingText = ratingStats.avgRating.value
-  ? ` Bewertung: ${formatDecimal(ratingStats.avgRating.value)} von 5 Sternen (${ratingCountText}).`
+  ? ` ${count(t.meal.description.rating, ratingStats.ratingCount, locale, {
+      avg: formatDecimal(ratingStats.avgRating.value, locale),
+    })}`
   : "";
-const priceText = `Preise: Student*in ${euro(meal.priceStud)}, Mitarbeiter*in ${euro(meal.priceWork)}, Gast ${euro(meal.priceGuest)}.`;
+const priceText = fmt(t.meal.description.prices, {
+  student: euro(meal.priceStud),
+  staff: euro(meal.priceWork),
+  guest: euro(meal.priceGuest),
+});
 // Beilage aus dem Untertitel („mit Pommes“ → „Mit Pommes.“)
 const subtitle = meal.subtitle.trim();
 const sideText = subtitle
@@ -83,7 +90,7 @@ const description = `${sideText}${priceText}${ratingText}`;
 // Dynamisches OG-Bild mit Foto und aktueller Bewertung (src/server/og)
 const images = [
   {
-    url: mealOgImageUrl(meal.id, mealOgData(meal, ratingStats)),
+    url: href(mealOgImageUrl(meal.id, mealOgData(meal, ratingStats, locale))),
     width: OG_WIDTH,
     height: OG_HEIGHT,
     alt: meal.name,
@@ -103,17 +110,17 @@ const spriteIcons: SpriteIconName[] = [
 ];
 // View Transition nur, wenn die Seite von einer Karte (mit ?mmid=) kommt
 const vt = Boolean(mmid);
-const servedOn = formatDay(meal.servedOn, "EEEE, d. MMMM");
+const servedOn = formatDay(meal.servedOn, "weekdayDayMonth", locale);
 
 const TABS = [
-  { id: "bewertungen", label: "Bewertungen", count: ratingStats.ratingCount },
+  { id: "bewertungen", label: t.meal.tabs.ratings, count: ratingStats.ratingCount },
   {
     id: "inhaltsstoffe",
-    label: "Inhaltsstoffe",
-    short: "Zutaten",
+    label: t.meal.tabs.ingredients,
+    short: t.meal.tabs.ingredientsShort,
     count: meal.ingredients.length,
   },
-  { id: "angebote", label: "Angebotshistorie", short: "Historie" },
+  { id: "angebote", label: t.meal.tabs.history, short: t.meal.tabs.historyShort },
 ];
 ---
 
@@ -157,6 +164,7 @@ const TABS = [
       <h1
         class="font-extrabold text-3xl leading-tight sm:text-4xl"
         data-vt={vt ? "title" : undefined}
+        dir="auto"
       >
         {`${meal.name} `}<span class="font-semibold text-muted-foreground">{meal.subtitle}</span>
       </h1>
@@ -176,7 +184,7 @@ const TABS = [
       {
         meal.extras.length > 0 && (
           <div>
-            <h2 class="mb-2 font-semibold text-muted-foreground text-sm">Dazu gibt’s</h2>
+            <h2 class="mb-2 font-semibold text-muted-foreground text-sm">{t.meal.extras}</h2>
             <ul class="flex flex-wrap gap-2">
               {meal.extras.map((extra) => (
                 <li><Badge class="px-3 py-1 text-sm" tone="sun">{extra}</Badge></li>
@@ -188,7 +196,7 @@ const TABS = [
     </div>
   </article>
 
-  <Tabs class="mt-8 md:mt-10" label="Details zum Gericht" tabs={TABS}>
+  <Tabs class="mt-8 md:mt-10" label={t.meal.tabs.label} tabs={TABS}>
     <Card padding="md">
       <TabPanel active id="bewertungen">
         <RatingSummary
@@ -204,7 +212,7 @@ const TABS = [
         <IngredientsList ingredients={meal.ingredients} />
       </TabPanel>
       <TabPanel id="angebote">
-        <ServingStats mealId={meal.id} server:defer>
+        <ServingStats locale={locale} mealId={meal.id} server:defer>
           <ServingStatsSkeleton slot="fallback" />
         </ServingStats>
       </TabPanel>

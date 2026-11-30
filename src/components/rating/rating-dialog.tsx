@@ -1,5 +1,4 @@
 import { actions } from "astro:actions";
-import { format } from "date-fns";
 import { Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -19,6 +18,9 @@ import {
 import { LoadingButton } from "@/components/ui/loading-button";
 import { Textarea } from "@/components/ui/textarea";
 import { labelClass } from "@/components/ui/variants";
+import { clientI18n, fmt } from "@/i18n/client";
+import { todayBerlin } from "@/lib/dates";
+import { formatDay } from "@/lib/format";
 import { $ratingDialogOpen } from "@/stores/ui";
 import { useAtom } from "@/stores/use-atom";
 
@@ -53,6 +55,8 @@ export function RatingDialog({
   existing,
   onChange,
 }: RatingDialogProps) {
+  const { t, locale } = clientI18n();
+  const d = t.rating.dialog;
   const open = useAtom($ratingDialogOpen);
   const [submitting, setSubmitting] = useState(false);
   const [value, setValue] = useState<number>(existing?.value ?? 0);
@@ -103,7 +107,7 @@ export function RatingDialog({
         const updatedAt = result.updatedAt ?? new Date();
         setHasExistingRating(updatedAt);
         setOpen(false);
-        toast.success(result.message || "Bewertung gespeichert");
+        toast.success(result.message || d.saved);
         onChange({
           value,
           value_price: valuePrice ?? null,
@@ -113,22 +117,18 @@ export function RatingDialog({
           updatedAt,
         });
       } else {
-        toast.error(
-          result?.message ||
-            error?.message ||
-            "Fehler beim Speichern der Bewertung"
-        );
+        toast.error(result?.message || error?.message || d.saveFailed);
       }
     } catch (error) {
       console.error("Error submitting rating:", error);
-      toast.error("Fehler beim Speichern der Bewertung");
+      toast.error(d.saveFailed);
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!(await confirm("Möchtest du deine Bewertung wirklich löschen?"))) {
+    if (!(await confirm(d.confirmDelete))) {
       return;
     }
 
@@ -139,18 +139,14 @@ export function RatingDialog({
       if (result?.success) {
         resetForm();
         setOpen(false);
-        toast.success(result.message || "Bewertung gelöscht");
+        toast.success(result.message || d.deleted);
         onChange(null);
       } else {
-        toast.error(
-          result?.message ||
-            error?.message ||
-            "Fehler beim Löschen der Bewertung"
-        );
+        toast.error(result?.message || error?.message || d.deleteFailed);
       }
     } catch (error) {
       console.error("Error deleting rating:", error);
-      toast.error("Fehler beim Löschen der Bewertung");
+      toast.error(d.deleteFailed);
     } finally {
       setDeleting(false);
     }
@@ -160,65 +156,68 @@ export function RatingDialog({
     <Drawer onOpenChange={setOpen} open={open}>
       <DrawerContent returnFocus="[data-rate-button]">
         <DrawerHeader>
-          <DrawerTitle>Gericht bewerten</DrawerTitle>
-          <DrawerDescription>
-            Wie hat’s dir geschmeckt? Deine Sterne helfen allen beim Aussuchen.
-          </DrawerDescription>
+          <DrawerTitle>{d.title}</DrawerTitle>
+          <DrawerDescription>{d.description}</DrawerDescription>
         </DrawerHeader>
 
         <ConsentProvider>
           <DrawerBody className="space-y-4">
             <StarRating
               featured
-              label="Gesamtbewertung *"
+              label={d.overall}
               onChange={setValue}
               value={value}
             />
             <div className="space-y-3">
               <StarRating
-                label="Preis-Leistung"
+                label={t.rating.criteria.price}
                 onChange={setValuePrice}
                 value={valuePrice}
               />
               <StarRating
-                label="Menge"
+                label={t.rating.criteria.quantity}
                 onChange={setValueQuantity}
                 value={valueQuantity}
               />
               <StarRating
-                label="Geschmack"
+                label={t.rating.criteria.taste}
                 onChange={setValueTaste}
                 value={valueTaste}
               />
             </div>
             <div className="space-y-2 pt-1">
               <label className={labelClass} htmlFor="comment">
-                Kommentar (optional)
+                {d.comment}
               </label>
               <Textarea
                 aria-describedby="comment-hint"
                 id="comment"
                 maxLength={500}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Hat super geschmeckt, aber..."
+                placeholder={d.commentPlaceholder}
                 rows={3}
                 value={comment}
               />
               <p className="text-muted-foreground text-xs" id="comment-hint">
-                Kommentare erscheinen ohne Namen. Wir lesen sie nach und
-                entfernen, was beleidigt oder anstößig ist.
+                {d.commentHint}
               </p>
             </div>
           </DrawerBody>
 
           <DrawerFooter className="gap-3">
             {hasExistingRating ? (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-muted/60 py-1.5 pr-1.5 pl-4">
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-muted/60 py-1.5 ps-4 pe-1.5">
                 <p className="text-muted-foreground text-sm">
-                  Deine Bewertung vom {format(hasExistingRating, "dd.MM.yyyy")}
+                  {fmt(d.existing, {
+                    date: formatDay(
+                      todayBerlin(hasExistingRating),
+                      "numericLong",
+                      locale
+                    ),
+                  })}
                 </p>
                 <Button
-                  aria-label="Bewertung löschen"
+                  aria-label={d.delete}
                   disabled={deleting || submitting}
                   onClick={handleDelete}
                   size="icon-sm"
@@ -238,16 +237,16 @@ export function RatingDialog({
                 onClick={() => setOpen(false)}
                 variant="outline"
               >
-                Abbrechen
+                {d.cancel}
               </Button>
               <LoadingButton
                 className="flex-1"
                 disabled={value === 0 || deleting}
                 loading={submitting}
-                loadingText="Wird gespeichert..."
+                loadingText={d.saving}
                 onClick={handleSubmit}
               >
-                Bewertung speichern
+                {d.save}
               </LoadingButton>
             </div>
           </DrawerFooter>

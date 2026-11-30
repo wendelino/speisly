@@ -2,14 +2,17 @@
 // Server Island „Angebotshistorie“: wird nach der Seite separat geladen
 // (GET /_server-islands/…) und unabhängig von der Seite gecacht (Phase 6).
 import MealServingStats from "@/components/meal/meal-serving-stats.astro";
+import type { Locale } from "@/i18n";
 import { servingStatsPolicy } from "@/server/cache-policy";
 import { getMealServingStats } from "@/server/queries/serving-stats";
 
-type Props = { mealId: string };
-const { mealId } = Astro.props;
+// Sprache der Seite als Prop: Der Cache-Key der Island kennt nur URL und
+// Props, `Astro.locals.i18n` ist hier immer Deutsch (docs/i18n.md)
+type Props = { mealId: string; locale: Locale };
+const { mealId, locale } = Astro.props;
 
 const stats = await getMealServingStats(mealId);
 Astro.cache.set(servingStatsPolicy(mealId));
 ---
 
-<MealServingStats stats={stats} />
+<MealServingStats locale={locale} stats={stats} />
