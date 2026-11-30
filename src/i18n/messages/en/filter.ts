@@ -5,18 +5,19 @@ export default {
   fab: {
     button: "Filter",
     removeMensen: "Remove canteen filter",
-    removeAllergens: "Remove allergen filter",
+    removeExcluded: "Remove ingredient filter",
     removeDiet: "Remove “{diet}” filter",
     onlyDiet: "{diet} only",
     mensaChip: plural({ one: "{count} canteen", other: "{count} canteens" }),
-    allergenChip: plural({
-      one: "Without {count} allergen",
-      other: "Without {count} allergens",
+    excludedChip: plural({
+      one: "Without {count} ingredient",
+      other: "Without {count} ingredients",
     }),
   },
   dialog: {
     title: "Filter",
-    description: "Choose your diet, allergens, sorting and favourite canteens.",
+    description:
+      "Choose your diet, sorting, ingredients to exclude and favourite canteens.",
     diet: "Diet",
     dietAll: "Everything",
     sort: "Sort by",
@@ -26,14 +27,19 @@ export default {
       priceDesc: "Most expensive first",
       rating: "Best rated",
     },
-    allergens: {
-      title: "Hide allergens",
-      none: "Nothing hidden",
+    excluded: {
+      title: "Exclude ingredients",
+      none: "Allergens, pork, alcohol …",
       without: "Without {list}",
       separator: ", ",
+      description:
+        "Dishes containing any of the selected ingredients disappear from the menu.",
+      allergens: "Allergens",
+      more: "Other ingredients",
       disclaimer:
-        "Dishes containing any of the selected allergens disappear from the menu. This is based on information from the Studentenwerk and comes without guarantee: the filter cannot rule out allergens. If in doubt, ask at the canteen.",
-      reset: "Reset allergens",
+        "Based on the Studentenwerk’s labelling, without guarantee: the filter is no guarantee and no halal or kosher certification. If in doubt, ask at the canteen.",
+      reset: "Reset",
+      done: "Done",
     },
     mensen: {
       title: "Canteens",

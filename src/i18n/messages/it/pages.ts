@@ -37,6 +37,9 @@ export default {
       "Tutto ciò che Speisly ha salvato per questo browser. Non c’è un account: ti riconosciamo solo tramite un cookie.",
     favoritesTitle: "Preferiti e notifiche",
     favoritesHint: "I tuoi piatti salvati",
+    priceTitle: "I miei prezzi",
+    priceText:
+      "Quali prezzi paghi? Menù e ordinamento useranno questi. Salvato solo in questo browser.",
     ratings: "Valutazioni",
     loading: "Caricamento dei tuoi dati…",
     likes: "“Mi piace”",

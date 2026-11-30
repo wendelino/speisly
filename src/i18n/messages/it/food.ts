@@ -30,4 +30,10 @@ export default {
     M: { label: "Molluschi", hint: "" },
     N: { label: "Pesce", hint: "" },
   },
+  exclusions: {
+    "45": { label: "Maiale", hint: "" },
+    "46": { label: "Manzo", hint: "" },
+    "12": { label: "Alcol", hint: "" },
+    "65": { label: "Gelatina", hint: "di solito di maiale" },
+  },
 } satisfies Messages["food"];

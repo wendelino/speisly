@@ -5,19 +5,19 @@ export default {
   fab: {
     button: "Filtres",
     removeMensen: "Retirer le filtre des cantines",
-    removeAllergens: "Retirer le filtre des allergènes",
+    removeExcluded: "Retirer le filtre des ingrédients",
     removeDiet: "Retirer le filtre « {diet} »",
     onlyDiet: "{diet} uniquement",
     mensaChip: plural({ one: "{count} cantine", other: "{count} cantines" }),
-    allergenChip: plural({
-      one: "{count} allergène exclu",
-      other: "{count} allergènes exclus",
+    excludedChip: plural({
+      one: "{count} ingrédient exclu",
+      other: "{count} ingrédients exclus",
     }),
   },
   dialog: {
     title: "Filtres",
     description:
-      "Choisis ton régime, les allergènes, le tri et tes cantines préférées.",
+      "Choisis ton régime, le tri, les ingrédients à exclure et tes cantines préférées.",
     diet: "Régime",
     dietAll: "Tout",
     sort: "Tri",
@@ -27,14 +27,19 @@ export default {
       priceDesc: "Plus chers d’abord",
       rating: "Mieux notés",
     },
-    allergens: {
-      title: "Masquer des allergènes",
-      none: "Rien de masqué",
+    excluded: {
+      title: "Exclure des ingrédients",
+      none: "Allergènes, porc, alcool…",
       without: "Sans {list}",
       separator: ", ",
+      description:
+        "Les plats contenant l’un des ingrédients choisis disparaissent du menu.",
+      allergens: "Allergènes",
+      more: "Autres ingrédients",
       disclaimer:
-        "Les plats contenant l’un des allergènes choisis disparaissent du menu. Les informations viennent du Studentenwerk et sont sans garantie : le filtre n’est pas une assurance. En cas de doute, demande à la cantine.",
-      reset: "Réinitialiser les allergènes",
+        "Basé sur l’étiquetage du Studentenwerk, sans garantie : le filtre n’est ni une assurance ni un label halal ou casher. En cas de doute, demande à la cantine.",
+      reset: "Réinitialiser",
+      done: "Terminé",
     },
     mensen: {
       title: "Cantines",

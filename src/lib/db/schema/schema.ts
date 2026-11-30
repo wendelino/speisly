@@ -313,6 +313,11 @@ export const mealRating = pgTable(
     commentModeratedAt: timestamp("comment_moderated_at", {
       withTimezone: true,
     }),
+    /**
+     * Sprache der Seite, als der Kommentar geschrieben wurde (src/i18n);
+     * NULL bei alten Bewertungen
+     */
+    commentLocale: varchar("comment_locale", { length: 8 }),
     ...timeStampUtils,
   },
   (table) => [
@@ -366,6 +371,8 @@ export const commentReport = pgTable(
     reason: reportReason("reason").notNull(),
     /** optionale Begründung der meldenden Person */
     note: text("note"),
+    /** Sprache der Seite beim Melden (src/i18n); NULL bei alten Meldungen */
+    locale: varchar("locale", { length: 8 }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

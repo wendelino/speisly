@@ -73,7 +73,7 @@ describe.skipIf(!process.env.DATABASE_URL)("ratings (integration)", () => {
       dishKey: key,
     };
     const rate = (input: Parameters<typeof upsertRating>[1]) =>
-      upsertRating(userId, input, rated).then((r) => r.result);
+      upsertRating(userId, input, rated, "tr").then((r) => r.result);
     await db
       .insert(user)
       .values({ id: userId, ipHash: "test" })
@@ -97,15 +97,21 @@ describe.skipIf(!process.env.DATABASE_URL)("ratings (integration)", () => {
       value_taste: 4,
       comment: "gut",
       commentStatus: "approved",
+      commentLocale: "tr",
     });
 
     // gleicher Kommentar behält seinen Status, ohne neue Meldung
     const kept = await upsertRating(
       userId,
       { mealId, mensaMealId, value: 4, comment: "gut" },
-      rated
+      rated,
+      "en"
     );
     expect(kept.heldComment).toBeNull();
+    // … und die Sprache, in der er geschrieben wurde
+    expect(await getUserRating(userId, key)).toMatchObject({
+      commentLocale: "tr",
+    });
 
     // Treffer im Wortfilter: zurückgehalten, Admins werden benachrichtigt
     const flagged = "Der Koch ist ein Vollidiot";

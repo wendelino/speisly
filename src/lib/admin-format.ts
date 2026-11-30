@@ -1,3 +1,4 @@
+import { isLocale, LOCALE_INFO } from "@/i18n/locales";
 import { TIME_ZONE } from "./dates";
 import { formatDecimalDe, formatEuroDe } from "./format";
 
@@ -12,6 +13,18 @@ export function formatDateTime(value: Date | string | null): string {
     dateStyle: "medium",
     timeStyle: "short",
   });
+}
+
+/**
+ * Sprache, in der jemand geschrieben hat (Kommentar, Meldung, Feedback):
+ * „EN · English“; `null` bei alten Einträgen ohne Angabe
+ */
+export function formatLocale(locale: string | null): string | null {
+  if (!locale) {
+    return null;
+  }
+  const name = isLocale(locale) ? ` · ${LOCALE_INFO[locale].name}` : "";
+  return `${locale.toUpperCase()}${name}`;
 }
 
 export function formatDuration(ms: number | null): string {

@@ -12,7 +12,7 @@ import MealThumb from "@/components/admin/meal-thumb.astro";
 import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
-import { formatDateTime } from "@/lib/admin-format";
+import { formatDateTime, formatLocale } from "@/lib/admin-format";
 import { REPORT_REASONS } from "@/lib/report-reasons";
 import { findFlaggedWords } from "@/server/comment-filter";
 import {
@@ -91,13 +91,17 @@ const LINK = "font-semibold underline-offset-4 hover:underline";
                 </p>
                 {entry.notes.length > 0 && (
                   <ul class="mt-1 space-y-1 text-muted-foreground text-sm">
-                    {entry.notes.map((note) => (
-                      <li class="whitespace-pre-line break-words">„{note}“</li>
+                    {entry.notes.map(({ note, locale }) => (
+                      <li class="whitespace-pre-line break-words">
+                        „{note}“{locale && <span class="text-xs"> ({formatLocale(locale)})</span>}
+                      </li>
                     ))}
                   </ul>
                 )}
                 <p class="mt-2 text-muted-foreground text-xs">
-                  {entry.mensaName ?? "Mensa unbekannt"} · gemeldet {formatDateTime(entry.firstReportedAt)}
+                  {entry.mensaName ?? "Mensa unbekannt"}
+                  {entry.locale && <> · {formatLocale(entry.locale)}</>}
+                  {" · "}gemeldet {formatDateTime(entry.firstReportedAt)}
                   {" · "}
                   <a class="underline-offset-4 hover:underline" href={`/admin/search?q=${entry.id}`}>
                     Details
@@ -168,7 +172,9 @@ const LINK = "font-semibold underline-offset-4 hover:underline";
                   {entry.comment}
                 </p>
                 <p class="mt-2 text-muted-foreground text-xs">
-                  {entry.mensaName ?? "Mensa unbekannt"} · {formatDateTime(entry.updatedAt)}
+                  {entry.mensaName ?? "Mensa unbekannt"}
+                  {entry.locale && <> · {formatLocale(entry.locale)}</>}
+                  {" · "}{formatDateTime(entry.updatedAt)}
                   {entry.moderatedAt && <> · geprüft {formatDateTime(entry.moderatedAt)}</>}
                   {" · "}
                   <a class="underline-offset-4 hover:underline" href={`/admin/search?q=${entry.id}`}>

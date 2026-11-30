@@ -5,18 +5,19 @@ export default {
   fab: {
     button: "Filtros",
     removeMensen: "Quitar filtro de comedores",
-    removeAllergens: "Quitar filtro de alérgenos",
+    removeExcluded: "Quitar filtro de ingredientes",
     removeDiet: "Quitar filtro «{diet}»",
     onlyDiet: "Solo {diet}",
     mensaChip: plural({ one: "{count} comedor", other: "{count} comedores" }),
-    allergenChip: plural({
-      one: "Sin {count} alérgeno",
-      other: "Sin {count} alérgenos",
+    excludedChip: plural({
+      one: "Sin {count} ingrediente",
+      other: "Sin {count} ingredientes",
     }),
   },
   dialog: {
     title: "Filtros",
-    description: "Elige alimentación, alérgenos, orden y comedores favoritos.",
+    description:
+      "Elige alimentación, orden, ingredientes a excluir y comedores favoritos.",
     diet: "Alimentación",
     dietAll: "Todo",
     sort: "Orden",
@@ -26,14 +27,19 @@ export default {
       priceDesc: "Más caros primero",
       rating: "Mejor valorados",
     },
-    allergens: {
-      title: "Ocultar alérgenos",
-      none: "No se oculta nada",
+    excluded: {
+      title: "Excluir ingredientes",
+      none: "Alérgenos, cerdo, alcohol…",
       without: "Sin {list}",
       separator: ", ",
+      description:
+        "Los platos con alguno de los ingredientes elegidos desaparecen del menú.",
+      allergens: "Alérgenos",
+      more: "Otros ingredientes",
       disclaimer:
-        "Los platos que contienen alguno de los alérgenos elegidos desaparecen del menú. Se basa en la información del Studentenwerk, sin garantía: el filtro no es ninguna garantía. Si tienes dudas, pregunta en el comedor.",
-      reset: "Restablecer alérgenos",
+        "Se basa en el etiquetado del Studentenwerk, sin garantía: el filtro no es ninguna garantía ni un sello halal o kosher. Si tienes dudas, pregunta en el comedor.",
+      reset: "Restablecer",
+      done: "Listo",
     },
     mensen: {
       title: "Comedores",

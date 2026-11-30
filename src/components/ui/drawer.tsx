@@ -44,6 +44,10 @@ import { cn } from "@/lib/utils";
  * Langer Inhalt gehört in <DrawerBody>: Der scrollt selbst, Kopf und Fuß
  * bleiben stehen. Gezogen wird überall außer auf Bedienelementen und in einem
  * Body, der gerade scrollen kann.
+ *
+ * Verschachteln: ein <Drawer> innerhalb von <DrawerContent> öffnet sich über
+ * dem äußeren; der äußere rückt dann etwas nach hinten (kleiner, auf dem
+ * Handy mit Rand oben), Escape und Klick daneben schließen nur den inneren.
  */
 
 /** Feder für Öffnen, Schließen und Zurückschnappen */
@@ -59,6 +63,10 @@ const CLOSE_DISTANCE_RATIO = 0.3;
 const CLOSE_VELOCITY = 400;
 /** Widerstand beim Ziehen nach oben (0 = starr, 1 = folgt dem Finger) */
 const UPWARD_ELASTICITY = 0.06;
+/** Äußerer Drawer, solange ein verschachtelter offen ist */
+const BEHIND_SCALE = 0.94;
+/** … auf dem Handy so weit nach oben, dass sein Rand hinter dem inneren hervorschaut */
+const BEHIND_LIFT = -14;
 /** Auf diesen Elementen beginnt kein Ziehen (Tippen bleibt Tippen) */
 const NO_DRAG =
   "button, a, input, textarea, select, label, [role='switch'], [role='checkbox'], [role='radio'], [role='slider'], [contenteditable='true'], [data-drawer-no-drag]";
@@ -67,6 +75,11 @@ const SHEET_QUERY = "(max-width: 639px)";
 type DrawerContextValue = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Liegt in einem anderen Drawer */
+  nested: boolean;
+  /** Ein verschachtelter Drawer ist offen */
+  childOpen: boolean;
+  setChildOpen: (open: boolean) => void;
 };
 const DrawerContext = createContext<DrawerContextValue | null>(null);
 
@@ -159,6 +172,17 @@ type DrawerProps = {
 };
 
 function Drawer({ open, onOpenChange, children }: DrawerProps) {
+  const parent = useContext(DrawerContext);
+  const [childOpen, setChildOpen] = useState(false);
+  // Dem äußeren Drawer melden, dass dieser offen ist (er rückt nach hinten)
+  const setParentChildOpen = parent?.setChildOpen;
+  useEffect(() => {
+    if (!setParentChildOpen) {
+      return;
+    }
+    setParentChildOpen(open);
+    return () => setParentChildOpen(false);
+  }, [open, setParentChildOpen]);
   // Während der Schließ-Animation ist der Drawer noch gemountet: Escape oder
   // ein Klick daneben dürfen ihn dann nicht ein zweites Mal „schließen“
   const change = (next: boolean) => {
@@ -167,7 +191,15 @@ function Drawer({ open, onOpenChange, children }: DrawerProps) {
     }
   };
   return (
-    <DrawerContext.Provider value={{ open, onOpenChange: change }}>
+    <DrawerContext.Provider
+      value={{
+        open,
+        onOpenChange: change,
+        nested: parent !== null,
+        childOpen,
+        setChildOpen,
+      }}
+    >
       <DialogRoot onOpenChange={change} open={open}>
         {children}
       </DialogRoot>
@@ -195,7 +227,7 @@ function DrawerContent({
   onCloseAutoFocus,
   ...props
 }: DrawerContentProps) {
-  const { open, onOpenChange } = useDrawer();
+  const { open, onOpenChange, nested, childOpen } = useDrawer();
   const isSheet = useIsSheet();
   const reduceMotion = useReducedMotion();
   const dragControls = useDragControls();
@@ -250,14 +282,18 @@ function DrawerContent({
 
   const sheetMotion = {
     initial: { y: offscreenY() },
-    animate: { y: 0 },
+    animate: childOpen
+      ? { y: BEHIND_LIFT, scale: BEHIND_SCALE }
+      : { y: 0, scale: 1 },
     exit: { y: offscreenY() },
   };
   const dialogMotion = {
     initial: { opacity: 0, scale: 0.96 },
-    animate: { opacity: 1, scale: 1 },
+    animate: { opacity: 1, scale: childOpen ? BEHIND_SCALE : 1 },
     exit: { opacity: 0, scale: 0.96 },
   };
+  // Der äußere liegt schon abgedunkelt darunter: innen nur leicht
+  const overlayTint = nested ? "bg-foreground/15" : "bg-foreground/35";
   const contentMotion = isSheet
     ? { ...sheetMotion, style: { y } }
     : dialogMotion;
@@ -270,13 +306,18 @@ function DrawerContent({
             <DialogOverlay asChild forceMount>
               {isSheet ? (
                 <m.div
-                  className="fixed inset-0 z-50 bg-foreground/35"
+                  className={cn("fixed inset-0 z-50", overlayTint)}
                   style={{ opacity: overlayOpacity }}
                 />
               ) : (
                 <m.div
                   animate={{ opacity: 1 }}
-                  className="fixed inset-0 z-50 bg-foreground/30 backdrop-blur-[2px]"
+                  className={cn(
+                    "fixed inset-0 z-50",
+                    nested
+                      ? "bg-foreground/15"
+                      : "bg-foreground/30 backdrop-blur-[2px]"
+                  )}
                   exit={{ opacity: 0 }}
                   initial={{ opacity: 0 }}
                   transition={
@@ -293,7 +334,7 @@ function DrawerContent({
             >
               <m.div
                 className={cn(
-                  "fixed z-50 flex flex-col bg-background shadow-lift outline-none",
+                  "fixed z-50 flex origin-top flex-col bg-background shadow-lift outline-none sm:origin-center",
                   // Handy: Bottom-Sheet; der Nachlauf unten verdeckt die
                   // Seite, wenn der Drawer elastisch nach oben gezogen wird
                   "inset-x-0 bottom-0 max-h-[92dvh] touch-none rounded-t-3xl after:absolute after:inset-x-0 after:top-full after:h-[30vh] after:bg-background",

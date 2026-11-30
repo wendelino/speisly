@@ -9,7 +9,7 @@ Speisly wurde entwickelt, um Studierenden der MLU Halle einen einfachen und schn
 ## Features
 
 - **Aktuelle Speisepläne** – Zeigt die Speisepläne aller MLU Halle Mensen
-- **Filterung** – Filterung nach Mensen, Tagen und Ernährungspräferenzen (vegetarisch, vegan)
+- **Filterung** – Filterung nach Mensen, Tagen und Ernährungspräferenzen (vegetarisch, vegan); „Zutaten ausschließen“ blendet Gerichte mit gewählten Allergenen oder mit Schwein, Rind, Alkohol bzw. Gelatine aus (laut Kennzeichnung, `src/lib/exclusions.ts`)
 - **Responsive Design** – Optimiert für Desktop, Tablet und Smartphone
 - **Moderne UI** – Intuitive Benutzeroberfläche mit Tailwind CSS
 - **Detaillierte Informationen** – Vollständige Angaben zu Gerichten, Zutaten und Preisen
@@ -20,6 +20,7 @@ Speisly wurde entwickelt, um Studierenden der MLU Halle einen einfachen und schn
 - **Favoriten** – Gerichte merken, auf dem Speiseplan markiert, mit nächstem Termin unter `/favoriten`
 - **Benachrichtigungen** – Web-Push am Vorabend, wenn ein Favorit auf dem Plan steht (optional, VAPID-Schlüssel nötig)
 - **Meine Daten** – `/meine-daten`: eigene Bewertungen mit Kommentar-Status, vergebene Likes, Export als JSON und „Alle meine Daten löschen“ (ohne Konto, am Cookie des Browsers)
+- **Preisgruppe** – unter „Meine Daten“ wählbar (Student\*in, Mitarbeiter\*in, Besucher\*in); Speiseplan, Detailseite und Preis-Sortierung zeigen dann diese Preise (`src/lib/price-group.ts`, Cookie, per CSS ohne Flackern)
 - **Teilen** – Gerichte über das Teilen-Menü des Geräts oder als Link
 - **Offline** – Service Worker hält die Speisepläne der nächsten Tage vor
 - **Persistente Einstellungen** – Speicherung von Filterpräferenzen im Browser

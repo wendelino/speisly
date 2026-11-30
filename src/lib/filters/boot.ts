@@ -15,7 +15,7 @@ export type FilterBootTexts = {
   /** Locale für `Intl` (LOCALE_INFO) */
   intl: string;
   mensen: PluralForms;
-  allergens: PluralForms;
+  excluded: PluralForms;
   hidden: PluralForms;
   shown: PluralForms;
   show: string;
@@ -28,10 +28,11 @@ export type FilterBootTexts = {
  *
  * `filterBoot` wird als Inline-Script im <head> ausgeführt (siehe
  * layouts/plan-layout.astro), also vor dem ersten Paint – kein Flackern. Es
- * setzt `data-diet`, `data-filter-veggie/-vegan`, `data-filter-allergens`,
+ * setzt `data-diet`, `data-filter-veggie/-vegan`, `data-filter-excluded`,
  * `data-filter-active` und `data-sort` (Sortierung, styles/meal.css) auf <html> und erzeugt CSS für die Mensa-Auswahl
- * (Gruppen und Sprungmarken), die Allergene (Karten mit `data-allergens`,
- * meal-card.astro) und die Chips „N Mensen“ / „Ohne N Allergene“ (statische
+ * (Gruppen und Sprungmarken), die ausgeschlossenen Zutaten (Karten mit
+ * `data-exclusions`, meal-card.astro) und die Chips „N Mensen“ / „Ohne N
+ * Zutaten“ (statische
  * Regeln: styles/components.css). `hints` füllt je Mensa den Hinweis
  * „X Gerichte ausgeblendet“ (meal/hidden-meals-note.astro) und blendet
  * Bereiche ohne sichtbares Gericht aus; weil das Script im <head> läuft, ruft
@@ -43,22 +44,26 @@ export type FilterBootTexts = {
  * `totalMensen`: Zahl der angezeigten Mensen; sind alle ausgewählt, gibt es
  * keinen Chip „N Mensen“. `texts`: Texte in der Sprache der Seite
  * (`filterBootTexts`), weil das Script vor den Browser-Texten läuft
- * (i18n/client.ts).
+ * (i18n/client.ts). `exclusionCodes`: gültige Codes für „Zutaten
+ * ausschließen“ (EXCLUSION_CODES aus lib/exclusions.ts).
  */
-export function filterBoot(totalMensen: number, texts: FilterBootTexts) {
+export function filterBoot(
+  totalMensen: number,
+  texts: FilterBootTexts,
+  exclusionCodes: readonly string[]
+) {
   const COOKIES = {
     mensen: "speisly_mensa_preferences",
     veggie: "speisly_veggie_filter",
     vegan: "speisly_vegan_filter",
-    allergens: "speisly_allergen_filter",
+    // Name aus der Zeit, als es nur Allergene gab: Auswahl bleibt erhalten
+    excluded: "speisly_allergen_filter",
     sort: "speisly_sort",
   };
   const SORTS = ["default", "price-asc", "price-desc", "rating"];
   // biome-ignore lint/performance/useTopLevelRegex: Funktion muss in sich geschlossen sein (toString)
   const SAFE_ID = /^[A-Za-z0-9_-]+$/;
-  // Allergen-Gruppen A–N (lib/allergens.ts)
-  // biome-ignore lint/performance/useTopLevelRegex: Funktion muss in sich geschlossen sein (toString)
-  const ALLERGEN = /^[A-N]$/;
+  const excludable = (code: string) => exclusionCodes.includes(code);
 
   const readCookie = (key: string): string | null => {
     const parts = `; ${document.cookie}`.split(`; ${key}=`);
@@ -86,9 +91,9 @@ export function filterBoot(totalMensen: number, texts: FilterBootTexts) {
     selectedMensen: parseList(readCookie(COOKIES.mensen)),
     showVeggie: readCookie(COOKIES.veggie) === "true",
     showVegan: readCookie(COOKIES.vegan) === "true",
-    hiddenAllergens: parseList(readCookie(COOKIES.allergens))
-      .filter((code) => ALLERGEN.test(code))
-      .sort(),
+    excluded: parseList(readCookie(COOKIES.excluded)).filter((code) =>
+      excludable(code)
+    ),
     sort: SORTS.includes(readCookie(COOKIES.sort) ?? "")
       ? (readCookie(COOKIES.sort) as string)
       : "default",
@@ -108,15 +113,15 @@ export function filterBoot(totalMensen: number, texts: FilterBootTexts) {
   // Text als CSS-String für `content`
   const cssString = (text: string) => JSON.stringify(text);
 
-  // Hinweis je Mensa: Gerichte zählen, die Ernährungs- oder Allergen-Filter
-  // ausblenden. Nur sichtbar, wenn > 0.
+  // Hinweis je Mensa: Gerichte zählen, die Ernährungsform oder
+  // ausgeschlossene Zutaten ausblenden. Nur sichtbar, wenn > 0.
   const hints = () => {
     const diet = current.showVegan
       ? "vegan"
       : current.showVeggie
         ? "veggie"
         : "";
-    const allergens = current.hiddenAllergens;
+    const excluded = current.excluded;
     for (const group of document.querySelectorAll<HTMLElement>(
       "[data-mensa-group]"
     )) {
@@ -128,9 +133,9 @@ export function filterBoot(totalMensen: number, texts: FilterBootTexts) {
         for (const meal of block.querySelectorAll<HTMLElement>("[data-meal]")) {
           if (
             (diet && !meal.hasAttribute(`data-${diet}`)) ||
-            (meal.dataset.allergens ?? "")
+            (meal.dataset.exclusions ?? "")
               .split(" ")
-              .some((code) => allergens.includes(code))
+              .some((code) => excluded.includes(code))
           ) {
             total += 1;
           } else {
@@ -195,22 +200,21 @@ export function filterBoot(totalMensen: number, texts: FilterBootTexts) {
     if (mensaChip) {
       css += `[data-chip="mensen"]{display:inline-flex!important}[data-chip="mensen"] [data-chip-label]::before{content:${cssString(count(texts.mensen, mensaCount))}}`;
     }
-    // Allergene: Karten mit einer der Gruppen ausblenden, Chip „Ohne N Allergene“
-    const allergens = next.hiddenAllergens.filter((code) =>
-      ALLERGEN.test(code)
-    );
-    root.toggleAttribute("data-filter-allergens", allergens.length > 0);
-    if (allergens.length > 0) {
-      const sel = allergens
-        .map((code) => `[data-allergens~="${code}"]`)
+    // Ausgeschlossene Zutaten: Karten mit einem der Codes ausblenden, Chip
+    // „Ohne N Zutaten“
+    const excluded = next.excluded.filter((code) => excludable(code));
+    root.toggleAttribute("data-filter-excluded", excluded.length > 0);
+    if (excluded.length > 0) {
+      const sel = excluded
+        .map((code) => `[data-exclusions~="${code}"]`)
         .join(",");
       css +=
         `[data-meal]:is(${sel}):not([data-show-all] *){display:none!important}` +
-        `[data-chip="allergens"]{display:inline-flex!important}[data-chip="allergens"] [data-chip-label]::before{content:${cssString(count(texts.allergens, allergens.length))}}`;
+        `[data-chip="excluded"]{display:inline-flex!important}[data-chip="excluded"] [data-chip-label]::before{content:${cssString(count(texts.excluded, excluded.length))}}`;
     }
     root.toggleAttribute(
       "data-filter-active",
-      mensaChip || next.showVeggie || next.showVegan || allergens.length > 0
+      mensaChip || next.showVeggie || next.showVegan || excluded.length > 0
     );
     let style = document.getElementById("speisly-mensa-filter");
     if (!style) {
@@ -243,7 +247,7 @@ export function filterBootTexts({
   return {
     intl: LOCALE_INFO[locale].intl,
     mensen: t.filter.fab.mensaChip,
-    allergens: t.filter.fab.allergenChip,
+    excluded: t.filter.fab.excludedChip,
     hidden: t.plan.hiddenNote.hidden,
     shown: t.plan.hiddenNote.shown,
     show: t.plan.hiddenNote.show,

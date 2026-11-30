@@ -27,4 +27,10 @@ export default {
     M: { label: "Yumuşakçalar", hint: "" },
     N: { label: "Balık", hint: "" },
   },
+  exclusions: {
+    "45": { label: "Domuz eti", hint: "" },
+    "46": { label: "Sığır eti", hint: "" },
+    "12": { label: "Alkol", hint: "" },
+    "65": { label: "Jelatin", hint: "çoğunlukla domuzdan" },
+  },
 } satisfies Messages["food"];

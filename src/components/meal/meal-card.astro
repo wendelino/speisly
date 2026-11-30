@@ -1,6 +1,6 @@
 ---
 // Gerichtskarte im Speiseplan – statisches HTML, kein JS.
-// data-meal/-veggie/-vegan/-allergens steuern den CSS-Filter (lib/filters/boot.ts),
+// data-meal/-veggie/-vegan/-exclusions steuern den CSS-Filter (lib/filters/boot.ts),
 // data-dish-key das Favoriten-Herz (lib/favorites.ts; data-meal-id noch für
 // alte, nicht umgerechnete Favoriten), `order` die Sortierung
 // (meal-list.astro, meal.css).
@@ -8,7 +8,7 @@
 // der Name entsteht erst beim Klick (lib/view-transitions.ts).
 import Icon from "@/components/icons/icon.astro";
 import { count } from "@/i18n";
-import { allergenGroups } from "@/lib/allergens";
+import { exclusionCodes } from "@/lib/exclusions";
 import { formatDecimal } from "@/lib/format";
 import { visibleIngredientTypes } from "@/lib/ingredients";
 import DietBadge from "./diet-badge.astro";
@@ -19,22 +19,29 @@ type Props = {
   meal: Meal;
   priority?: boolean;
   /** Position je Sortierung (meal-list.astro), als CSS-Variablen */
-  order?: { priceAsc: number; priceDesc: number; rating: number };
+  order?: {
+    priceAsc: number;
+    priceDesc: number;
+    rating: number;
+    /** Preis-Sortierung für Mitarbeitende und Gäste (lib/price-group.ts) */
+    work: { priceAsc: number; priceDesc: number };
+    guest: { priceAsc: number; priceDesc: number };
+  };
 };
 
 const { meal, priority = false, order } = Astro.props;
 const { t, href, locale } = Astro.locals.i18n;
 const style = order
-  ? `--o-pa:${order.priceAsc};--o-pd:${order.priceDesc};--o-r:${order.rating}`
+  ? `--o-pa:${order.priceAsc};--o-pd:${order.priceDesc};--o-r:${order.rating};--o-paw:${order.work.priceAsc};--o-pdw:${order.work.priceDesc};--o-pag:${order.guest.priceAsc};--o-pdg:${order.guest.priceDesc}`
   : undefined;
-const allergens = allergenGroups(meal.ingredients);
+const exclusions = exclusionCodes(meal.ingredients);
 ---
 
 <a
   class="m-card group"
-  data-allergens={allergens.length > 0 ? allergens.join(" ") : undefined}
   data-astro-prefetch
   data-dish-key={meal.dishKey}
+  data-exclusions={exclusions.length > 0 ? exclusions.join(" ") : undefined}
   data-meal
   data-meal-id={meal.id}
   data-vegan={meal.flags.isVegan ? "" : undefined}
@@ -55,7 +62,7 @@ const allergens = allergenGroups(meal.ingredients);
     <h3 class="m-title" data-vt="title" dir="auto" lang={meal.lang}>
       {`${meal.name} ${meal.subtitle}`}
     </h3><div class="m-foot">
-      <span class="m-price-row"><PriceTag cents={meal.priceStud} vt />{
+      <span class="m-price-row"><PriceTag meal={meal} vt />{
         meal.rating && (
           <span class="m-rate">
             <Icon class="size-3.5 fill-gold text-gold" name="star" />

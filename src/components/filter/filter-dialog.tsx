@@ -3,7 +3,7 @@ import {
   ArrowUpDown,
   ArrowUpNarrowWide,
   Check,
-  ChevronDown,
+  ChevronRight,
   EggFried,
   Leaf,
   ShieldBan,
@@ -17,6 +17,7 @@ import {
   DrawerBody,
   DrawerContent,
   DrawerDescription,
+  DrawerFooter,
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
@@ -30,12 +31,18 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { clientI18n, count, fmt } from "@/i18n/client";
 import type { ClientMessages as Texts } from "@/i18n/client-namespaces";
-import { ALLERGEN_CODES, type AllergenCode } from "@/lib/allergens";
+import { ALLERGEN_CODES, isAllergenCode } from "@/lib/allergens";
+import {
+  EXCLUSION_CODES,
+  EXTRA_EXCLUSIONS,
+  type ExclusionCode,
+  type ExtraExclusion,
+} from "@/lib/exclusions";
 import { cn } from "@/lib/utils";
 import {
   $filters,
   type SortMode,
-  setHiddenAllergens,
+  setExcluded,
   setSelectedMensen,
   setShowVegan,
   setShowVeggie,
@@ -149,37 +156,111 @@ function DietAndSort({
   );
 }
 
-/**
- * Allergene als aufklappbarer Unterbereich: zu, solange nichts gewählt ist;
- * die Kopfzeile fasst die Auswahl zusammen.
- */
-function AllergenSection({ hidden }: { hidden: AllergenCode[] }) {
+type CodeEntry = { label: string; hint: string };
+
+/** Bezeichnung einer ausschließbaren Zutat (`food.allergens` / `food.exclusions`) */
+function exclusionText(t: Texts, code: ExclusionCode): CodeEntry {
+  return isAllergenCode(code)
+    ? t.food.allergens[code]
+    : t.food.exclusions[code as ExtraExclusion];
+}
+
+/** Liste zum An- und Abwählen; das Kästchen zeigt den Code der Kennzeichnung */
+function ExclusionGroup({
+  title,
+  codes,
+  excluded,
+  onToggle,
+}: {
+  title: string;
+  codes: readonly ExclusionCode[];
+  excluded: readonly ExclusionCode[];
+  onToggle: (code: ExclusionCode) => void;
+}) {
   const { t } = clientI18n();
-  const a = t.filter.dialog.allergens;
-  const [expanded, setExpanded] = useState(hidden.length > 0);
-  const labels = ALLERGEN_CODES.filter((code) => hidden.includes(code)).map(
-    (code) => t.food.allergens[code].label
+  return (
+    <section className="space-y-2">
+      <h3 className="px-1 font-display font-semibold text-sm">{title}</h3>
+      <ul className="grid grid-cols-2 gap-1.5 rounded-2xl bg-muted/60 p-1.5">
+        {codes.map((code) => {
+          const { label, hint } = exclusionText(t, code);
+          const checked = excluded.includes(code);
+          return (
+            <li key={code}>
+              <button
+                aria-pressed={checked}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-start outline-none ring-1 transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98]",
+                  checked
+                    ? "bg-rose-soft text-rose ring-rose/30"
+                    : "bg-card text-foreground ring-transparent hover:bg-accent"
+                )}
+                onClick={() => onToggle(code)}
+                type="button"
+              >
+                <span
+                  className={cn(
+                    "grid h-5 min-w-5 shrink-0 place-items-center rounded-md px-0.5 font-bold text-[0.65rem] ring-1 transition-colors",
+                    checked
+                      ? "bg-rose text-white ring-rose"
+                      : "bg-muted text-muted-foreground ring-border"
+                  )}
+                >
+                  {checked ? (
+                    <Check className="size-3.5" />
+                  ) : (
+                    <span>{code}</span>
+                  )}
+                </span>
+                <span className="min-w-0 leading-tight">
+                  <span className="block font-semibold text-xs">{label}</span>
+                  {hint ? (
+                    <span className="block truncate text-[0.65rem] opacity-70">
+                      {hint}
+                    </span>
+                  ) : null}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
-  const toggle = (code: AllergenCode) =>
-    setHiddenAllergens(
-      hidden.includes(code)
-        ? hidden.filter((c) => c !== code)
-        : [...hidden, code]
+}
+
+/**
+ * „Zutaten ausschließen“: Zeile im Filter-Dialog, die die Auswahl
+ * zusammenfasst und einen verschachtelten Drawer öffnet (Allergene und
+ * weitere Kennzeichnungen wie Schwein, lib/exclusions.ts).
+ */
+function ExclusionSection({ excluded }: { excluded: ExclusionCode[] }) {
+  const { t } = clientI18n();
+  const x = t.filter.dialog.excluded;
+  const [open, setOpen] = useState(false);
+  const labels = EXCLUSION_CODES.filter((code) => excluded.includes(code)).map(
+    (code) => exclusionText(t, code).label
+  );
+  const toggle = (code: ExclusionCode) =>
+    setExcluded(
+      excluded.includes(code)
+        ? excluded.filter((c) => c !== code)
+        : [...excluded, code]
     );
 
   return (
     <section className="rounded-2xl bg-muted/60 p-1.5">
       <button
-        aria-controls="allergen-list"
-        aria-expanded={expanded}
+        aria-haspopup="dialog"
         className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start outline-none transition-colors hover:bg-card/70 focus-visible:ring-[3px] focus-visible:ring-ring"
-        onClick={() => setExpanded((v) => !v)}
+        data-exclusions-trigger
+        onClick={() => setOpen(true)}
         type="button"
       >
         <span
           className={cn(
             "grid size-8 shrink-0 place-items-center rounded-full transition-colors",
-            hidden.length > 0
+            excluded.length > 0
               ? "bg-rose-soft text-rose"
               : "bg-card text-muted-foreground shadow-soft"
           )}
@@ -188,96 +269,66 @@ function AllergenSection({ hidden }: { hidden: AllergenCode[] }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-display font-semibold text-sm">
-            {a.title}
+            {x.title}
           </span>
           <span className="block truncate text-muted-foreground text-xs">
             {labels.length === 0
-              ? a.none
-              : fmt(a.without, { list: labels.join(a.separator) })}
+              ? x.none
+              : fmt(x.without, { list: labels.join(x.separator) })}
           </span>
         </span>
-        <ChevronDown
-          className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform duration-300",
-            expanded ? "rotate-180" : ""
-          )}
-        />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
       </button>
-      {expanded ? (
-        <div className="space-y-2 p-1.5 pt-2" id="allergen-list">
-          <p className="px-1 text-muted-foreground text-xs leading-relaxed">
-            {a.disclaimer}
-          </p>
-          <ul className="grid grid-cols-2 gap-1.5">
-            {ALLERGEN_CODES.map((code) => {
-              const { label, hint } = t.food.allergens[code];
-              const checked = hidden.includes(code);
-              return (
-                <li key={code}>
-                  <button
-                    aria-pressed={checked}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-start outline-none ring-1 transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98]",
-                      checked
-                        ? "bg-rose-soft text-rose ring-rose/30"
-                        : "bg-card text-foreground ring-transparent hover:bg-accent"
-                    )}
-                    onClick={() => toggle(code)}
-                    type="button"
-                  >
-                    <span
-                      className={cn(
-                        "grid size-5 shrink-0 place-items-center rounded-md font-bold text-[0.65rem] ring-1 transition-colors",
-                        checked
-                          ? "bg-rose text-white ring-rose"
-                          : "bg-muted text-muted-foreground ring-border"
-                      )}
-                    >
-                      {checked ? (
-                        <Check className="size-3.5" />
-                      ) : (
-                        <span>{code}</span>
-                      )}
-                    </span>
-                    <span className="min-w-0 leading-tight">
-                      <span className="block font-semibold text-xs">
-                        {label}
-                      </span>
-                      {hint ? (
-                        <span className="block truncate text-[0.65rem] opacity-70">
-                          {hint}
-                        </span>
-                      ) : null}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {hidden.length > 0 ? (
+      <Drawer onOpenChange={setOpen} open={open}>
+        <DrawerContent returnFocus="[data-exclusions-trigger]">
+          <DrawerHeader>
+            <DrawerTitle>{x.title}</DrawerTitle>
+            <DrawerDescription>{x.description}</DrawerDescription>
+          </DrawerHeader>
+          <DrawerBody className="space-y-5">
+            <ExclusionGroup
+              codes={ALLERGEN_CODES}
+              excluded={excluded}
+              onToggle={toggle}
+              title={x.allergens}
+            />
+            <ExclusionGroup
+              codes={EXTRA_EXCLUSIONS}
+              excluded={excluded}
+              onToggle={toggle}
+              title={x.more}
+            />
+            <p className="px-1 text-muted-foreground text-xs leading-relaxed">
+              {x.disclaimer}
+            </p>
+          </DrawerBody>
+          <DrawerFooter className="flex-row">
             <Button
-              className="w-full"
-              onClick={() => setHiddenAllergens([])}
-              size="sm"
+              className="flex-1"
+              disabled={excluded.length === 0}
+              onClick={() => setExcluded([])}
               variant="outline"
             >
-              {a.reset}
+              {x.reset}
             </Button>
-          ) : null}
-        </div>
-      ) : null}
+            <Button className="flex-1" onClick={() => setOpen(false)}>
+              {x.done}
+            </Button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
     </section>
   );
 }
 
 /**
- * Filter-Dialog (Ernährungsform, Allergene, Sortierung und Mensen). Wird erst geladen,
+ * Filter-Dialog (Ernährungsform, Sortierung, Zutaten ausschließen, Mensen). Wird erst geladen,
  * wenn jemand den Filter-Button benutzt (filter-fab.astro).
  */
 export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
   const { t, locale } = clientI18n();
   const d = t.filter.dialog;
-  const { selectedMensen, showVeggie, showVegan, hiddenAllergens, sort } =
+  const { selectedMensen, showVeggie, showVegan, excluded, sort } =
     useAtom($filters);
   const open = useAtom($filterDialogOpen);
   const diet: Diet = showVegan ? "vegan" : showVeggie ? "veggie" : "all";
@@ -309,7 +360,7 @@ export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
             sort={sort ?? "default"}
           />
 
-          <AllergenSection hidden={hiddenAllergens} />
+          <ExclusionSection excluded={excluded} />
 
           <section className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">

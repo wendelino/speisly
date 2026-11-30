@@ -38,6 +38,9 @@ export default {
       "Everything Speisly has stored for this browser. There are no accounts: we only recognise you by a cookie.",
     favoritesTitle: "Favourites & notifications",
     favoritesHint: "Your saved dishes",
+    priceTitle: "My prices",
+    priceText:
+      "Which prices do you pay? The menu and sorting will then use them. Saved in this browser only.",
     ratings: "Ratings",
     loading: "Loading your data…",
     likes: "Likes",

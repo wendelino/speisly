@@ -45,7 +45,7 @@
 
 /* Ernährungsfilter (meal-list.astro, lib/filters/boot.ts setzt html[data-diet]) */
 /* [data-show-all] an einer Mensa („Anzeigen“, hidden-meals-note.astro)
-   hebt Ernährungs- und Allergen-Filter dort auf */
+   hebt Ernährungsform und ausgeschlossene Zutaten dort auf */
 html[data-diet="veggie"] [data-meal]:not([data-veggie], [data-show-all] *),
 html[data-diet="vegan"] [data-meal]:not([data-vegan], [data-show-all] *),
 html[data-diet="veggie"] [data-hide-diet~="veggie"]:not([data-show-all] *),
@@ -63,9 +63,9 @@ html[data-diet="vegan"] [data-only-diet="vegan"]:not([data-show-all] *) {
   display: revert-layer;
 }
 
-/* Allergen-Filter (lib/filters/boot.ts setzt html[data-filter-allergens]):
+/* Ausgeschlossene Zutaten (lib/filters/boot.ts setzt html[data-filter-excluded]):
    Zähler ausblenden, sie kennen die Auswahl nicht (meal-list.astro) */
-html[data-filter-allergens] .m-count:not([data-show-all] *) {
+html[data-filter-excluded] .m-count:not([data-show-all] *) {
   display: none;
 }
 
@@ -85,6 +85,26 @@ html[data-filter-active] [data-filter-fab] {
 }
 html[data-filter-active] [data-filter-fab] svg {
   color: inherit;
+}
+
+/* Preisgruppe (lib/price-group.ts setzt html[data-price], ohne = Studierende):
+   auf der Karte nur deren Preis (price-tag.astro), auf der Detailseite deren
+   Kachel hervorgehoben (price-tiles.astro) */
+[data-pg] {
+  display: contents;
+}
+html:not([data-price]) [data-pg]:not([data-pg="stud"]),
+html[data-price="work"] [data-pg]:not([data-pg="work"]),
+html[data-price="guest"] [data-pg]:not([data-pg="guest"]) {
+  display: none;
+}
+html:not([data-price]) [data-pg-tile="stud"],
+html[data-price="work"] [data-pg-tile="work"],
+html[data-price="guest"] [data-pg-tile="guest"] {
+  background-color: var(--color-primary);
+  color: var(--color-primary-foreground);
+  --tw-ring-color: transparent;
+  --tw-shadow: var(--shadow-pop);
 }
 
 /* Bewerten-Button (rating-button.astro): eine Beschriftung je Zustand. Die

@@ -125,7 +125,9 @@ const { href } = Astro.locals.i18n;
     <li>
       <strong>Cookies:</strong> speisly_mensa_preferences (gewählte
       Mensen), speisly_veggie_filter, speisly_vegan_filter,
-      speisly_allergen_filter (Filter), speisly_sort (Sortierung)
+      speisly_allergen_filter (Filter), speisly_sort (Sortierung),
+      speisly_price_group (angezeigte Preise: Studierende, Mitarbeitende
+      oder Gäste)
     </li>
     <li>
       <strong>Zweck:</strong> Speisly zeigt die Speisepläne so, wie Sie
@@ -291,8 +293,9 @@ const { href } = Astro.locals.i18n;
     <li>pseudonyme Kennung und Zeitpunkt der ersten Bewertung</li>
     <li>Hashwert der IP-Adresse (Abschnitt 5)</li>
     <li>
-      Bewertung (Sterne), optional ein Kommentar, das Gericht, die Mensa
-      und der Tag der Ausgabe, Zeitstempel
+      Bewertung (Sterne), optional ein Kommentar samt der Sprache, in der
+      Sie Speisly dabei genutzt haben, das Gericht, die Mensa und der Tag
+      der Ausgabe, Zeitstempel
     </li>
     <li>
       „Gefällt mir“ an Kommentaren (welcher Kommentar, Zeitpunkt)
@@ -311,7 +314,8 @@ const { href } = Astro.locals.i18n;
     Über „Melden“ an einem Kommentar können Sie uns auf rechtswidrige
     oder unangemessene Inhalte hinweisen (Art. 16 Digital Services Act),
     auch ohne Cookie-Einwilligung. Wir speichern den gewählten Grund,
-    Ihre optionale Begründung und den Zeitpunkt, aber nichts, was auf
+    Ihre optionale Begründung, die Sprache der Seite und den Zeitpunkt,
+    aber nichts, was auf
     Sie verweist; die Zahl der Meldungen begrenzen wir wie oben über den
     Hashwert der IP-Adresse (Abschnitt 5). Der gemeldete Kommentar ist
     sofort ausgeblendet, und wir bekommen eine Benachrichtigung
@@ -337,7 +341,8 @@ const { href } = Astro.locals.i18n;
   <p>
     Nachrichten aus dem <a href={href("/kontakt")}>Kontaktformular</a> und dem{" "}
     <a href={href("/feedback")}>Feedbackformular</a> speichern wir in unserer
-    Datenbank, zusammen mit dem Zeitpunkt. Beim Kontaktformular gehört
+    Datenbank, zusammen mit dem Zeitpunkt und der Sprache der Seite (damit
+    wir passend antworten können). Beim Kontaktformular gehört
     Ihre E-Mail-Adresse dazu, damit wir antworten können; das
     Feedbackformular fragt keine Kontaktdaten ab. Eine Kopie der
     Nachricht bekommen wir als Benachrichtigung (Abschnitt 8).

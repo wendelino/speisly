@@ -1,8 +1,9 @@
 ---
-// Preise auf der Detailseite: Studierende hervorgehoben, dazu Mitarbeitende und Gäste.
+// Preise auf der Detailseite, die der gewählten Preisgruppe hervorgehoben
+// (lib/price-group.ts, [data-pg-tile] in styles/components.css).
 // 0 heißt: Die API hat keinen Preis geliefert (nur Studierendenpreis ist Pflicht).
 import { formatEuro } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import type { PriceGroup } from "@/lib/price-group";
 
 type Props = {
   meal: Pick<Meal, "priceStud" | "priceWork" | "priceGuest">;
@@ -12,24 +13,20 @@ type Props = {
 const { meal, vt = false } = Astro.props;
 const { t, locale } = Astro.locals.i18n;
 
-const prices = [
-  { cents: meal.priceStud, label: t.meal.prices.student },
-  { cents: meal.priceWork, label: t.meal.prices.staff },
-  { cents: meal.priceGuest, label: t.meal.prices.guest },
+const prices: { group: PriceGroup; cents: number; label: string }[] = [
+  { group: "stud", cents: meal.priceStud, label: t.meal.prices.student },
+  { group: "work", cents: meal.priceWork, label: t.meal.prices.staff },
+  { group: "guest", cents: meal.priceGuest, label: t.meal.prices.guest },
 ];
 ---
 
 <dl class="grid grid-cols-3 gap-2 sm:gap-3">
   {
-    prices.map((price, index) => (
+    prices.map((price) => (
       <div
-        class={cn(
-          "flex flex-col-reverse items-center rounded-2xl px-2 py-3 text-center",
-          index === 0
-            ? "bg-primary text-primary-foreground shadow-pop"
-            : "bg-card shadow-soft ring-1 ring-border/70"
-        )}
-        data-vt={index === 0 && vt ? "price" : undefined}
+        class="flex flex-col-reverse items-center rounded-2xl bg-card px-2 py-3 text-center shadow-soft ring-1 ring-border/70"
+        data-pg-tile={price.group}
+        data-vt={vt ? "price" : undefined}
       >
         <dt class="text-xs opacity-75">{price.label}</dt>
         <dd class="font-bold font-display text-xl tabular-nums sm:text-2xl">

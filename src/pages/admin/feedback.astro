@@ -5,7 +5,7 @@ import DoneToggle from "@/components/admin/done-toggle.astro";
 import FilterLinks from "@/components/admin/filter-links.astro";
 import Badge from "@/components/ui/badge.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
-import { formatDateTime } from "@/lib/admin-format";
+import { formatDateTime, formatLocale } from "@/lib/admin-format";
 import { type DoneFilter, listFeedback } from "@/server/queries/admin";
 
 export const prerender = false;
@@ -38,6 +38,11 @@ const entries = await listFeedback(filter);
                 {entry.type === "contact" ? "Kontakt" : "Feedback"}
               </Badge>
               {entry.status === "done" && <Badge tone="mint">erledigt</Badge>}
+              {entry.locale && (
+                <span class="text-muted-foreground text-xs" title="Sprache der Seite beim Absenden">
+                  {formatLocale(entry.locale)}
+                </span>
+              )}
               <span class="text-muted-foreground text-xs">
                 {formatDateTime(entry.createdAt)}
               </span>

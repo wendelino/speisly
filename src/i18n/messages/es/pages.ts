@@ -38,6 +38,9 @@ export default {
       "Todo lo que Speisly ha guardado sobre este navegador. No hay cuentas: solo te reconocemos por una cookie.",
     favoritesTitle: "Favoritos y notificaciones",
     favoritesHint: "Tus platos guardados",
+    priceTitle: "Mis precios",
+    priceText:
+      "¿Qué precios pagas? El menú y el orden los usarán. Se guarda solo en este navegador.",
     ratings: "Valoraciones",
     loading: "Cargando tus datos…",
     likes: "«Me gusta»",

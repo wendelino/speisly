@@ -30,9 +30,9 @@ const CHIP =
     type="button"
   ><span data-chip-label></span><Icon class="size-3.5 opacity-60" name="x" /></button>
   <button
-    aria-label={fab.removeAllergens}
+    aria-label={fab.removeExcluded}
     class={`${CHIP} pointer-events-auto bg-rose-soft text-rose`}
-    data-chip="allergens"
+    data-chip="excluded"
     type="button"
   ><ShieldBan class="size-3.5" /><span data-chip-label></span><Icon class="size-3.5 opacity-60" name="x" /></button>
   {
@@ -64,7 +64,7 @@ const CHIP =
 <script>
   import { loadOnIntent } from "@/lib/load-on-intent";
   import {
-    setHiddenAllergens,
+    setExcluded,
     setSelectedMensen,
     setShowVegan,
     setShowVeggie,
@@ -86,7 +86,7 @@ const CHIP =
 
   const chipActions: Record<string, () => void> = {
     mensen: () => setSelectedMensen([]),
-    allergens: () => setHiddenAllergens([]),
+    excluded: () => setExcluded([]),
     vegan: () => setShowVegan(false),
     veggie: () => setShowVeggie(false),
   };

@@ -4,13 +4,14 @@
  * Besucher (cachebar); die Filter wirken rein per CSS (lib/filters/boot.ts):
  *  - Mensa-Auswahl: generiertes CSS auf [data-mensa-id]
  *  - vegetarisch/vegan: html[data-diet] blendet [data-meal] ohne Flag aus.
- *  - Allergene: generiertes CSS auf [data-allergens] der Karten; die Zähler
+ *  - Zutaten ausschließen (Allergene, Schwein, …): generiertes CSS auf
+ *    [data-exclusions] der Karten; die Zähler
  *    verschwinden dann (sie kennen die Auswahl nicht).
  * Zähler und leere Bereiche je Ernährungsform werden hier für jede Variante
  * vorberechnet und über data-only-diet / data-hide-diet umgeschaltet
  * (styles/components.css) – ohne JS und ohne Flackern.
  * Der Hinweis „X Gerichte ausgeblendet“ je Mensa (hidden-meals-note.astro)
- * hängt auch von der Allergen-Auswahl ab: Den füllt lib/filters/boot.ts,
+ * hängt auch von den ausgeschlossenen Zutaten ab: Den füllt lib/filters/boot.ts,
  * angestoßen vom Inline-Script direkt nach der Liste (vor dem ersten Paint).
  * Dabei werden auch Bereiche ohne sichtbares Gericht ausgeblendet
  * (data-meal-block). data-show-all an einer Mensa hebt die Filter dort auf.
@@ -43,13 +44,29 @@ const dietList = (pred: (d: Diet) => boolean) =>
 /**
  * Position jedes Gerichts je Sortierung (CSS `order`, meal.css). Die
  * Reihenfolge im HTML bleibt der Standard; Bewertung: beste zuerst,
- * unbewertete zuletzt, bei Gleichstand mehr Bewertungen zuerst.
+ * unbewertete zuletzt, bei Gleichstand mehr Bewertungen zuerst. Preise je
+ * Preisgruppe (lib/price-group.ts); ohne Preis (0) in beiden Richtungen zuletzt.
  */
 function sortOrders(meals: Meal[]) {
   const rank = (sorted: Meal[]) =>
     new Map(sorted.map((meal, index) => [meal.mensaMealId, index]));
-  const priceAsc = rank([...meals].sort((a, b) => a.priceStud - b.priceStud));
-  const priceDesc = rank([...meals].sort((a, b) => b.priceStud - a.priceStud));
+  const byPrice = (price: (meal: Meal) => number, direction: 1 | -1) =>
+    rank(
+      [...meals].sort((a, b) => {
+        const pa = price(a);
+        const pb = price(b);
+        if (pa <= 0 || pb <= 0) {
+          return (pa <= 0 ? 1 : 0) - (pb <= 0 ? 1 : 0);
+        }
+        return direction * (pa - pb);
+      })
+    );
+  const priceAsc = byPrice((m) => m.priceStud, 1);
+  const priceDesc = byPrice((m) => m.priceStud, -1);
+  const workAsc = byPrice((m) => m.priceWork, 1);
+  const workDesc = byPrice((m) => m.priceWork, -1);
+  const guestAsc = byPrice((m) => m.priceGuest, 1);
+  const guestDesc = byPrice((m) => m.priceGuest, -1);
   const rating = rank(
     [...meals].sort(
       (a, b) =>
@@ -61,6 +78,14 @@ function sortOrders(meals: Meal[]) {
     priceAsc: priceAsc.get(meal.mensaMealId) ?? 0,
     priceDesc: priceDesc.get(meal.mensaMealId) ?? 0,
     rating: rating.get(meal.mensaMealId) ?? 0,
+    work: {
+      priceAsc: workAsc.get(meal.mensaMealId) ?? 0,
+      priceDesc: workDesc.get(meal.mensaMealId) ?? 0,
+    },
+    guest: {
+      priceAsc: guestAsc.get(meal.mensaMealId) ?? 0,
+      priceDesc: guestDesc.get(meal.mensaMealId) ?? 0,
+    },
   });
 }
 

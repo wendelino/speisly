@@ -24,4 +24,10 @@ export default {
     M: { label: "Молюски", hint: "" },
     N: { label: "Риба", hint: "" },
   },
+  exclusions: {
+    "45": { label: "Свинина", hint: "" },
+    "46": { label: "Яловичина", hint: "" },
+    "12": { label: "Алкоголь", hint: "" },
+    "65": { label: "Желатин", hint: "зазвичай зі свинини" },
+  },
 } satisfies Messages["food"];

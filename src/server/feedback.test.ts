@@ -17,7 +17,12 @@ describe("escapeMarkdown", () => {
 describe.skipIf(!process.env.DATABASE_URL)("saveFeedback (integration)", () => {
   test("stores the message even though Telegram is not configured", async () => {
     const message = `Test ${crypto.randomUUID()} mit _Markdown_`;
-    await saveFeedback({ message, email: "test@speisly.de", type: "contact" });
+    await saveFeedback({
+      message,
+      email: "test@speisly.de",
+      type: "contact",
+      locale: "en",
+    });
 
     const rows = await db
       .select()
@@ -28,6 +33,7 @@ describe.skipIf(!process.env.DATABASE_URL)("saveFeedback (integration)", () => {
       email: "test@speisly.de",
       type: "contact",
       status: "open",
+      locale: "en",
     });
 
     await db.delete(feedback).where(eq(feedback.message, message));
