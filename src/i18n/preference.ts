@@ -1,41 +1,96 @@
-/**
- * Gewählte Sprache im Browser (localStorage, keine Daten an den Server).
- * Gesetzt über die Sprachwahl im Kopf (components/layout/language-menu.astro).
- */
-export const LOCALE_STORAGE_KEY = "speisly-locale";
-/** Hinweis „gibt es auch auf …“ geschlossen */
-export const SUGGESTION_DISMISSED_KEY = "speisly-locale-hint";
+import type { entryRedirect } from "./entry-locale.mjs";
 
 /**
- * Inline-Script im <head> deutscher Seiten: Wer eine andere Sprache gewählt
- * hat und von außen (Lesezeichen, geteilter Link, App-Start) auf eine
- * deutsche Seite kommt, landet vor dem ersten Paint in seiner Sprache.
- * Navigationen innerhalb der Seite bleiben, wie sie sind. In sich
- * geschlossen (wird per toString eingebettet), `prefixes`: alle Sprachen
- * außer Deutsch.
+ * Gewählte Sprache: Cookie `speisly-locale`, gesetzt über die Sprachwahl im
+ * Kopf (components/layout/language-menu.astro) oder den Hinweis „gibt es auch
+ * auf …“. Ein Cookie statt localStorage, damit schon der Server beim
+ * Einstieg von außen umleiten kann (server/locale-redirect.mjs), bevor eine
+ * Seite gerendert oder aus dem Route Cache geholt wird. `localeBoot` ist das
+ * Netz darunter für Seiten, die gar nicht beim Server ankommen (Service
+ * Worker, bfcache) und für `astro dev`.
  */
-export function localeRedirectBoot(prefixes: string[], legalPaths: string[]) {
-  try {
-    const chosen = localStorage.getItem("speisly-locale");
-    if (!(chosen && prefixes.includes(chosen))) {
-      return;
-    }
-    const internal =
-      document.referrer &&
-      new URL(document.referrer).origin === location.origin;
-    if (internal) {
-      return;
-    }
-    const path = location.pathname;
+export const LOCALE_COOKIE = "speisly-locale";
+/** Hinweis „gibt es auch auf …“ geschlossen (localStorage) */
+export const SUGGESTION_DISMISSED_KEY = "speisly-locale-hint";
+
+const LOCALE_COOKIE_VALUE = /(?:^|;\s*)speisly-locale=([a-z]{2})(?:;|$)/;
+const ONE_YEAR = 365 * 24 * 60 * 60;
+
+/** Gewählte Sprache oder `null` */
+export function chosenLocale(): string | null {
+  return LOCALE_COOKIE_VALUE.exec(document.cookie)?.[1] ?? null;
+}
+
+export function saveLocale(locale: string) {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store API fehlt in Safari/Firefox
+  document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax${secure}`;
+}
+
+/**
+ * Inline-Script im <head> jeder Seite, vor dem ersten Paint:
+ *
+ * - Einstieg von außen (kein Referer von hier): Seite in der gewählten
+ *   Sprache öffnen. Meist hat das schon der Server erledigt; hier kommen
+ *   Seiten an, die der Service Worker aus dem Cache liefert.
+ * - Über Zurück/Vor geöffnet (auch aus dem bfcache), inzwischen aber eine
+ *   andere Sprache gewählt: dieselbe Seite in dieser Sprache.
+ * - Wahl aus localStorage (bis 0.2.0) einmal ins Cookie übernehmen.
+ *
+ * Die Browsersprache zählt hier nicht (nur auf dem Server): Crawler rendern
+ * JavaScript und sollen jede Sprachfassung sehen. Navigationen innerhalb der
+ * Seite bleiben, wie sie sind. In sich geschlossen (wird per toString
+ * eingebettet), `redirect`: entry-locale.mjs, ebenfalls per toString.
+ */
+export function localeBoot(
+  locales: string[],
+  legalPaths: string[],
+  redirect: typeof entryRedirect
+) {
+  const read = () =>
     // biome-ignore lint/performance/useTopLevelRegex: Funktion muss in sich geschlossen sein (toString)
-    const legal = legalPaths.includes(path.replace(/\/+$/, ""));
-    const target = legal ? "en" : chosen;
-    location.replace(
-      `/${target}${path === "/" ? "" : path}${location.search}${location.hash}`
+    /(?:^|;\s*)speisly-locale=([a-z]{2})(?:;|$)/.exec(document.cookie)?.[1] ??
+    null;
+  const follow = () => {
+    const target = redirect(
+      { pathname: location.pathname, chosen: read(), languages: [] },
+      { locales, legalPaths }
     );
+    if (target) {
+      location.replace(target + location.search + location.hash);
+    }
+  };
+  try {
+    const stored = localStorage.getItem("speisly-locale");
+    if (stored !== null) {
+      if (!read() && locales.includes(stored)) {
+        const secure = location.protocol === "https:" ? "; Secure" : "";
+        // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store API fehlt in Safari/Firefox
+        document.cookie = `speisly-locale=${stored}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+      }
+      localStorage.removeItem("speisly-locale");
+    }
   } catch {
-    // kein Speicher: deutsche Seite
+    // kein Speicher: nichts zu übernehmen
   }
+  try {
+    const [navigation] = performance.getEntriesByType("navigation") as
+      | PerformanceNavigationTiming[]
+      | [];
+    const external =
+      !document.referrer ||
+      new URL(document.referrer).origin !== location.origin;
+    if (external || navigation?.type === "back_forward") {
+      follow();
+    }
+  } catch {
+    // Seite bleibt
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      follow();
+    }
+  });
 }
 
 /**
@@ -46,11 +101,7 @@ export function localeRedirectBoot(prefixes: string[], legalPaths: string[]) {
  */
 export function switchLocaleOnClick(link: HTMLAnchorElement, locale: string) {
   link.addEventListener("click", (event) => {
-    try {
-      localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-    } catch {
-      // kein Speicher: Wahl gilt nur über die URL
-    }
+    saveLocale(locale);
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -63,59 +114,5 @@ export function switchLocaleOnClick(link: HTMLAnchorElement, locale: string) {
     }
     event.preventDefault();
     location.replace(link.href);
-  });
-}
-
-/**
- * Inline-Script im <head> jeder Seite: Wird sie über Zurück/Vor geöffnet
- * (Zurück-Button der Seite, Browser, Wischgeste; auch aus dem bfcache) und
- * ist inzwischen eine andere Sprache gewählt, ersetzt sie sich durch
- * dieselbe Seite in dieser Sprache. Neue Navigationen (Links) bleiben, wie
- * sie sind. In sich geschlossen (wird per toString eingebettet); `page`:
- * Sprache dieser Seite, `prefixes`: alle Sprachen außer Deutsch.
- */
-export function localeHistoryBoot(
-  page: string,
-  prefixes: string[],
-  legalPaths: string[]
-) {
-  const follow = () => {
-    try {
-      const chosen = localStorage.getItem("speisly-locale");
-      if (
-        !chosen ||
-        chosen === page ||
-        !(chosen === "de" || prefixes.includes(chosen))
-      ) {
-        return;
-      }
-      const path =
-        page === "de"
-          ? location.pathname
-          : location.pathname.slice(page.length + 1) || "/";
-      // biome-ignore lint/performance/useTopLevelRegex: Funktion muss in sich geschlossen sein (toString)
-      const legal = legalPaths.includes(path.replace(/\/+$/, "") || "/");
-      // Rechtstexte gibt es nur auf Deutsch und Englisch
-      const target = legal && chosen !== "de" ? "en" : chosen;
-      if (target === page) {
-        return;
-      }
-      const prefixed =
-        target === "de" ? path : `/${target}${path === "/" ? "" : path}`;
-      location.replace(prefixed + location.search + location.hash);
-    } catch {
-      // kein Speicher: Seite bleibt
-    }
-  };
-  const [navigation] = performance.getEntriesByType("navigation") as
-    | PerformanceNavigationTiming[]
-    | [];
-  if (navigation?.type === "back_forward") {
-    follow();
-  }
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) {
-      follow();
-    }
   });
 }

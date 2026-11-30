@@ -12,9 +12,10 @@ import LanguageSuggestion from "@/components/layout/language-suggestion.astro";
 import SiteHeader from "@/components/layout/site-header.astro";
 import PublicConfig from "@/components/layout/public-config.astro";
 import OfflineBanner from "@/components/offline/offline-banner.astro";
-import { DEFAULT_LOCALE, LOCALES } from "@/i18n";
+import { LOCALES } from "@/i18n";
+import { entryRedirect } from "@/i18n/entry-locale.mjs";
 import { LEGAL_PATHS } from "@/i18n/locale-codes.mjs";
-import { localeHistoryBoot, localeRedirectBoot } from "@/i18n/preference";
+import { localeBoot } from "@/i18n/preference";
 import { installPromptBoot } from "@/lib/install-prompt";
 import { mealImageBoot } from "@/lib/meal-assets";
 import { viewTransitionBoot } from "@/lib/view-transitions";
@@ -39,7 +40,7 @@ type Props = {
   mealAssets?: boolean | readonly SpriteIconName[];
 };
 
-const { t, locale, tag, dir, href } = Astro.locals.i18n;
+const { t, tag, dir, href } = Astro.locals.i18n;
 const DEFAULT_DESCRIPTION = t.common.meta.description;
 const DEFAULT_OG_IMAGES = [
   { url: "/icons/icon-512x512.png", width: 512, height: 512, alt: t.common.meta.logoAlt },
@@ -55,19 +56,10 @@ const fullTitle = title ? `${title} | Speisly` : "Speisly";
 const viewTransitionScript = `(${viewTransitionBoot.toString()})();`;
 const mealImageScript = `(${mealImageBoot.toString()})();`;
 const installPromptScript = `(${installPromptBoot.toString()})();`;
-// nur auf deutschen Seiten: gewählte Sprache beim Einstieg von außen
-const localeRedirectScript =
-  locale === DEFAULT_LOCALE
-    ? `(${localeRedirectBoot.toString()})(${JSON.stringify(
-        LOCALES.filter((code) => code !== DEFAULT_LOCALE)
-      )},${JSON.stringify(LEGAL_PATHS)});`
-    : null;
-// alle Seiten: über Zurück/Vor geöffnet, aber inzwischen andere Sprache gewählt
-const localeHistoryScript = `(${localeHistoryBoot.toString()})(${JSON.stringify(
-  locale
-)},${JSON.stringify(
-  LOCALES.filter((code) => code !== DEFAULT_LOCALE)
-)},${JSON.stringify(LEGAL_PATHS)});`;
+// gewählte Sprache beim Einstieg von außen und über Zurück/Vor
+const localeScript = `(${localeBoot.toString()})(${JSON.stringify(
+  LOCALES
+)},${JSON.stringify(LEGAL_PATHS)},${entryRedirect.toString()});`;
 const ogTitle = og.title ? `${og.title} | Speisly` : "Speisly";
 const ogDescription = og.description ?? DEFAULT_DESCRIPTION;
 const ogImages = (og.images ?? DEFAULT_OG_IMAGES).map((img) => ({
@@ -95,8 +87,7 @@ const umami =
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {localeRedirectScript && <script is:inline set:html={localeRedirectScript} />}
-    <script is:inline set:html={localeHistoryScript} />
+    <script is:inline set:html={localeScript} />
     <Font cssVariable="--font-bricolage" preload />
     <title>{fullTitle}</title>
     <slot name="head" />

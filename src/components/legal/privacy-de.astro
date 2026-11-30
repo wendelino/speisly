@@ -167,21 +167,22 @@ const { href } = Astro.locals.i18n;
   <h4>Sprache</h4>
   <ul>
     <li>
-      <strong>Lokaler Speicher (localStorage):</strong>
-      speisly-locale, speisly-locale-hint
+      <strong>Cookie:</strong> speisly-locale;
+      <strong>Lokaler Speicher (localStorage):</strong> speisly-locale-hint
     </li>
     <li>
       <strong>Zweck:</strong> speisly-locale speichert die Sprache, die Sie im
       Sprachmenü (oder über den Hinweis „gibt es auch auf …“) gewählt haben.
       Kommen Sie von außen zu Speisly, etwa über ein Lesezeichen oder einen
-      geteilten Link, öffnet sich Speisly in dieser Sprache.
-      speisly-locale-hint merkt sich, dass Sie diesen Hinweis geschlossen
-      haben. Beide Einträge bleiben in Ihrem Browser und werden nicht an
-      unseren Server übermittelt.
+      geteilten Link, öffnet sich Speisly in dieser Sprache. Ohne gewählte
+      Sprache richtet sich das nach der Spracheinstellung Ihres Browsers. Der
+      Server liest das Cookie nur, um die Seite in der passenden Sprache
+      auszuliefern, und speichert es nicht. speisly-locale-hint merkt sich,
+      dass Sie diesen Hinweis geschlossen haben, und bleibt in Ihrem Browser.
     </li>
     <li>
-      <strong>Speicherdauer:</strong> bis Sie die Websitedaten im Browser
-      löschen
+      <strong>Speicherdauer:</strong> speisly-locale 365 Tage,
+      speisly-locale-hint bis Sie die Websitedaten im Browser löschen
     </li>
   </ul>
   <h4>Offline-Speicher und Seitenwechsel</h4>
