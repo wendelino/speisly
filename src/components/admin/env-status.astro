@@ -1,0 +1,68 @@
+---
+// Stand der Umgebung (server/env-status.ts) und Probeaufruf an die KI
+// (Action admin.testAi; Formular ohne Client-JS, die Seite lädt neu)
+import { actions } from "astro:actions";
+import Badge from "@/components/ui/badge.astro";
+import Button from "@/components/ui/button.astro";
+import Card from "@/components/ui/card.astro";
+import { envStatus } from "@/server/env-status";
+
+const items = envStatus();
+const aiActive = items.find((item) => item.label === "KI-Zuordnung")?.active;
+const result = Astro.getActionResult(actions.admin.testAi);
+const test = !result
+  ? null
+  : result.error
+    ? { ok: false, text: result.error.message }
+    : result.data.ok
+      ? {
+          ok: result.data.expected,
+          text: result.data.expected
+            ? `KI antwortet (${result.data.model}, ${result.data.ms} ms) und hat den Testfall richtig entschieden.`
+            : `KI antwortet (${result.data.model}, ${result.data.ms} ms), hat den Testfall aber falsch entschieden.`,
+        }
+      : { ok: false, text: `KI-Test fehlgeschlagen nach ${result.data.ms} ms: ${result.data.error}` };
+---
+
+<Card class="mb-8">
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <h2 class="font-bold font-display text-xl">Umgebung</h2>
+    {
+      aiActive && (
+        <form action={actions.admin.testAi} method="POST">
+          <Button size="sm" type="submit" variant="outline">KI testen</Button>
+        </form>
+      )
+    }
+  </div>
+  {
+    test && (
+      <p
+        class:list={[
+          "mb-4 break-words rounded-2xl p-4 font-semibold text-sm",
+          test.ok ? "bg-mint-soft text-mint" : "bg-rose-soft text-rose",
+        ]}
+        role="status"
+      >
+        {test.text}
+      </p>
+    )
+  }
+  <ul class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+    {
+      items.map((item) => (
+        <li class="flex min-w-0 items-start gap-3">
+          <Badge tone={item.active ? "mint" : "rose"}>{item.active ? "an" : "aus"}</Badge>
+          <div class="min-w-0">
+            <p class="font-semibold text-sm">{item.label}</p>
+            {(item.detail || !item.active) && (
+              <p class="truncate text-muted-foreground text-xs">
+                {item.detail ?? item.offHint}
+              </p>
+            )}
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</Card>

@@ -21,6 +21,7 @@ import { db } from "@/server/db";
 import { saveFeedback } from "@/server/feedback";
 import { logError } from "@/server/log";
 import { deleteMyData, getMyData } from "@/server/my-data";
+import { aiConfig, testAi } from "@/server/pipeline/dish/ai";
 import {
   type CurateError,
   type CurateResult,
@@ -551,6 +552,20 @@ export const server = {
       handler: async ({ scope, text }, context) => {
         requireAdmin(context.locals);
         return curated(context.cache, await splitDishText(scope, text));
+      },
+    }),
+    /** Probeaufruf an die KI (Übersicht, Karte „Umgebung“) */
+    testAi: defineAction({
+      accept: "form",
+      handler: async (_input, context) => {
+        requireAdmin(context.locals);
+        if (!aiConfig) {
+          throw new ActionError({
+            code: "BAD_REQUEST",
+            message: "KI nicht eingerichtet (AI_API_URL, AI_API_TOKEN)",
+          });
+        }
+        return await testAi(aiConfig);
       },
     }),
     /** Push-Meldungen (Fehler, neue Kommentare) auf diesem Gerät */

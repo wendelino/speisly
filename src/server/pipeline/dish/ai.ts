@@ -1,6 +1,7 @@
 import { AI_API_TOKEN, AI_API_URL, AI_MODEL } from "astro:env/server";
 import { logError } from "../../log";
 import type { OpenCase } from "./match";
+import { dishTextOf } from "./text";
 
 /**
  * Stufe 3 der Zuordnung (match.ts): Ein Sprachmodell entscheidet Fälle im
@@ -93,54 +94,55 @@ export function parseAnswers(content: string, cases: OpenCase[]): AiAnswers {
   return answers;
 }
 
-export function createAiJudge({
-  url,
-  token,
-  model,
-  fetch: fetchImpl = fetch,
-}: Config): AiJudge {
-  const endpoint = completionsUrl(url);
-
-  async function ask(cases: OpenCase[]): Promise<AiAnswers> {
-    const response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: buildPrompt(cases) },
-        ],
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`AI API ${response.status}: ${await response.text()}`);
-    }
-    const body = (await response.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    return parseAnswers(body.choices?.[0]?.message?.content ?? "", cases);
+/** Ein Aufruf an das Modell; wirft bei HTTP-Fehler, Timeout oder ohne JSON */
+async function ask(
+  { url, token, model, fetch: fetchImpl = fetch }: Config,
+  cases: OpenCase[]
+): Promise<AiAnswers> {
+  const response = await fetchImpl(completionsUrl(url), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: buildPrompt(cases) },
+      ],
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`AI API ${response.status}: ${await response.text()}`);
   }
+  const body = (await response.json()) as {
+    choices?: { message?: { content?: string } }[];
+  };
+  return parseAnswers(body.choices?.[0]?.message?.content ?? "", cases);
+}
 
+export function createAiJudge(config: Config): AiJudge {
   return async (cases) => {
     const answers: AiAnswers = new Map();
     for (let i = 0; i < cases.length; i += BATCH_SIZE) {
       const batch = cases.slice(i, i + BATCH_SIZE);
       try {
-        for (const [id, key] of await ask(batch)) {
+        for (const [id, key] of await ask(config, batch)) {
           answers.set(id, key);
         }
       } catch (error) {
         // Der Sync läuft weiter; die Fälle werden neue Gerichte
         logError({
           message: "AI dish matching failed",
-          ctx: { model, cases: batch.map((c) => c.text.label), error },
+          ctx: {
+            model: config.model,
+            cases: batch.map((c) => c.text.label),
+            error,
+          },
           source: "sync",
           level: "warn",
         });
@@ -150,8 +152,72 @@ export function createAiJudge({
   };
 }
 
-/** KI aus der Umgebung; null, wenn nicht eingerichtet */
-export const aiJudge: AiJudge | null =
+/** Testfall für den Knopf im Admin: eindeutig dasselbe Gericht */
+const TEST_CASE: OpenCase = {
+  id: "test",
+  text: dishTextOf({
+    mealId: "test",
+    name: "Pilzragout mit Spätzle",
+    subtitle: "",
+  }),
+  candidates: [
+    {
+      ...dishTextOf({
+        mealId: "test",
+        name: "Waldpilzragout mit Spätzle",
+        subtitle: "",
+      }),
+      dishKey: "same",
+      similarity: 0.8,
+    },
+    {
+      ...dishTextOf({
+        mealId: "test",
+        name: "Rindergulasch mit Spätzle",
+        subtitle: "",
+      }),
+      dishKey: "other",
+      similarity: 0.5,
+    },
+  ],
+};
+
+export type AiTestResult =
+  | { ok: true; ms: number; model: string; expected: boolean }
+  | { ok: false; ms: number; model: string; error: string };
+
+/**
+ * Probeaufruf mit einem festen Fall: erreichbar, Token gültig, Antwort
+ * lesbar? `expected`: das Modell hat den Fall richtig entschieden.
+ */
+export async function testAi(config: Config): Promise<AiTestResult> {
+  const started = performance.now();
+  const ms = () => Math.round(performance.now() - started);
+  try {
+    const answers = await ask(config, [TEST_CASE]);
+    return {
+      ok: true,
+      ms: ms(),
+      model: config.model,
+      expected: answers.get(TEST_CASE.id) === "same",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      ms: ms(),
+      model: config.model,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+/** Zugang aus der Umgebung; null, wenn nicht eingerichtet */
+export const aiConfig: Config | null =
   AI_API_URL && AI_API_TOKEN
-    ? createAiJudge({ url: AI_API_URL, token: AI_API_TOKEN, model: AI_MODEL })
+    ? { url: AI_API_URL, token: AI_API_TOKEN, model: AI_MODEL }
     : null;
+
+/** KI aus der Umgebung; null, wenn nicht eingerichtet */
+export const aiJudge: AiJudge | null = aiConfig
+  ? createAiJudge(aiConfig)
+  : null;

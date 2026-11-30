@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { completionsUrl, createAiJudge, parseAnswers } from "./ai";
+import { completionsUrl, createAiJudge, parseAnswers, testAi } from "./ai";
 import type { OpenCase } from "./match";
 import { dishTextOf } from "./text";
 
@@ -122,5 +122,39 @@ describe("createAiJudge", () => {
       fetch: () => Promise.resolve(new Response("down", { status: 503 })),
     });
     expect((await judge(CASES)).size).toBe(0);
+  });
+});
+
+describe("testAi", () => {
+  const reply =
+    (content: string, status = 200) =>
+    async () =>
+      new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
+        status,
+      });
+  const config = { url: "https://ai.example.test/v1", token: "t", model: "m" };
+
+  test("ok and expected when the model picks the matching candidate", async () => {
+    const result = await testAi({
+      ...config,
+      fetch: reply('{"antworten":[{"id":"1","kandidat":1}]}'),
+    });
+    expect(result).toMatchObject({ ok: true, model: "m", expected: true });
+  });
+
+  test("ok but not expected on a wrong decision", async () => {
+    const result = await testAi({
+      ...config,
+      fetch: reply('{"antworten":[{"id":"1","kandidat":null}]}'),
+    });
+    expect(result).toMatchObject({ ok: true, expected: false });
+  });
+
+  test("error on HTTP failure", async () => {
+    const result = await testAi({
+      ...config,
+      fetch: async () => new Response("bad token", { status: 401 }),
+    });
+    expect(result).toMatchObject({ ok: false, error: "AI API 401: bad token" });
   });
 });
