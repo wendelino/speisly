@@ -9,12 +9,12 @@ setDefaultTimeout(60_000);
 /** Die temporären Funktionen aus Migration 0018, damit der Test genau sie prüft */
 const MIGRATION_FUNCTIONS = readFileSync(
   new URL("../../drizzle/0018_dish_key.sql", import.meta.url),
-  "utf8",
+  "utf8"
 )
   .split("--> statement-breakpoint")
   .map((statement) => statement.trim())
   .filter((statement) =>
-    statement.includes("CREATE OR REPLACE FUNCTION pg_temp."),
+    statement.includes("CREATE OR REPLACE FUNCTION pg_temp.")
   );
 
 const SAMPLES = [
@@ -30,14 +30,14 @@ const SAMPLES = [
 describe("normalizeDishText", () => {
   test("ignores case, punctuation, spaces and markers; spells out umlauts", () => {
     expect(normalizeDishText("Riesen-Currywurst [15]")).toBe(
-      "riesencurrywurst",
+      "riesencurrywurst"
     );
     expect(normalizeDishText("riesen currywurst")).toBe("riesencurrywurst");
     expect(normalizeDishText("Ähren-Öl Übermut Straße")).toBe(
-      "aehrenoeluebermutstrasse",
+      "aehrenoeluebermutstrasse"
     );
     expect(normalizeDishText("5-er Sushi")).toBe(
-      normalizeDishText("5er-Sushi"),
+      normalizeDishText("5er-Sushi")
     );
     // andere Zeichen als ASCII und Umlaute entfallen
     expect(normalizeDishText("Crème")).toBe("crme");
@@ -51,7 +51,7 @@ describe("dishKeySource", () => {
         mealId: "m1",
         name: "Gemüsecurry",
         subtitle: "mit Reis",
-      }),
+      })
     ).toBe("meal:m1:gemuesecurry");
   });
 
@@ -60,7 +60,7 @@ describe("dishKeySource", () => {
     expect(dishKeySource(a)).toBe("text:tagessuppe:linsensuppe");
     expect(dishKey(a)).toBe(dishKey({ ...a, mealId: "m2" }));
     expect(dishKey({ ...a, subtitle: "" })).not.toBe(
-      dishKey({ ...a, subtitle: "", mealId: "m2" }),
+      dishKey({ ...a, subtitle: "", mealId: "m2" })
     );
   });
 });
@@ -93,14 +93,16 @@ describe.skipIf(!process.env.DATABASE_URL)(
           tx.rollback();
         })
         .catch((error: unknown) => {
-          if (!(error instanceof TransactionRollbackError)) throw error;
+          if (!(error instanceof TransactionRollbackError)) {
+            throw error;
+          }
         });
     });
 
     test("every serving and rating in the database", async () => {
       const servings = (
         await db.execute(
-          sql`select meal_id, name, subtitle, dish_key from mensa_meal`,
+          sql`select meal_id, name, subtitle, dish_key from mensa_meal`
         )
       ).rows as {
         meal_id: string;
@@ -111,7 +113,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       const wrong = servings.filter(
         (s) =>
           dishKey({ mealId: s.meal_id, name: s.name, subtitle: s.subtitle }) !==
-          s.dish_key,
+          s.dish_key
       );
       expect(wrong).toEqual([]);
 
@@ -119,7 +121,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       // Migration (dann am Gericht, siehe 0018)
       const ratings = (
         await db.execute(
-          sql`select meal_id, rated_name, rated_subtitle, dish_key from meal_rating`,
+          sql`select meal_id, rated_name, rated_subtitle, dish_key from meal_rating`
         )
       ).rows as {
         meal_id: string;
@@ -136,5 +138,5 @@ describe.skipIf(!process.env.DATABASE_URL)(
       });
       expect(off).toEqual([]);
     });
-  },
+  }
 );
