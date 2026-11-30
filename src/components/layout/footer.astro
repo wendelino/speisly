@@ -3,7 +3,11 @@
 // Hinweis „ohne Gewähr“. Kein Client-JS.
 import { Heart, MessageCircleHeart } from "@lucide/astro";
 import Button from "@/components/ui/button.astro";
+import { version } from "../../../package.json";
 import Brand from "./brand.astro";
+
+// Version aus package.json (pflegt release-please), Link auf das Release
+const RELEASE_URL = `https://github.com/wendelino/speisly/releases/tag/v${version}`;
 
 const { t, href } = Astro.locals.i18n;
 const f = t.common.footer;
@@ -76,6 +80,15 @@ const LINKS = [
       <span class="inline-flex items-center gap-1">
         {f.madeWithBefore} <Heart class="size-3.5 fill-primary text-primary" /><span class="sr-only">{f.love}</span> {f.madeWithAfter}
       </span>
+      <span aria-hidden="true">·</span>
+      <a
+        class="tabular-nums underline-offset-4 transition-colors hover:text-primary hover:underline"
+        href={RELEASE_URL}
+        rel="noopener"
+        target="_blank"
+      >
+        {`v${version}`}
+      </a>
     </p>
   </div>
 </footer>
