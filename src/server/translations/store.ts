@@ -109,20 +109,53 @@ export async function deleteTranslations(hashes: string[]): Promise<number> {
   return deleted.length;
 }
 
-/** Alle Texte im Bestand: Name + Untertitel und Beilagen (Script) */
-export async function loadSourceTexts(): Promise<SourceText[]> {
+/** Text im Bestand mit seiner neuesten Ausgabe (zum Nachsehen im Script) */
+export type StockText = SourceText & {
+  /** Gericht der neuesten Ausgabe mit diesem Text */
+  mealId: string;
+  /** Tag der neuesten Ausgabe (`YYYY-MM-DD`) */
+  lastServed: string;
+};
+
+/**
+ * Alle Texte im Bestand: Name + Untertitel und Beilagen, neueste Ausgabe
+ * zuerst. Ein Probelauf mit wenigen Texten trifft so die Tage, die gerade
+ * auf dem Plan stehen (Script).
+ */
+export async function loadSourceTexts(): Promise<StockText[]> {
+  type Row = {
+    name: string;
+    subtitle: string;
+    meal_id: string;
+    last_served: string;
+  };
   const [dishes, extras] = await Promise.all([
-    db
-      .selectDistinct({ name: mensaMeal.name, subtitle: mensaMeal.subtitle })
-      .from(mensaMeal),
-    db.execute<{ extra: string }>(
-      sql`select distinct unnest(${mensaMeal.extras}) as extra from ${mensaMeal}`
-    ),
+    db.execute<Row>(sql`
+      select ${mensaMeal.name} as name, ${mensaMeal.subtitle} as subtitle,
+             (array_agg(${mensaMeal.mealId} order by ${mensaMeal.date} desc))[1] as meal_id,
+             to_char(max(${mensaMeal.date}), 'YYYY-MM-DD') as last_served
+        from ${mensaMeal}
+       group by ${mensaMeal.name}, ${mensaMeal.subtitle}`),
+    db.execute<Row>(sql`
+      select extra as name, '' as subtitle,
+             (array_agg(${mensaMeal.mealId} order by ${mensaMeal.date} desc))[1] as meal_id,
+             to_char(max(${mensaMeal.date}), 'YYYY-MM-DD') as last_served
+        from ${mensaMeal}, unnest(${mensaMeal.extras}) as extra
+       where trim(extra) <> ''
+       group by extra`),
   ]);
+  const stock = (source: SourceText, row: Row): StockText => ({
+    ...source,
+    mealId: row.meal_id,
+    lastServed: row.last_served,
+  });
   return [
-    ...dishes.map((row) => dishSource(row.name, row.subtitle)),
-    ...extras.rows
-      .filter((row) => row.extra?.trim())
-      .map((row) => extraSource(row.extra)),
-  ];
+    ...dishes.rows.map((row) => stock(dishSource(row.name, row.subtitle), row)),
+    ...extras.rows.map((row) => stock(extraSource(row.name), row)),
+  ].sort(
+    (a, b) =>
+      b.lastServed.localeCompare(a.lastServed) ||
+      a.kind.localeCompare(b.kind) ||
+      a.name.localeCompare(b.name)
+  );
 }

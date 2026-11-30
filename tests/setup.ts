@@ -50,7 +50,7 @@ plugin({
         AI_API_URL: undefined,
         AI_API_TOKEN: undefined,
         AI_MODEL: "mistralai/Mistral-Small-4-119B-2603",
-        AI_TRANSLATE_MODEL: undefined,
+        AI_TRANSLATE_MODEL: "google/gemma-4-31B-it",
       },
     }));
   },

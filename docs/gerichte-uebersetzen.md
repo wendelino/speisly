@@ -8,8 +8,14 @@ Sync neue Texte laufend. Code: `src/server/translations/`.
 Ursprünglich als Auftrag geschrieben; umgesetzt wie unten beschrieben, mit
 diesen Abweichungen bzw. Ergänzungen:
 
-- Modell optional getrennt von der Zuordnung: `AI_TRANSLATE_MODEL` (sonst
-  `AI_MODEL`). Mistral Small übersetzt Arabisch und Chinesisch nur mäßig.
+- Eigenes Modell für Übersetzungen: `AI_TRANSLATE_MODEL`, Default
+  `google/gemma-4-31B-it`. Mistral Small (Zuordnung) übersetzte Arabisch
+  und Chinesisch nur mäßig.
+- Das Script übersetzt ohne Angabe nur 5 Texte (neueste Ausgaben zuerst)
+  und zeigt sie mit Links auf Admin- und Tagesseite; mehr mit
+  `--limit <n>`, alles mit `--all`. Ablauf in
+  `src/server/translations/cli.ts`, getestet mit gefälschter KI
+  (`cli.test.ts`).
 - 20 Texte je Paket (Antwort ~4k Tokens bei 8 Sprachen), Timeout 180 s.
 - Der Sync übersetzt höchstens 200 Texte je Lauf, den Rest der nächste.
 - Strengere Prüfung: in ar/uk/zh keine fremde Schrift und keine
@@ -96,7 +102,7 @@ und eine neue Sprache bräuchte sonst eine neue Spalte.
 ## Einmaliges Script
 
 `scripts/translate-dishes.ts`, Aufruf
-`bun --env-file=.env scripts/translate-dishes.ts [--locale en,fr] [--limit 100] [--dry-run]`.
+`bun --env-file=.env scripts/translate-dishes.ts [--locale en,fr] [--limit 100 | --all] [--dry-run]` (ohne `--limit`/`--all`: 5 Texte).
 
 Ablauf:
 

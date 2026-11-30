@@ -88,9 +88,9 @@ export const envSchema = {
   AI_API_TOKEN: secret({ optional: true }),
   AI_MODEL: secret({ default: "mistralai/Mistral-Small-4-119B-2603" }),
   // Modell für die Übersetzung der Gerichtsnamen (src/server/translations),
-  // gleicher Zugang; ohne Wert AI_MODEL. Ein größeres Modell übersetzt
-  // Arabisch und Chinesisch spürbar besser.
-  AI_TRANSLATE_MODEL: secret({ optional: true }),
+  // gleicher Zugang wie AI_MODEL. Gemma 4 übersetzt Arabisch und Chinesisch
+  // deutlich besser als Mistral Small.
+  AI_TRANSLATE_MODEL: secret({ default: "google/gemma-4-31B-it" }),
 
   // Analytics (Umami, nur im Production-Build). Ohne Script-URL oder
   // Website-ID kein Tracking. Gezählt wird nur auf dem Host von SITE_URL.
