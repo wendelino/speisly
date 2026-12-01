@@ -29,7 +29,7 @@ const secret = (options = {}) => ({
 });
 
 /** Speiseplan-API, per `MEINE_MENSA_API_URL` überschreibbar */
-export const DEFAULT_MEINE_MENSA_API_URL = "https://meine-mensa.de";
+export const DEFAULT_MEINE_MENSA_API_URL = "https://meine-mensa.de/api";
 /** Mediathek der Gerichtsbilder, per `IMAGE_SOURCE_URL` überschreibbar */
 export const DEFAULT_IMAGE_SOURCE_URL = "https://meine-mensa.de/mediathek/";
 /** „Mehr zu Inhaltsstoffen und Allergenen“, per `ALLERGEN_INFO_URL` überschreibbar */
@@ -49,7 +49,7 @@ export const envSchema = {
   // Schutz für /api/sync und /api/notify: setzt server/index.mjs bei jedem
   // Start zufällig (steht im Log). Ohne Wert (astro dev) lehnen beide ab.
   API_BEARER_TOKEN: secret({ optional: true }),
-  // Basis-URL der Speiseplan-API (z. B. für einen Mock beim Testen)
+  // Basis-URL der Speiseplan-API mit /api (z. B. für einen Mock beim Testen)
   MEINE_MENSA_API_URL: secret({
     url: true,
     default: DEFAULT_MEINE_MENSA_API_URL,

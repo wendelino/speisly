@@ -233,7 +233,7 @@ Vorlage mit Kommentaren: `.env.example`, vollständige Liste mit Regeln und Defa
 **Alles wird erst zur Laufzeit gelesen, nichts beim Build.** Ein Build (bzw. ein Image) läuft so unverändert in Produktion und Preview. `server/index.mjs` prüft beim Start alle Werte: Fehlt eine Pflichtangabe oder ist sie ungültig, beendet sich der Server mit Exit-Code 1 und nennt die betroffenen Variablen (nie ihre Werte). Leere Werte zählen als nicht gesetzt.
 
 - **Pflicht:** `SITE_URL`, `DATABASE_URL`, `JWT_SECRET`, `IP_HASH_SECRET`.
-- **Mit Default, nur zum Überschreiben** (z. B. gegen einen Mock): `MEINE_MENSA_API_URL` und `IMAGE_SOURCE_URL` zeigen auf meine-mensa.de, `ALLERGEN_INFO_URL` auf die Allergen-Seite des Studentenwerks, außerdem `IMAGE_DIR`, `ADMIN_GROUP`, `AI_MODEL`, `AI_TRANSLATE_MODEL`.
+- **Mit Default, nur zum Überschreiben** (z. B. gegen einen Mock): `MEINE_MENSA_API_URL` (`https://meine-mensa.de/api`) und `IMAGE_SOURCE_URL` zeigen auf meine-mensa.de, `ALLERGEN_INFO_URL` auf die Allergen-Seite des Studentenwerks, außerdem `IMAGE_DIR`, `ADMIN_GROUP`, `AI_MODEL`, `AI_TRANSLATE_MODEL`.
 - **Optionale Dienste** sind ohne ihre Werte abgeschaltet, die App läuft trotzdem: Admin-Login (`OIDC_*`), Web-Push (`VAPID_*`; ungültige Schlüssel schalten Push ab, Log `[push] VAPID ungültig`), Telegram, Umami, KI (`AI_*`). Ohne `LEGAL_NAME` und `LEGAL_ADDRESS` nennt `/datenschutz` nur das Kontaktformular. Welche Dienste aktiv sind, zeigt der Admin (Übersicht, Karte „Umgebung“).
 - **Testumgebung:** `PREVIEW=true` setzt auf jeder Antwort `X-Robots-Tag: noindex, nofollow`, lässt die Sitemap aus `robots.txt` weg und schaltet Umami ab, damit Testbesuche nicht in der echten Statistik landen. Beim Livegang entfernen.
 
