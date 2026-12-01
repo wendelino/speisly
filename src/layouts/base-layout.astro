@@ -1,6 +1,11 @@
 ---
 import { Font } from "astro:assets";
-import { SITE_URL, UMAMI_SCRIPT_URL, UMAMI_WEBSITE_ID } from "astro:env/server";
+import {
+  PREVIEW,
+  SITE_URL,
+  UMAMI_SCRIPT_URL,
+  UMAMI_WEBSITE_ID,
+} from "astro:env/server";
 import { version as APP_VERSION } from "../../package.json";
 import IconSprite from "@/components/icons/icon-sprite.astro";
 import type { SpriteIconName } from "@/components/icons/sprite-icons";
@@ -74,9 +79,11 @@ const twitterCard = ogImages.some((img) => (img.width ?? 0) > (img.height ?? 0))
   ? "summary_large_image"
   : "summary";
 // Umami nur im Production-Build und nur, wenn eingerichtet. Gezählt wird nur
-// auf dem Host von SITE_URL (nicht lokal, nicht auf fremden Kopien).
+// auf dem Host von SITE_URL (nicht lokal, nicht auf fremden Kopien) und nie
+// in einer Testumgebung (PREVIEW), sonst landen Testbesuche in der echten
+// Statistik.
 const umami =
-  import.meta.env.PROD && UMAMI_SCRIPT_URL && UMAMI_WEBSITE_ID
+  import.meta.env.PROD && !PREVIEW && UMAMI_SCRIPT_URL && UMAMI_WEBSITE_ID
     ? {
         src: UMAMI_SCRIPT_URL,
         websiteId: UMAMI_WEBSITE_ID,
@@ -99,6 +106,8 @@ const umami =
     {mealAssets && <script is:inline set:html={mealImageScript} />}
     <script is:inline set:html={installPromptScript} />
     <meta name="description" content={description}>
+    {/* Testumgebung: zusätzlich zum X-Robots-Tag (server/security-headers.mjs) */}
+    {PREVIEW && <meta name="robots" content="noindex, nofollow">}
     <meta name="author" content="Speisly">
     <link rel="manifest" href={href("/manifest.webmanifest")}>
     <meta name="keywords" content={t.common.meta.keywords}>

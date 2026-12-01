@@ -11,6 +11,7 @@ import { envSchema } from "../env-schema.mjs";
 import { createCompression, negotiateEncoding } from "../server/compress.mjs";
 import { startCron, triggerSync } from "../server/cron.mjs";
 import { invalidEnv } from "../server/env.mjs";
+import { securityHeaders } from "../server/security-headers.mjs";
 
 describe("negotiateEncoding", () => {
   test("prefers brotli, respects q=0", () => {
@@ -247,5 +248,49 @@ describe("invalidEnv", () => {
       "UMAMI_SCRIPT_URL ist ungültig (url)",
     ]);
     expect(errors.join()).not.toContain("geheim");
+  });
+});
+
+describe("securityHeaders", () => {
+  test("production: CSP with Umami host, HSTS, no noindex", () => {
+    const headers = securityHeaders({
+      siteUrl: "https://speisly.de",
+      umamiScriptUrl: "https://stats.speisly.de/script.js",
+    });
+    const csp = headers["Content-Security-Policy"];
+    expect(csp).toContain(
+      "script-src 'self' 'unsafe-inline' https://stats.speisly.de"
+    );
+    expect(csp).toContain("connect-src 'self' https://stats.speisly.de");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(headers["Strict-Transport-Security"]).toBe("max-age=31536000");
+    expect(headers["X-Frame-Options"]).toBe("DENY");
+    expect(headers["X-Robots-Tag"]).toBeUndefined();
+  });
+
+  test("preview: noindex, no Umami host; no HSTS over http", () => {
+    const headers = securityHeaders({
+      siteUrl: "http://localhost:4321",
+      umamiScriptUrl: "https://stats.speisly.de/script.js",
+      preview: true,
+    });
+    expect(headers["X-Robots-Tag"]).toBe("noindex, nofollow");
+    expect(headers["Content-Security-Policy"]).not.toContain(
+      "stats.speisly.de"
+    );
+    expect(headers["Strict-Transport-Security"]).toBeUndefined();
+  });
+
+  test("PREVIEW is a boolean flag", () => {
+    const base = {
+      SITE_URL: "https://speisly.example",
+      DATABASE_URL: "postgresql://u:p@localhost/db",
+      JWT_SECRET: "s",
+      IP_HASH_SECRET: "i",
+    };
+    expect(invalidEnv(envSchema, { ...base, PREVIEW: "true" })).toEqual([]);
+    expect(invalidEnv(envSchema, { ...base, PREVIEW: "1" })).toEqual([
+      "PREVIEW ist ungültig (type)",
+    ]);
   });
 });

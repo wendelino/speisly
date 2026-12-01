@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/locales";
 import { toUtcDate } from "@/lib/dates";
 import { meal, mealRating, mensa, mensaMeal } from "@/lib/db/schema/schema";
 import { generateFlags } from "@/lib/meal-flags";
+import { mensaDisplayName } from "@/lib/mensa-info";
 import { db } from "../db";
 import { logError } from "../log";
 import { localizeTexts } from "../translations/localize";
@@ -92,7 +93,12 @@ export async function getMealsForDate(
   } of rows) {
     let group = groups.get(id);
     if (!group) {
-      group = { id, name: mensaName, slug: mensaSlug, meals: [] };
+      group = {
+        id,
+        name: mensaDisplayName(mensaSlug, mensaName),
+        slug: mensaSlug,
+        meals: [],
+      };
       groups.set(id, group);
     }
     const rating =
@@ -101,8 +107,11 @@ export async function getMealsForDate(
         : null;
     group.meals.push({ ...row, rating, flags: generateFlags(row) });
   }
-  // eine Abfrage für alle Mensen
-  const result = [...groups.values()];
+  // eine Abfrage für alle Mensen; Reihenfolge nach Anzeigename (wie die
+  // Mensa-Leiste, getVisibleMensen)
+  const result = [...groups.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, "de")
+  );
   const localized = await localizeTexts(
     result.flatMap((group) => group.meals),
     locale

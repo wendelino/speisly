@@ -2,9 +2,11 @@
 // Öffnungsstatus neben dem Mensa-Namen, zugleich Button für den Info-Drawer
 // (mensa-info-drawer.tsx). Der Server rendert die Texte für jeden Zustand;
 // welcher gilt, setzt `mensaStatusBoot` als `data-state` (lib/mensa-hours.ts):
-// vor dem ersten Paint per Inline-Script in meal-list.astro, danach jede
-// Minute hier. Ohne Zustand (anderer Tag als heute, ohne JS) stehen nur die
-// Zeiten des Tages da. Sichtbarkeit und Farben: styles/meal.css (.m-status).
+// per Inline-Script direkt hinter dem Badge, bevor der Browser es zeichnen
+// kann, danach jede Minute. Die Seite braucht davor einmal
+// mensa-status-boot.astro und das Sprite-Icon "info". Ohne Zustand (anderer
+// Tag als heute, ohne JS) stehen nur die Zeiten des Tages da. Sichtbarkeit
+// und Farben: styles/meal.css (.m-status).
 import Icon from "@/components/icons/icon.astro";
 import { fmt } from "@/i18n";
 import { rangeOn, weekdayOf } from "@/lib/mensa-hours";
@@ -47,5 +49,49 @@ const hours = range ? fmt(s.range, range) : s.closedOnDay;
       <span class="sr-only">, {s.moreInfo}</span>
       <Icon class="size-3.5 opacity-60" name="info" />
     </button>
+    <script is:inline>window.speislyStatus?.()</script>
   )
 }
+
+<script>
+  import { mensaStatusBoot, stateAt } from "@/lib/mensa-hours";
+  import { loadReactModule } from "@/lib/react-dev-preamble";
+
+  // Öffnungsstatus jede Minute und beim Zurückkehren in den Tab neu setzen
+  const refreshStatus = () => mensaStatusBoot(stateAt);
+  setInterval(refreshStatus, 60_000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      refreshStatus();
+    }
+  });
+
+  // Info-Drawer der Mensa: erst bei Absicht laden (Hover, Touch, Fokus)
+  const loadDrawer = () =>
+    loadReactModule(() => import("./mensa-info-drawer.mount"));
+  for (const event of ["pointerover", "touchstart", "focusin"]) {
+    document.addEventListener(
+      event,
+      (e) => {
+        if ((e.target as HTMLElement).closest?.("[data-mensa-info]")) {
+          loadDrawer();
+        }
+      },
+      { passive: true }
+    );
+  }
+  document.addEventListener("click", async (event) => {
+    const trigger = (event.target as HTMLElement).closest<HTMLElement>(
+      "[data-mensa-info]"
+    );
+    if (!trigger) {
+      return;
+    }
+    const { openMensaInfo } = await loadDrawer();
+    openMensaInfo({
+      slug: trigger.dataset.mensaInfo ?? "",
+      name: trigger.dataset.mensaName ?? "",
+      returnFocus: trigger,
+    });
+  });
+</script>

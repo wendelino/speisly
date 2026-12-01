@@ -44,8 +44,15 @@ const locale = defineMiddleware((context, next) => {
 /**
  * - /day/heute (alte URL) → 301 auf / (bzw. /en …)
  * - /day/<ungültig oder außerhalb des Fensters> → 404, bevor gerendert wird
+ *
+ * Auf das leere 404 rendert Astro die 404-Seite unter derselben URL und
+ * lässt dabei die Middleware erneut laufen. Dort nicht noch einmal 404
+ * antworten, sonst bleibt die Seite leer.
  */
 const dayRoute = defineMiddleware((context, next) => {
+  if (context.routePattern === "/404") {
+    return next();
+  }
   const match = DAY_ROUTE.exec(splitLocale(context.url.pathname).path);
   if (match) {
     let param: string;

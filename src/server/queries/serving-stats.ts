@@ -1,6 +1,7 @@
 import { count, desc, eq, max, min } from "drizzle-orm";
 import { toIsoDay } from "@/lib/dates";
 import { mensa, mensaMeal } from "@/lib/db/schema/schema";
+import { mensaDisplayName } from "@/lib/mensa-info";
 import { db } from "../db";
 import { logError } from "../log";
 
@@ -25,6 +26,7 @@ export async function getMealServingStats(
 ): Promise<MealServingStats> {
   let rows: {
     mensaName: string;
+    mensaSlug: string;
     servingCount: number;
     firstServed: Date | null;
     lastServed: Date | null;
@@ -33,6 +35,7 @@ export async function getMealServingStats(
     rows = await db
       .select({
         mensaName: mensa.name,
+        mensaSlug: mensa.slug,
         servingCount: count(mensaMeal.id),
         firstServed: min(mensaMeal.date),
         lastServed: max(mensaMeal.date),
@@ -40,7 +43,7 @@ export async function getMealServingStats(
       .from(mensaMeal)
       .innerJoin(mensa, eq(mensaMeal.mensaId, mensa.id))
       .where(eq(mensaMeal.mealId, mealId))
-      .groupBy(mensa.id, mensa.name)
+      .groupBy(mensa.id, mensa.name, mensa.slug)
       .orderBy(desc(count(mensaMeal.id)), mensa.name);
   } catch (error) {
     logError({
@@ -55,7 +58,7 @@ export async function getMealServingStats(
     row.firstServed && row.lastServed
       ? [
           {
-            mensaName: row.mensaName,
+            mensaName: mensaDisplayName(row.mensaSlug, row.mensaName),
             servingCount: row.servingCount,
             firstServed: toIsoDay(row.firstServed),
             lastServed: toIsoDay(row.lastServed),

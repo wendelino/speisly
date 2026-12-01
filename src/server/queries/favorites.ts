@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Locale } from "@/i18n/locales";
 import { addDays, toIsoDay, toUtcDate } from "@/lib/dates";
 import { meal, mensa, mensaMeal } from "@/lib/db/schema/schema";
+import { mensaDisplayName } from "@/lib/mensa-info";
 import { db } from "../db";
 import { resolveAliases } from "../pipeline/dish/curate";
 import { localizeTexts } from "../translations/localize";
@@ -77,6 +78,7 @@ export async function getFavoriteMeals(
         mensaMealId: mensaMeal.id,
         date: mensaMeal.date,
         mensaName: mensa.name,
+        mensaSlug: mensa.slug,
       })
       .from(mensaMeal)
       .innerJoin(mensa, eq(mensaMeal.mensaId, mensa.id))
@@ -102,7 +104,11 @@ export async function getFavoriteMeals(
     string,
     { date: string; mensen: string[]; mealId: string; mensaMealId: string }
   >();
-  for (const row of upcoming) {
+  for (const { mensaSlug, ...upcomingRow } of upcoming) {
+    const row = {
+      ...upcomingRow,
+      mensaName: mensaDisplayName(mensaSlug, upcomingRow.mensaName),
+    };
     const date = toIsoDay(row.date);
     const entry = next.get(row.key);
     if (!entry) {

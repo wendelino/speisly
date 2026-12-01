@@ -5,6 +5,7 @@ import { toUtcDate } from "@/lib/dates";
 import { mensa, mensaMeal, pushSubscription } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
 import { formatDay } from "@/lib/format";
+import { mensaDisplayName } from "@/lib/mensa-info";
 import { db } from "./db";
 import { logError } from "./log";
 import { toFavoriteKeys } from "./queries/favorites";
@@ -174,6 +175,7 @@ export async function notifyFavorites(
       subtitle: mensaMeal.subtitle,
       mensaId: mensa.id,
       mensaName: mensa.name,
+      mensaSlug: mensa.slug,
     })
     .from(mensaMeal)
     .innerJoin(mensa, eq(mensaMeal.mensaId, mensa.id))
@@ -188,8 +190,9 @@ export async function notifyFavorites(
     subtitle: row.subtitle,
   }));
   const names = await translatedNames(texts);
-  const servings: Serving[] = rows.map(({ subtitle, ...row }) => ({
+  const servings: Serving[] = rows.map(({ subtitle, mensaSlug, ...row }) => ({
     ...row,
+    mensaName: mensaDisplayName(mensaSlug, row.mensaName),
     names: names.get(dishHash({ name: row.mealName, subtitle })),
   }));
   const dishKeys = [...new Set(servings.map((s) => s.dishKey))];

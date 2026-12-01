@@ -3,7 +3,7 @@
 // dieser Ausgabe und erlaubt das Bewerten, sonst die der neuesten Ausgabe.
 // Bewertungen, Inhaltsstoffe und Angebotshistorie stehen in Tabs; die
 // Angebotshistorie ist eine Server Island und wird separat geladen und gecacht.
-import { CalendarDays, MapPin } from "@lucide/astro";
+import { MapPin } from "@lucide/astro";
 import {
   INGREDIENT_ICONS,
   type SpriteIconName,
@@ -12,6 +12,8 @@ import DietBadge from "@/components/meal/diet-badge.astro";
 import IngredientsList from "@/components/meal/ingredients-list.astro";
 import MealActions from "@/components/meal/meal-actions.astro";
 import MealImage from "@/components/meal/meal-image.astro";
+import MensaStatus from "@/components/meal/mensa-status.astro";
+import MensaStatusBoot from "@/components/meal/mensa-status-boot.astro";
 import PriceTiles from "@/components/meal/price-tiles.astro";
 import ServingStatsSkeleton from "@/components/meal/serving-stats-skeleton.astro";
 import CommentReport from "@/components/rating/comment-report.astro";
@@ -25,7 +27,7 @@ import TabPanel from "@/components/ui/tab-panel.astro";
 import Tabs from "@/components/ui/tabs.astro";
 import BackLayout from "@/layouts/back-layout.astro";
 import { count, fmt } from "@/i18n";
-import { formatDay, formatDecimal, formatEuro } from "@/lib/format";
+import { formatDecimal, formatEuro } from "@/lib/format";
 import { visibleIngredientTypes } from "@/lib/ingredients";
 import { mealPolicy } from "@/server/cache-policy";
 import {
@@ -119,7 +121,7 @@ const spriteIcons: SpriteIconName[] = [
   "heart",
   "flag",
   "chevron-down",
-  ...(mmid ? (["loader-circle"] as const) : []),
+  ...(mmid ? (["loader-circle", "info"] as const) : []),
 ];
 // „Original: …“ unter dem übersetzten Namen, damit man das Gericht an der
 // Theke wiedererkennt; der Name darin ist deutsch (`lang="de"`)
@@ -129,7 +131,6 @@ const originalText = meal.original
   : "";
 // View Transition nur, wenn die Seite von einer Karte (mit ?mmid=) kommt
 const vt = Boolean(mmid);
-const servedOn = formatDay(meal.servedOn, "weekdayDayMonth", locale);
 
 const TABS = [
   { id: "bewertungen", label: t.meal.tabs.ratings, count: ratingStats.ratingCount },
@@ -151,6 +152,17 @@ const TABS = [
   width="wide"
 >
   {mmid && <RatingButtonScript slot="head" />}
+  {
+    badgeTypes.length > 0 && (
+      <div
+        class="flex flex-wrap justify-end gap-2 md:hidden"
+        data-vt={vt ? "ingredients" : undefined}
+        slot="top-end"
+      >
+        {badgeTypes.map((type) => <DietBadge size="lg" type={type} />)}
+      </div>
+    )
+  }
   <CommentLikesScript />
   <CommentReport />
   <article
@@ -167,17 +179,20 @@ const TABS = [
 
     <div class="space-y-5">
       {
+        // Mensa der Ausgabe mit Öffnungsstatus (an dem Tag der Ausgabe,
+        // heute also live); das Datum steht bewusst nicht da
         mmid && (
-          <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-sm">
+          <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-muted-foreground text-sm">
             <span class="inline-flex items-center gap-1.5">
               <MapPin class="size-4 text-primary" />
               {meal.mensaName}
             </span>
-            <span class="inline-flex items-center gap-1.5">
-              <CalendarDays class="size-4 text-primary" />
-              {servedOn}
-            </span>
-          </p>
+            <MensaStatusBoot />
+            <MensaStatus
+              date={meal.servedOn}
+              mensa={{ id: meal.mensaId, name: meal.mensaName, slug: meal.mensaSlug }}
+            />
+          </div>
         )
       }
       <h1
@@ -195,9 +210,11 @@ const TABS = [
           </p>
         )
       }
+      {/* Desktop: unter dem Namen; mobil oben rechts neben „Zurück“ (slot top-end).
+          Nicht gerendert (display: none) zählt das andere nicht für die View Transition */}
       {
         badgeTypes.length > 0 && (
-          <div class="flex flex-wrap gap-2" data-vt={vt ? "ingredients" : undefined}>
+          <div class="hidden flex-wrap gap-2 md:flex" data-vt={vt ? "ingredients" : undefined}>
             {badgeTypes.map((type) => <DietBadge size="lg" type={type} />)}
           </div>
         )

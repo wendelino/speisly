@@ -7,6 +7,7 @@ import {
   mensa,
   user,
 } from "@/lib/db/schema/schema";
+import { mensaDisplayName } from "@/lib/mensa-info";
 import { TAG } from "./cache-tags";
 import { likeCount } from "./comment-likes";
 import { db } from "./db";
@@ -75,6 +76,7 @@ export async function getMyData(userId: string): Promise<MyData | null> {
         mensaMealId: mealRating.mensaMealId,
         date: mealRating.servingDate,
         mensaName: mensa.name,
+        mensaSlug: mensa.slug,
         value: mealRating.value,
         valuePrice: mealRating.value_price,
         valueQuantity: mealRating.value_quantity,
@@ -107,8 +109,12 @@ export async function getMyData(userId: string): Promise<MyData | null> {
 
   return {
     since: account.createdAt.toISOString(),
-    ratings: ratings.map((row) => ({
+    ratings: ratings.map(({ mensaSlug, ...row }) => ({
       ...row,
+      mensaName:
+        mensaSlug && row.mensaName
+          ? mensaDisplayName(mensaSlug, row.mensaName)
+          : row.mensaName,
       date: toIsoDay(row.date),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),

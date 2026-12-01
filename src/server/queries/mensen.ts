@@ -1,4 +1,5 @@
 import { mensa } from "@/lib/db/schema/schema";
+import { mensaDisplayName } from "@/lib/mensa-info";
 import { db } from "../db";
 import { memoize } from "../memo";
 
@@ -14,12 +15,14 @@ export function listMensen(): Promise<Mensa[]> {
 }
 
 /**
- * Mensen für Filter und Anzeige (ohne „unbekannt“). Ändert sich praktisch nie,
+ * Mensen für Filter und Anzeige (ohne „unbekannt“), mit Anzeigenamen
+ * (lib/mensa-info.ts) und danach sortiert. Ändert sich praktisch nie,
  * daher 1 h im Prozess gecacht statt einer Query pro Seitenaufruf.
  */
 export const getVisibleMensen = memoize(async () => {
   const all = await listMensen();
-  return all.filter(
-    (m) => !HIDDEN_MENSA_NAMES.has(m.name.trim().toLowerCase())
-  );
+  return all
+    .filter((m) => !HIDDEN_MENSA_NAMES.has(m.name.trim().toLowerCase()))
+    .map((m) => ({ ...m, name: mensaDisplayName(m.slug, m.name) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "de"));
 }, ONE_HOUR_MS);

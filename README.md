@@ -198,6 +198,7 @@ docker run --rm --env-file .env -e IMAGE_DIR=/data/img -p 4321:4321 -v speisly-i
 - **Sprach-Umleitung** beim Einstieg von außen (302 in die gewählte bzw. Browsersprache), noch vor dem Route Cache (`server/locale-redirect.mjs`, siehe [`docs/i18n.md`](docs/i18n.md)).
 - **Komprimierung** (Brotli/gzip) für HTML, JS, CSS, JSON. Komprimierte Fassungen gecachter Seiten werden wiederverwendet. Ein Reverse Proxy davor muss nicht zusätzlich komprimieren.
 - **Cache-Control für Icons** aus `public/` (ein Tag frisch, danach im Hintergrund neu).
+- **Sicherheits-Header** auf jeder Antwort (`server/security-headers.mjs`): CSP (mit `'unsafe-inline'` wegen der Boot-Scripts, Umami-Host aus `UMAMI_SCRIPT_URL` erlaubt), HSTS (nur bei HTTPS-`SITE_URL`), `X-Frame-Options: DENY`, `nosniff`, Referrer- und Permissions-Policy.
 - **Start-Sync** direkt nach dem Start: ein `week`-Sync (heute bis +7, mit Bildvarianten), danach das Vorwärmen von `/` und `/day/<heute…+7>` in allen 9 Sprachen (`src/server/prewarm.ts`). Der Server nimmt währenddessen schon Anfragen an.
 - **Cron** (Europe/Berlin, `server/cron.mjs`): `today` um 7:17, 10:17 und 17:17 (Mo–Fr), `week` um 2:17 (So–Do), `midnight` um 0:01, `notify` um 18:00 (So–Do, `POST /api/notify`: Push für Favoriten des nächsten Tages).
 - `CRON_DISABLED=1` schaltet Cron und Start-Sync ab, z. B. für eine zweite Instanz. Ein manueller `/api/sync` wärmt trotzdem vor.
@@ -234,6 +235,7 @@ Vorlage mit Kommentaren: `.env.example`, vollständige Liste mit Regeln und Defa
 - **Pflicht:** `SITE_URL`, `DATABASE_URL`, `JWT_SECRET`, `IP_HASH_SECRET`.
 - **Mit Default, nur zum Überschreiben** (z. B. gegen einen Mock): `MEINE_MENSA_API_URL` und `IMAGE_SOURCE_URL` zeigen auf meine-mensa.de, `ALLERGEN_INFO_URL` auf die Allergen-Seite des Studentenwerks, außerdem `IMAGE_DIR`, `ADMIN_GROUP`, `AI_MODEL`, `AI_TRANSLATE_MODEL`.
 - **Optionale Dienste** sind ohne ihre Werte abgeschaltet, die App läuft trotzdem: Admin-Login (`OIDC_*`), Web-Push (`VAPID_*`; ungültige Schlüssel schalten Push ab, Log `[push] VAPID ungültig`), Telegram, Umami, KI (`AI_*`). Ohne `LEGAL_NAME` und `LEGAL_ADDRESS` nennt `/datenschutz` nur das Kontaktformular. Welche Dienste aktiv sind, zeigt der Admin (Übersicht, Karte „Umgebung“).
+- **Testumgebung:** `PREVIEW=true` setzt auf jeder Antwort `X-Robots-Tag: noindex, nofollow`, lässt die Sitemap aus `robots.txt` weg und schaltet Umami ab, damit Testbesuche nicht in der echten Statistik landen. Beim Livegang entfernen.
 
 Sonderfälle, die nicht in `env-schema.mjs` stehen oder anders gelesen werden:
 
