@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/wendelino/speisly/compare/v0.3.0...v0.4.0) (2026-12-01)
+
+
+### Neu
+
+* Öffnungsstatus neben jeder Mensa und Info-Drawer mit Google Maps ([#37](https://github.com/wendelino/speisly/issues/37)) ([ef49307](https://github.com/wendelino/speisly/commit/ef493070ac547f506300d70dd3989e6a6dfa7424))
+* Standorte und Öffnungszeiten der Mensen hinterlegen ([#24](https://github.com/wendelino/speisly/issues/24)) ([e6929c0](https://github.com/wendelino/speisly/commit/e6929c0cf3db71ba8b760c58fdc6902d0f10a4b3))
+* Toast im Speisly-Look, gleich hohe Filter-Kacheln, Allergen-Link als Default ([#35](https://github.com/wendelino/speisly/issues/35)) ([019f70a](https://github.com/wendelino/speisly/commit/019f70a9124be7745e243180ea9f1118c604f229))
+
 ## [0.3.0](https://github.com/wendelino/speisly/compare/v0.2.0...v0.3.0) (2026-12-01)
 
 
