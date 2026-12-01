@@ -114,4 +114,15 @@ export const envSchema = {
   // Website-ID kein Tracking. Gezählt wird nur auf dem Host von SITE_URL.
   UMAMI_SCRIPT_URL: secret({ url: true, optional: true }),
   UMAMI_WEBSITE_ID: secret({ optional: true }),
+
+  // Testumgebung (`true`/`false`): nicht in Suchmaschinen (X-Robots-Tag
+  // noindex auf jeder Antwort, keine Sitemap in robots.txt) und kein Umami,
+  // damit Testbesuche nicht in der echten Statistik landen. Beim Livegang
+  // entfernen.
+  PREVIEW: /** @type {const} */ ({
+    type: "boolean",
+    context: "server",
+    access: "secret",
+    default: false,
+  }),
 };

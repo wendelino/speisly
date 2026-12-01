@@ -4,8 +4,8 @@
  *
  * Die Speiseplan-Seiten liegen bis Mitternacht im Route Cache, der Status
  * entsteht daher im Browser: `mensaStatusBoot` läuft als Inline-Script direkt
- * nach der Liste (vor dem ersten Paint, meal-list.astro) und danach jede
- * Minute erneut (mensa-status.astro). Es setzt nur `data-state` an den
+ * hinter jedem Badge (vor dem ersten Paint, mensa-status.astro) und danach
+ * jede Minute erneut (meal-list.astro). Es setzt nur `data-state` an den
  * Badges; die Texte rendert der Server für jeden Zustand vor.
  */
 import { TIME_ZONE, toUtcDate } from "./dates";

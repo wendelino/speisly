@@ -9,6 +9,8 @@
  * - registriert die Cron-Jobs für den Daten-Sync (./cron.mjs)
  * - leitet beim Einstieg von außen in die Sprache des Besuchers um, noch vor
  *   dem Route Cache (./locale-redirect.mjs)
+ * - setzt Sicherheits-Header (CSP, HSTS …) auf jede Antwort, in einer
+ *   Testumgebung (PREVIEW=true) auch noindex (./security-headers.mjs)
  *
  * Umgebung: alle Variablen aus env-schema.mjs werden vor dem Start geprüft
  * (fehlt eine Pflichtangabe: Exit-Code 1). Dazu PORT (Default 4321), HOST
@@ -26,6 +28,7 @@ import { createCompression } from "./compress.mjs";
 import { startCron, triggerSync } from "./cron.mjs";
 import { exitOnInvalidEnv } from "./env.mjs";
 import { localeRedirect } from "./locale-redirect.mjs";
+import { securityHeaders } from "./security-headers.mjs";
 
 // pro Prozess ein neues Token (ein gesetzter Wert wird bewusst überschrieben);
 // muss vor dem Import des Handlers stehen, astro:env liest process.env
@@ -67,8 +70,20 @@ const PUBLIC_FILES =
 const PUBLIC_CACHE_CONTROL =
   "public, max-age=86400, stale-while-revalidate=604800";
 
+// CSP, HSTS, Framing; in der Testumgebung (PREVIEW=true) zusätzlich noindex
+const SECURITY_HEADERS = Object.entries(
+  securityHeaders({
+    siteUrl: process.env.SITE_URL ?? "",
+    umamiScriptUrl: process.env.UMAMI_SCRIPT_URL,
+    preview: process.env.PREVIEW === "true",
+  })
+);
+
 const compression = createCompression();
 const server = http.createServer((req, res) => {
+  for (const [name, value] of SECURITY_HEADERS) {
+    res.setHeader(name, value);
+  }
   const location = localeRedirect(req, process.env.SITE_URL);
   if (location) {
     res.writeHead(302, { Location: location, "Cache-Control": "no-store" });

@@ -10,14 +10,20 @@ import { LEGAL_PATHS, LOCALE_CODES } from "./locale-codes.mjs";
  * (`/en/day/[date]` → dieselbe Datei wie `/day/[date]`). Die Sprache liest
  * die Middleware aus dem Präfix (src/middleware.ts, `Astro.locals.i18n`).
  *
- * Ausgenommen: /admin, /api, /img, der Service Worker und 404 (Astro rendert
+ * Ausgenommen: /admin, /api, /img, der Service Worker, robots.txt, die
+ * Sitemap und 404 (Astro rendert
  * 404 für jeden unbekannten Pfad, die Sprache kommt auch dort aus dem
  * Präfix). Rechtstexte nur auf Englisch zusätzlich (locale-codes.mjs);
  * andere Sprachen leitet die Middleware dorthin um.
  */
 const PAGES = fileURLToPath(new URL("../pages/", import.meta.url));
 const SKIP_DIRS = new Set(["admin", "api", "img"]);
-const SKIP_FILES = new Set(["404.astro", "sw.js.ts"]);
+const SKIP_FILES = new Set([
+  "404.astro",
+  "sw.js.ts",
+  "robots.txt.ts",
+  "sitemap.xml.ts",
+]);
 const PAGE_FILE = /\.(astro|ts)$/;
 const INDEX_SUFFIX = /\/index$/;
 
