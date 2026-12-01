@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/wendelino/speisly/compare/v0.6.0...v0.6.1) (2026-12-01)
+
+
+### Fehlerbehebungen
+
+* Speiseplan-API wieder unter /api abfragen ([#43](https://github.com/wendelino/speisly/issues/43)) ([723c6f1](https://github.com/wendelino/speisly/commit/723c6f1c57549a7339cf91e3faf104d85bae5c17))
+
 ## [0.6.0](https://github.com/wendelino/speisly/compare/v0.5.0...v0.6.0) (2026-12-01)
 
 
