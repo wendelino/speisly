@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import zlib from "node:zlib";
-import { envSchema } from "../env-schema.mjs";
+import { DEFAULT_MEINE_MENSA_API_URL, envSchema } from "../env-schema.mjs";
 import { createCompression, negotiateEncoding } from "../server/compress.mjs";
 import { startCron, triggerSync } from "../server/cron.mjs";
 import { invalidEnv } from "../server/env.mjs";
@@ -248,6 +248,11 @@ describe("invalidEnv", () => {
       "UMAMI_SCRIPT_URL ist ungültig (url)",
     ]);
     expect(errors.join()).not.toContain("geheim");
+  });
+
+  // ohne /api liefert meine-mensa.de eine HTML-404 und jeder Sync schlägt fehl
+  test("meine-mensa default points to the API path", () => {
+    expect(DEFAULT_MEINE_MENSA_API_URL).toBe("https://meine-mensa.de/api");
   });
 });
 
