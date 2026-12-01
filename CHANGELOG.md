@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/wendelino/speisly/compare/v0.5.0...v0.6.0) (2026-12-01)
+
+
+### Neu
+
+* Öffnungsstatus auf der Detailseite, Gerichtstexte ohne Kennzeichnungen, Sicherheits-Header ([#41](https://github.com/wendelino/speisly/issues/41)) ([c7427c8](https://github.com/wendelino/speisly/commit/c7427c88b308ded18c6fa56eee7cd00f0faf5f30))
+
+
+### Fehlerbehebungen
+
+* Screenreader-Namen, Sprunglink und Drawer-Sperre korrigieren ([#40](https://github.com/wendelino/speisly/issues/40)) ([2a076c2](https://github.com/wendelino/speisly/commit/2a076c296d620ef754f4aa6d81c33ffd3d5e8f68))
+
 ## [0.5.0](https://github.com/wendelino/speisly/compare/v0.4.0...v0.5.0) (2026-12-01)
 
 
