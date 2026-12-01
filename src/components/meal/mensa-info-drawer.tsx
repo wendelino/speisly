@@ -173,8 +173,8 @@ export function MensaInfoDrawer({
   const range = rangeOn(info.hours, weekday);
   const state = stateAt(range, clock.minutes);
   const statusText: Record<MensaState, string> = {
-    open: range ? `${s.open} · ${fmt(s.range, range)}` : s.open,
-    soon: range ? `${s.soon} · ${fmt(s.until, { time: range.to })}` : s.soon,
+    open: range ? `${s.open} · ${fmt(s.until, { time: range.to })}` : s.open,
+    soon: range ? fmt(s.soon, { time: range.to }) : s.after,
     before: range ? fmt(s.before, { time: range.from }) : s.closed,
     after: s.after,
     closed: s.closed,

@@ -1,5 +1,5 @@
 /**
- * Öffnungsstatus der Mensen („Jetzt geöffnet“, „Schließt bald“ …) aus den
+ * Öffnungsstatus der Mensen („Geöffnet“, „Schließt um …“ …) aus den
  * von Hand gepflegten Zeiten in lib/mensa-info.ts, immer in Berliner Zeit.
  *
  * Die Speiseplan-Seiten liegen bis Mitternacht im Route Cache, der Status
@@ -60,7 +60,7 @@ export function stateAt(
   if (minutes >= to) {
     return "after";
   }
-  // „Schließt bald“ ab 45 Minuten vor Schluss
+  // „Schließt um …“ ab 45 Minuten vor Schluss
   return to - minutes <= 45 ? "soon" : "open";
 }
 

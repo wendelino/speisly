@@ -2,8 +2,8 @@ import type { Messages } from "@/i18n/types";
 
 export default {
   status: {
-    open: "Ouvert maintenant",
-    soon: "Ferme bientôt",
+    open: "Ouvert",
+    soon: "Ferme à {time}",
     before: "Ouvre à {time}",
     after: "Fermé",
     closed: "Fermé aujourd’hui",

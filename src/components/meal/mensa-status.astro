@@ -41,8 +41,8 @@ const hours = range ? fmt(s.range, range) : s.closedOnDay;
     >
       <span aria-hidden="true" class="m-status-dot" />
       <span data-when="none">{hours}</span>
-      <span data-when="open">{s.open}<span class="opacity-70"> · {hours}</span></span>
-      <span data-when="soon">{s.soon}<span class="opacity-70"> · {range && fmt(s.until, { time: range.to })}</span></span>
+      <span data-when="open">{s.open}<span class="opacity-70"> · {range && fmt(s.until, { time: range.to })}</span></span>
+      <span data-when="soon">{range && fmt(s.soon, { time: range.to })}</span>
       <span data-when="before">{range && fmt(s.before, { time: range.from })}</span>
       <span data-when="after">{s.after}</span>
       <span data-when="closed">{s.closed}</span>
