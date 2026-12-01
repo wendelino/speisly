@@ -1,7 +1,7 @@
 ---
 // Konto im Admin-Header: Profil vom SSO-Provider (Bild, Name, Benutzername,
 // E-Mail) als Menü aus <details>, schließt bei Klick daneben oder Escape
-import { Bell, ChevronDown, ExternalLink, LogOut } from "@lucide/astro";
+import { Bell, ChevronDown, ExternalLink, EyeOff, LogOut } from "@lucide/astro";
 import type { AdminSession } from "@/server/admin-auth";
 
 type Props = { admin: AdminSession };
@@ -59,6 +59,13 @@ const ITEM =
         <span class="block font-normal text-muted-foreground text-xs" data-admin-push-hint>
           Fehler und neue Kommentare auf diesem Gerät
         </span>
+      </span>
+    </button>
+    <button class={`${ITEM} w-full text-left`} data-umami-toggle hidden type="button">
+      <EyeOff aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
+      <span class="min-w-0">
+        <span class="block" data-umami-label>Statistik</span>
+        <span class="block font-normal text-muted-foreground text-xs" data-umami-hint></span>
       </span>
     </button>
     <a class={ITEM} href="/">
@@ -143,6 +150,51 @@ const ITEM =
     });
   }
   setupAdminPush();
+
+  // Umami-Tracking für dieses Gerät aus-/einschalten. Das Umami-Script liest
+  // selbst `localStorage["umami.disabled"]` und zählt dann nichts.
+  function setupUmamiToggle() {
+    const KEY = "umami.disabled";
+    const button = document.querySelector<HTMLButtonElement>("[data-umami-toggle]");
+    const label = button?.querySelector("[data-umami-label]");
+    const hint = button?.querySelector("[data-umami-hint]");
+    if (!(button && label && hint)) {
+      return;
+    }
+    const read = () => {
+      try {
+        return localStorage.getItem(KEY) !== null;
+      } catch {
+        return null;
+      }
+    };
+    const show = () => {
+      const disabled = read();
+      if (disabled === null) {
+        button.hidden = true;
+        return;
+      }
+      label.textContent = disabled ? "Statistik-Zählung einschalten" : "Statistik-Zählung ausschalten";
+      hint.textContent = disabled
+        ? "Besuche von diesem Gerät werden nicht gezählt"
+        : "Besuche von diesem Gerät zählen in Umami mit";
+      button.hidden = false;
+    };
+    show();
+    button.addEventListener("click", () => {
+      try {
+        if (read()) {
+          localStorage.removeItem(KEY);
+        } else {
+          localStorage.setItem(KEY, "1");
+        }
+      } catch {
+        // localStorage nicht verfügbar (z. B. gesperrt)
+      }
+      show();
+    });
+  }
+  setupUmamiToggle();
 
   // Menü schließen bei Klick außerhalb oder Escape
   closeMenusOnOutsideClick(".account-menu");
