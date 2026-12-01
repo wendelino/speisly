@@ -46,6 +46,38 @@ export function normalizeDishText(text: string): string {
   return out.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
 }
 
+/**
+ * Kennzeichnungen im Text der API: `[15]` und Code-Listen wie `(F,A1)` oder
+ * `(15)`, samt Leerzeichen davor. Text in Klammern wie „(vegan)“ bleibt.
+ */
+const MARKERS =
+  /\s*(?:\[[^\]]*\]|\((?:[A-Z]\d?|\d{1,4})(?:,\s*(?:[A-Z]\d?|\d{1,4}))*\))/g;
+/** Komma am Ende: der Name endet oft mitten im Satz („Burger mit Salsa,“) */
+const TRAILING_COMMAS = /\s*,[\s,]*$/;
+
+/**
+ * Text für Anzeige und Übersetzung: ohne Kennzeichnungen und Komma am Ende.
+ * Ohne Treffer bleibt der Text unverändert (auch Leerzeichen), damit
+ * gespeicherte Übersetzungen (Hash über den exakten Text) gültig bleiben.
+ * Der Gerichtsschlüssel ändert sich nicht: `normalizeDishText` ignoriert
+ * Marker und Satzzeichen ohnehin.
+ */
+export function cleanDishText(text: string): string {
+  const cleaned = text.replace(MARKERS, "").replace(TRAILING_COMMAS, "");
+  if (cleaned === text) {
+    return text;
+  }
+  return cleaned
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+,/g, ",")
+    .trim();
+}
+
+/** Beilagen bereinigt; reine Code-Listen wie `(A1,C,F)` entfallen, doppelte auch */
+export function cleanExtras(extras: readonly string[]): string[] {
+  return [...new Set(extras.map(cleanDishText).filter(Boolean))];
+}
+
 /** Sammelname, auch mit Tippfehler („Tagesuppe“); sonst null */
 export function genericNameOf(normalizedName: string): string | null {
   if (GENERIC_NAMES.has(normalizedName)) {

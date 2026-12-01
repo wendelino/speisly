@@ -1,6 +1,7 @@
 import { MEINE_MENSA_API_URL } from "astro:env/server";
 import { toIsoDay } from "@/lib/dates";
 import { logError } from "../log";
+import { cleanDishText, cleanExtras } from "./dish/text";
 import type {
   DateRange,
   GetMealDataResult,
@@ -32,9 +33,18 @@ function transformIngredients(
   );
 }
 
-/** Name ohne Inhalt (null, leer, nur Leerzeichen) gilt als nicht geliefert */
+/**
+ * Name bereinigt (`cleanDishText`); ohne Inhalt (null, leer, nur
+ * Leerzeichen oder nur Kennzeichnung) gilt er als nicht geliefert
+ */
 function nameOf(food: MeineMensaFoodPlanItem["food"]): string {
-  return food.name?.trim() ? food.name : "";
+  const name = cleanDishText(food.name ?? "");
+  return name.trim() ? name : "";
+}
+
+/** Untertitel bereinigt (`cleanDishText`) */
+function subtitleOf(food: MeineMensaFoodPlanItem["food"]): string {
+  return cleanDishText(food.name_2 ?? "");
 }
 
 /**
@@ -78,14 +88,16 @@ function addAvailabilityToMeal(
   const { food } = item;
   mealData.availability.push({
     name: nameOf(food),
-    subtitle: food.name_2 ?? "",
+    subtitle: subtitleOf(food),
     date: item.date,
     src_mensaId: String(mensaInfo.id),
     mensaSlug: toSlug(mensaInfo.name),
     mensaName: mensaInfo.name,
     ingredients: transformIngredients(food.ingredients, meta),
-    extras: [food.extra_1, food.extra_2, food.extra_3, food.extra_4].filter(
-      (extra): extra is string => Boolean(extra)
+    extras: cleanExtras(
+      [food.extra_1, food.extra_2, food.extra_3, food.extra_4].filter(
+        (extra): extra is string => Boolean(extra)
+      )
     ),
   });
 }
@@ -108,7 +120,7 @@ function toMealData(
       mealData = {
         src_id: normalizeSrcId(food.id),
         name: nameOf(food),
-        subtitle: food.name_2 ?? "",
+        subtitle: subtitleOf(food),
         imgPath: food.image_url,
         priceStud: food.price_1,
         priceWork: food.price_2,

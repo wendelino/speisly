@@ -169,6 +169,13 @@
       "when": 1796042829241,
       "tag": "0023_locale_context",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796105364636,
+      "tag": "0024_clean_dish_text",
+      "breakpoints": true
     }
   ]
 }

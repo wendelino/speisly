@@ -37,6 +37,13 @@ Gerichtsschlüssel (unten).
   nur noch Bild und Preise. Leerer Name aus der API behält den bisherigen
   Text (Warnung „API sent servings without a name“), neue Gerichte ohne Namen
   werden übersprungen. Nur Studierendenpreis 0 überspringt ein Gericht
+- Texte bereinigt beim Einlesen (`cleanDishText`/`cleanExtras` in
+  pipeline/dish/text.ts): ohne Kennzeichnungen wie `[15]` oder `(F,A1)` und
+  ohne Komma am Ende; Beilagen nur aus Codes entfallen. Texte ohne Treffer
+  bleiben exakt gleich (Übersetzungs-Hash), der Gerichtsschlüssel ändert sich
+  nicht. Migration `0024_clean_dish_text` bereinigt den Bestand genauso
+  (`mensa_meal`, `meal`, `meal_rating.rated_*`, `dish_text.label`;
+  `dish/clean.test.ts` vergleicht SQL und TypeScript)
 - Anzeige: Tagesseiten und Detailseite (`?mmid=`) zeigen den Text der
   Ausgabe; fehlende Preise als „–“
 - `drizzle/migrate.ts` schließt beim Start Läufe ab, die seit über 10 Minuten
