@@ -1,6 +1,7 @@
 import { and, avg, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { toIsoDay } from "@/lib/dates";
 import { mealRating, mensa } from "@/lib/db/schema/schema";
+import { mensaDisplayName } from "@/lib/mensa-info";
 import { likeCount } from "../comment-likes";
 import { db } from "../db";
 
@@ -80,6 +81,7 @@ export async function getRatingBreakdown(
     .select({
       mensaId: mensa.id,
       mensaName: mensa.name,
+      mensaSlug: mensa.slug,
       date: mealRating.servingDate,
       count: count(mealRating.id),
       sum: sql<number>`sum(${mealRating.value})::int`,
@@ -87,9 +89,15 @@ export async function getRatingBreakdown(
     .from(mealRating)
     .innerJoin(mensa, eq(mealRating.mensaId, mensa.id))
     .where(eq(mealRating.dishKey, dishKey))
-    .groupBy(mensa.id, mensa.name, mealRating.servingDate)
+    .groupBy(mensa.id, mensa.name, mensa.slug, mealRating.servingDate)
     .orderBy(desc(mealRating.servingDate), mensa.name);
-  return summarizeBreakdown(rows, servingLimit);
+  return summarizeBreakdown(
+    rows.map(({ mensaSlug, ...row }) => ({
+      ...row,
+      mensaName: mensaDisplayName(mensaSlug, row.mensaName),
+    })),
+    servingLimit
+  );
 }
 
 type BreakdownRow = {

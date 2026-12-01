@@ -7,7 +7,7 @@
  *  - Zutaten ausschließen (Allergene, Schwein, …): generiertes CSS auf
  *    [data-exclusions] der Karten; die Zähler
  *    verschwinden dann (sie kennen die Auswahl nicht).
- * Zähler und leere Bereiche je Ernährungsform werden hier für jede Variante
+ * Zähler der Portionen und leere Bereiche je Ernährungsform werden hier für jede Variante
  * vorberechnet und über data-only-diet / data-hide-diet umgeschaltet
  * (styles/components.css) – ohne JS und ohne Flackern.
  * Der Hinweis „X Gerichte ausgeblendet“ je Mensa (hidden-meals-note.astro)
@@ -17,11 +17,10 @@
  * (data-meal-block). data-show-all an einer Mensa hebt die Filter dort auf.
  */
 import Icon from "@/components/icons/icon.astro";
-import { count } from "@/i18n";
-import { mensaStatusBoot, stateAt } from "@/lib/mensa-hours";
 import HiddenMealsNote from "./hidden-meals-note.astro";
 import MealCard from "./meal-card.astro";
 import MensaStatus from "./mensa-status.astro";
+import MensaStatusBoot from "./mensa-status-boot.astro";
 import NoMeals from "./no-meals.astro";
 
 type Props = {
@@ -38,10 +37,7 @@ const keeps = (meal: Meal, diet: Diet) =>
   diet === "vegan" ? Boolean(meal.flags.isVegan) : Boolean(meal.flags.isVeggie);
 
 const { groups, date, today } = Astro.props;
-const { t, locale } = Astro.locals.i18n;
-
-// Öffnungsstatus vor dem ersten Paint (lib/mensa-hours.ts)
-const statusScript = `(${mensaStatusBoot.toString()})(${stateAt.toString()});`;
+const { t } = Astro.locals.i18n;
 
 const dietList = (pred: (d: Diet) => boolean) =>
   DIETS.filter(pred).join(" ") || undefined;
@@ -101,20 +97,15 @@ const prepared = groups.map((group) => {
   const portion = group.meals.filter((m) => m.flags.isSmall);
   const stats = Object.fromEntries(
     DIETS.map((diet) => {
-      const kept = group.meals.filter((m) => keeps(m, diet)).length;
       return [
         diet,
         {
-          kept,
           regular: regular.filter((m) => keeps(m, diet)).length,
           portion: portion.filter((m) => keeps(m, diet)).length,
         },
       ];
     })
-  ) as Record<
-    Diet,
-    { kept: number; regular: number; portion: number }
-  >;
+  ) as Record<Diet, { regular: number; portion: number }>;
   return {
     group,
     regular,
@@ -131,6 +122,7 @@ const prepared = groups.map((group) => {
     <NoMeals date={date} today={today} type="date" />
   ) : (
     <>
+      <MensaStatusBoot />
       <div class="container-page space-y-8 pt-2 pb-8 md:pt-6" id="mealslist">
         {/* Vorrang (eager, fetchpriority=high) nur für die ersten Bilder der
             obersten Mensa: Mit `index < 3` je Mensa liefen ~20 Bilder mit
@@ -144,21 +136,9 @@ const prepared = groups.map((group) => {
             id={group.slug}
           >
             <div class="m-head">
-              <div class="flex min-w-0 max-w-full items-center gap-2.5">
-              <h2 class="truncate font-bold text-xl sm:text-2xl" id={`${group.slug}-title`}>
+              <h2 class="min-w-0 max-w-full truncate font-bold text-xl sm:text-2xl" id={`${group.slug}-title`}>
                 {group.name}
               </h2>
-              <span class="m-count">
-                <span aria-hidden="true" data-hide-diet="veggie vegan">{group.meals.length}</span>
-                {DIETS.map((d) => (
-                  <span aria-hidden="true" data-only-diet={d}>{stats[d].kept}</span>
-                ))}
-                <span class="sr-only" data-hide-diet="veggie vegan">{count(t.plan.mealCount, group.meals.length, locale)}</span>
-                {DIETS.map((d) => (
-                  <span class="sr-only" data-only-diet={d}>{count(t.plan.mealCount, stats[d].kept, locale)}</span>
-                ))}
-              </span>
-              </div>
               <MensaStatus date={date} mensa={group} />
             </div>
             <div class="flex flex-col gap-4">
@@ -209,7 +189,6 @@ const prepared = groups.map((group) => {
       </div>
       {/* Hinweise je Mensa füllen, bevor die Liste gezeichnet wird (lib/filters/boot.ts) */}
       <script is:inline>window.speislyFilters?.refresh();</script>
-      <script is:inline set:html={statusScript} />
       <div data-filter-empty>
         <NoMeals type="filter" />
       </div>
@@ -218,47 +197,7 @@ const prepared = groups.map((group) => {
 }
 
 <script>
-  import { loadReactModule } from "@/lib/react-dev-preamble";
-  import { mensaStatusBoot, stateAt } from "@/lib/mensa-hours";
   import { setSelectedMensen } from "@/stores/filters";
-
-  // Öffnungsstatus jede Minute und beim Zurückkehren in den Tab neu setzen
-  const refreshStatus = () => mensaStatusBoot(stateAt);
-  setInterval(refreshStatus, 60_000);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      refreshStatus();
-    }
-  });
-
-  // Info-Drawer der Mensa: erst bei Absicht laden (Hover, Touch, Fokus)
-  const loadDrawer = () =>
-    loadReactModule(() => import("./mensa-info-drawer.mount"));
-  for (const event of ["pointerover", "touchstart", "focusin"]) {
-    document.addEventListener(
-      event,
-      (e) => {
-        if ((e.target as HTMLElement).closest?.("[data-mensa-info]")) {
-          loadDrawer();
-        }
-      },
-      { passive: true }
-    );
-  }
-  document.addEventListener("click", async (event) => {
-    const trigger = (event.target as HTMLElement).closest<HTMLElement>(
-      "[data-mensa-info]"
-    );
-    if (!trigger) {
-      return;
-    }
-    const { openMensaInfo } = await loadDrawer();
-    openMensaInfo({
-      slug: trigger.dataset.mensaInfo ?? "",
-      name: trigger.dataset.mensaName ?? "",
-      returnFocus: trigger,
-    });
-  });
 
   document.addEventListener("click", (event) => {
     if ((event.target as HTMLElement).closest("[data-filter-reset]")) {

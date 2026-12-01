@@ -10,6 +10,9 @@
  * Schlüssel ist `mensa.slug` (aus dem API-Namen, `toSlug` in
  * src/server/sync/utils.ts). Benennt die API eine Mensa um, ändert sich der
  * Slug und der Eintrag greift nicht mehr.
+ *
+ * Eigene Anzeigenamen: `name` im Eintrag (z. B. `name: "Mensa Harz"`), siehe
+ * `mensaDisplayName`.
  */
 
 /** Wochentag nach ISO: 1 = Montag … 7 = Sonntag */
@@ -22,6 +25,12 @@ export type Time = `${number}${number}:${number}${number}`;
 export type OpeningHours = { days: Weekday[]; from: Time; to: Time };
 
 export type MensaInfo = {
+  /**
+   * Eigener Anzeigename statt des Namens aus der API (Speiseplan, Filter,
+   * Detailseite, Favoriten, Push …; der Admin zeigt weiter den API-Namen).
+   * Ohne Angabe gilt der API-Name.
+   */
+  name?: string;
   address: { street: string; zip: string; city: string };
   /** Öffnungszeiten der Mensa */
   hours: OpeningHours[];
@@ -64,6 +73,7 @@ export const MENSA_INFO = {
     url: `${BASE_URL}/mensen-in-halle/mensa-burg`,
   },
   "mensa-franckesche-stiftungen": {
+    name: "Mensa Francke",
     address: {
       street: "Franckeplatz 1, Haus 26/27",
       zip: "06110",
@@ -124,6 +134,14 @@ export const MENSA_INFO = {
 /** Infos zur Mensa mit diesem Slug, falls gepflegt */
 export function getMensaInfo(slug: string): MensaInfo | undefined {
   return (MENSA_INFO as Record<string, MensaInfo>)[slug];
+}
+
+/**
+ * Anzeigename einer Mensa: `name` aus MENSA_INFO, sonst der aus der API.
+ * Überall verwenden, wo Besucher den Namen sehen.
+ */
+export function mensaDisplayName(slug: string, apiName: string): string {
+  return getMensaInfo(slug)?.name ?? apiName;
 }
 
 /** Adresse in einer Zeile: „Harz 41, 06108 Halle (Saale)“ */

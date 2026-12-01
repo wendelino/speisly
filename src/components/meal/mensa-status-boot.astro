@@ -1,0 +1,13 @@
+---
+// Definiert `window.speislyStatus` (lib/mensa-hours.ts, `mensaStatusBoot`)
+// einmal pro Seite, vor dem ersten Öffnungsstatus-Badge. Jedes Badge ruft es
+// direkt hinter sich auf (mensa-status.astro), bevor der Browser es zeichnen
+// kann. Ein Aufruf erst am Ende der Liste kam zu spät: Der Browser zeichnete
+// lange Listen schon vorher, das Badge sprang von den Zeiten auf den Status
+// (Layout-Shift).
+import { mensaStatusBoot, stateAt } from "@/lib/mensa-hours";
+
+const script = `window.speislyStatus=()=>(${mensaStatusBoot.toString()})(${stateAt.toString()});`;
+---
+
+<script is:inline set:html={script} />

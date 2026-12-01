@@ -3,6 +3,7 @@ import type { Locale } from "@/i18n/locales";
 import { toIsoDay } from "@/lib/dates";
 import { meal, mensa, mensaMeal } from "@/lib/db/schema/schema";
 import { generateFlags } from "@/lib/meal-flags";
+import { mensaDisplayName } from "@/lib/mensa-info";
 import { db } from "../db";
 import { logError } from "../log";
 import { localizeExtras, localizeText } from "../translations/localize";
@@ -14,7 +15,10 @@ import { localizeExtras, localizeText } from "../translations/localize";
  */
 export type MealDetail = Meal & {
   servedOn: string;
+  /** Anzeigename (lib/mensa-info.ts) */
   mensaName: string;
+  mensaId: string;
+  mensaSlug: string;
   /** Beilagen in der Sprache der Seite (`extras` bleibt deutsch) */
   extraLabels: { text: string; lang?: "de" }[];
 };
@@ -53,6 +57,8 @@ export async function findMeal(
         dishKey: mensaMeal.dishKey,
         date: mensaMeal.date,
         mensaName: mensa.name,
+        mensaId: mensa.id,
+        mensaSlug: mensa.slug,
       })
       .from(meal)
       .innerJoin(mensaMeal, eq(meal.id, mensaMeal.mealId))
@@ -72,6 +78,7 @@ export async function findMeal(
     return {
       ...rest,
       ...text,
+      mensaName: mensaDisplayName(rest.mensaSlug, rest.mensaName),
       extraLabels,
       servedOn: toIsoDay(date),
       // aus dem deutschen Text („100 g“, „vom Büfett“)

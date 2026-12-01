@@ -1,5 +1,6 @@
 ---
-// Unterseiten: Container mit Zurück-Button über dem Inhalt
+// Unterseiten: Container mit Zurück-Button über dem Inhalt; Slot `top-end`
+// steht in derselben Zeile rechts daneben
 import type { ComponentProps } from "astro/types";
 import BackButton from "@/components/layout/back-button.astro";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,16 @@ const { width = "narrow", ...props } = Astro.props;
       width === "narrow" ? "max-w-3xl" : "max-w-5xl"
     )}
   >
-    <BackButton class="mb-6" />
+    {
+      Astro.slots.has("top-end") ? (
+        <div class="mb-6 flex items-center justify-between gap-3">
+          <BackButton class="shrink-0" />
+          <slot name="top-end" />
+        </div>
+      ) : (
+        <BackButton class="mb-6" />
+      )
+    }
     <slot />
   </main>
 </BaseLayout>
