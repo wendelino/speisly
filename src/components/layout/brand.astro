@@ -14,7 +14,7 @@ const { priority = false } = Astro.props;
 <img
   alt=""
   class={cn(
-    "size-10 rounded-[0.6rem] shadow-soft",
+    "size-10 shrink-0 rounded-[0.6rem] shadow-soft",
     priority && "transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105"
   )}
   decoding={priority ? "sync" : "async"}
@@ -24,6 +24,6 @@ const { priority = false } = Astro.props;
   src={logoUrl}
   width="40"
 >
-<span class="font-bold font-display text-xl tracking-tight">
+<span class="min-w-0 break-words font-bold font-display text-xl tracking-tight">
   Speisly<span class="text-primary">.de</span>
 </span>

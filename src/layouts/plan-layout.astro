@@ -36,7 +36,11 @@ const favoritesScript = `(${favoritesBoot.toString()})();`;
 const swipeEnterScript = `try{var d=sessionStorage.getItem("speisly-swipe");if(d){sessionStorage.removeItem("speisly-swipe");document.documentElement.dataset.swipeEnter=d}}catch(e){}`;
 ---
 
-<BaseLayout mealAssets title={date === today ? undefined : fmt(t.plan.title, { day: dayLabel })}>
+<BaseLayout
+  mealAssets
+  skipTo="plan"
+  title={fmt(date === today ? t.plan.titleToday : t.plan.title, { day: dayLabel })}
+>
   <script is:inline set:html={filterScript} slot="head" />
   <script is:inline set:html={favoritesScript} slot="head" />
   <script is:inline set:html={swipeEnterScript} slot="head" />
@@ -44,7 +48,8 @@ const swipeEnterScript = `try{var d=sessionStorage.getItem("speisly-swipe");if(d
     <h1 class="sr-only">{fmt(t.plan.heading, { day: dayLabel })}</h1>
     <PlanToolbar date={date} mensen={groups} today={today} />
     <div class="relative">
-      <div data-swipe-surface>
+      {/* Ziel des Sprunglinks (base-layout.astro): hinter Tagen und Mensa-Leiste */}
+      <div class="scroll-mt-16 outline-none md:scroll-mt-40" data-swipe-surface id="inhalt" tabindex="-1">
         <MealList date={date} groups={groups} today={today} />
       </div>
       <DaySwipe date={date} today={today} />

@@ -49,7 +49,8 @@ const exclusions = exclusionCodes(meal.ingredients);
   href={href(`/meal/${meal.id}?mmid=${meal.mensaMealId}`)}
   style={style}
 >
-  <MealImage alt={meal.name} priority={priority} src={meal.imgPath} vt />
+  {/* Name steht direkt darunter als Überschrift: Bild ist hier Deko (sonst doppelt vorgelesen) */}
+  <MealImage alt="" priority={priority} src={meal.imgPath} vt />
   <div class="absolute -top-2 start-0.5 " data-vt="ingredients">
     {
       visibleIngredientTypes(meal.flags).map((type) => (
@@ -57,7 +58,8 @@ const exclusions = exclusionCodes(meal.ingredients);
       ))
     }
   </div>
-  <span aria-hidden="true" class="m-fav"><Icon class="size-3.5" name="heart" /></span>
+  {/* nur bei Favoriten sichtbar (display per CSS), dann auch vorgelesen */}
+  <span class="m-fav"><Icon class="size-3.5" name="heart" /><span class="sr-only">{t.plan.favorite}</span></span>
   <div class="m-body">
     <h3 class="m-title" data-vt="title" dir="auto" lang={meal.lang}>
       {`${meal.name} ${meal.subtitle}`}

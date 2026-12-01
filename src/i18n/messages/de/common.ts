@@ -13,6 +13,9 @@ export default {
     nav: "Weitere Seiten",
     feedback: "Feedback",
     myData: "Meine Daten",
+    /** Sprunglink am Seitenanfang (base-layout.astro) */
+    skipToContent: "Zum Inhalt springen",
+    skipToPlan: "Zum Speiseplan springen",
   },
   language: {
     label: "Sprache",

@@ -20,6 +20,7 @@ export default {
     ingredientsShort: "İçerik",
     history: "Sunum geçmişi",
     historyShort: "Geçmiş",
+    count: plural({ one: "{count} kayıt", other: "{count} kayıt" }),
   },
   prices: {
     student: "Öğrenci",

@@ -17,6 +17,7 @@ export default {
     ingredientsShort: "成分",
     history: "供应记录",
     historyShort: "记录",
+    count: plural({ other: "{count} 项" }),
   },
   prices: {
     student: "学生",

@@ -14,6 +14,8 @@ export default {
     nav: "Altre pagine",
     feedback: "Feedback",
     myData: "I miei dati",
+    skipToContent: "Vai al contenuto",
+    skipToPlan: "Vai al menù",
   },
   language: {
     label: "Lingua",

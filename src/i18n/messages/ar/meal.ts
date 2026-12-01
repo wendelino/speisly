@@ -24,6 +24,14 @@ export default {
     ingredientsShort: "المكونات",
     history: "سجل التقديم",
     historyShort: "السجل",
+    count: plural({
+      zero: "لا عناصر",
+      one: "عنصر واحد",
+      two: "عنصران",
+      few: "{count} عناصر",
+      many: "{count} عنصرًا",
+      other: "{count} عنصر",
+    }),
   },
   prices: {
     student: "الطلاب",

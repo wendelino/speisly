@@ -29,6 +29,8 @@ export default {
     ingredientsShort: "Zutaten",
     history: "Angebotshistorie",
     historyShort: "Historie",
+    /** Anzahl hinter dem Reiter (für Screenreader) */
+    count: plural({ one: "{count} Eintrag", other: "{count} Einträge" }),
   },
   /** Preis-Kacheln (components/meal/price-tiles.astro) */
   prices: {

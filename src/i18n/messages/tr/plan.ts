@@ -3,16 +3,17 @@ import type { Messages } from "@/i18n/types";
 
 export default {
   title: "{day} menüsü",
+  titleToday: "Bugünün yemek listesi, {day}",
   heading: "{day} için menü",
   daySelector: {
     label: "Gün seç",
     today: "Bugün",
-    todayLabel: "Bugün, {day}",
     more: "Daha fazla",
-    calendar: "Takvimden başka bir gün seç",
+    calendar: "takvimden başka bir gün seç",
     calendarSelected: "Takvim, seçili: {day}",
   },
   mensaNav: "Yemekhaneye git",
+  favorite: "Favori",
   mealCount: plural({ one: "{count} yemek", other: "{count} yemek" }),
   moreMeals: "Diğer yemekler",
   moreMealsHint: "Büfe ve küçük porsiyonlar",

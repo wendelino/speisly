@@ -17,7 +17,7 @@ const search = mmid ? `?mmid=${encodeURIComponent(mmid)}` : "";
 
 <details class="relative" data-language-menu>
   <summary
-    aria-label={t.common.language.choose}
+    aria-label={`${locale.toUpperCase()} – ${t.common.language.choose}`}
     class={cn(
       buttonVariants({ variant: "ghost", size: "sm" }),
       "cursor-pointer list-none text-muted-foreground [&::-webkit-details-marker]:hidden"

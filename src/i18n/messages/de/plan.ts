@@ -9,18 +9,20 @@ import { plural } from "@/i18n/format";
 export default {
   /** Seitentitel für andere Tage als heute */
   title: "Speiseplan {day}",
+  /** Seitentitel für heute */
+  titleToday: "Speiseplan heute, {day}",
   /** Überschrift (nur für Screenreader) */
   heading: "Speiseplan für {day}",
   daySelector: {
     label: "Tag wählen",
     today: "Heute",
-    /** Name des Links für heute: „Heute, Mittwoch, 7. Oktober“ */
-    todayLabel: "Heute, {day}",
     more: "Mehr",
-    calendar: "Anderen Tag im Kalender wählen",
+    calendar: "anderen Tag im Kalender wählen",
     calendarSelected: "Kalender, gewählt: {day}",
   },
   mensaNav: "Zu Mensa springen",
+  /** Herz auf der Gerichtskarte (für Screenreader) */
+  favorite: "Favorit",
   /** Zahl neben dem Mensa-Namen (für Screenreader) */
   mealCount: plural({ one: "{count} Gericht", other: "{count} Gerichte" }),
   moreMeals: "Weitere Gerichte",
