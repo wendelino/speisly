@@ -5,9 +5,9 @@
  */
 export default {
   status: {
-    open: "Jetzt geöffnet",
+    open: "Geöffnet",
     /** höchstens 45 Minuten bis Schluss */
-    soon: "Schließt bald",
+    soon: "Schließt um {time}",
     /** heute noch nicht geöffnet */
     before: "Öffnet um {time}",
     /** heute schon geschlossen */

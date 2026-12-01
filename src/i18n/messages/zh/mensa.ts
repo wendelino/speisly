@@ -3,7 +3,7 @@ import type { Messages } from "@/i18n/types";
 export default {
   status: {
     open: "营业中",
-    soon: "即将打烊",
+    soon: "{time} 打烊",
     before: "{time} 开门",
     after: "已打烊",
     closed: "今日休息",
