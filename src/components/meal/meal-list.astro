@@ -18,8 +18,10 @@
  */
 import Icon from "@/components/icons/icon.astro";
 import { count } from "@/i18n";
+import { mensaStatusBoot, stateAt } from "@/lib/mensa-hours";
 import HiddenMealsNote from "./hidden-meals-note.astro";
 import MealCard from "./meal-card.astro";
+import MensaStatus from "./mensa-status.astro";
 import NoMeals from "./no-meals.astro";
 
 type Props = {
@@ -37,6 +39,9 @@ const keeps = (meal: Meal, diet: Diet) =>
 
 const { groups, date, today } = Astro.props;
 const { t, locale } = Astro.locals.i18n;
+
+// Öffnungsstatus vor dem ersten Paint (lib/mensa-hours.ts)
+const statusScript = `(${mensaStatusBoot.toString()})(${stateAt.toString()});`;
 
 const dietList = (pred: (d: Diet) => boolean) =>
   DIETS.filter(pred).join(" ") || undefined;
@@ -139,6 +144,7 @@ const prepared = groups.map((group) => {
             id={group.slug}
           >
             <div class="m-head">
+              <div class="flex min-w-0 max-w-full items-center gap-2.5">
               <h2 class="truncate font-bold text-xl sm:text-2xl" id={`${group.slug}-title`}>
                 {group.name}
               </h2>
@@ -152,6 +158,8 @@ const prepared = groups.map((group) => {
                   <span class="sr-only" data-only-diet={d}>{count(t.plan.mealCount, stats[d].kept, locale)}</span>
                 ))}
               </span>
+              </div>
+              <MensaStatus date={date} mensa={group} />
             </div>
             <div class="flex flex-col gap-4">
               <HiddenMealsNote />
@@ -201,6 +209,7 @@ const prepared = groups.map((group) => {
       </div>
       {/* Hinweise je Mensa füllen, bevor die Liste gezeichnet wird (lib/filters/boot.ts) */}
       <script is:inline>window.speislyFilters?.refresh();</script>
+      <script is:inline set:html={statusScript} />
       <div data-filter-empty>
         <NoMeals type="filter" />
       </div>
@@ -209,7 +218,47 @@ const prepared = groups.map((group) => {
 }
 
 <script>
+  import { loadReactModule } from "@/lib/react-dev-preamble";
+  import { mensaStatusBoot, stateAt } from "@/lib/mensa-hours";
   import { setSelectedMensen } from "@/stores/filters";
+
+  // Öffnungsstatus jede Minute und beim Zurückkehren in den Tab neu setzen
+  const refreshStatus = () => mensaStatusBoot(stateAt);
+  setInterval(refreshStatus, 60_000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      refreshStatus();
+    }
+  });
+
+  // Info-Drawer der Mensa: erst bei Absicht laden (Hover, Touch, Fokus)
+  const loadDrawer = () =>
+    loadReactModule(() => import("./mensa-info-drawer.mount"));
+  for (const event of ["pointerover", "touchstart", "focusin"]) {
+    document.addEventListener(
+      event,
+      (e) => {
+        if ((e.target as HTMLElement).closest?.("[data-mensa-info]")) {
+          loadDrawer();
+        }
+      },
+      { passive: true }
+    );
+  }
+  document.addEventListener("click", async (event) => {
+    const trigger = (event.target as HTMLElement).closest<HTMLElement>(
+      "[data-mensa-info]"
+    );
+    if (!trigger) {
+      return;
+    }
+    const { openMensaInfo } = await loadDrawer();
+    openMensaInfo({
+      slug: trigger.dataset.mensaInfo ?? "",
+      name: trigger.dataset.mensaName ?? "",
+      returnFocus: trigger,
+    });
+  });
 
   document.addEventListener("click", (event) => {
     if ((event.target as HTMLElement).closest("[data-filter-reset]")) {

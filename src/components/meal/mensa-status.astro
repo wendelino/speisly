@@ -1,0 +1,51 @@
+---
+// Öffnungsstatus neben dem Mensa-Namen, zugleich Button für den Info-Drawer
+// (mensa-info-drawer.tsx). Der Server rendert die Texte für jeden Zustand;
+// welcher gilt, setzt `mensaStatusBoot` als `data-state` (lib/mensa-hours.ts):
+// vor dem ersten Paint per Inline-Script in meal-list.astro, danach jede
+// Minute hier. Ohne Zustand (anderer Tag als heute, ohne JS) stehen nur die
+// Zeiten des Tages da. Sichtbarkeit und Farben: styles/meal.css (.m-status).
+import Icon from "@/components/icons/icon.astro";
+import { fmt } from "@/i18n";
+import { rangeOn, weekdayOf } from "@/lib/mensa-hours";
+import { getMensaInfo } from "@/lib/mensa-info";
+
+type Props = {
+  mensa: Mensa;
+  /** angezeigter Tag (`YYYY-MM-DD`) */
+  date: string;
+};
+
+const { mensa, date } = Astro.props;
+const { t } = Astro.locals.i18n;
+const info = getMensaInfo(mensa.slug);
+const range = info ? rangeOn(info.hours, weekdayOf(date)) : undefined;
+const s = t.mensa.status;
+const hours = range ? fmt(s.range, range) : s.closedOnDay;
+---
+
+{
+  info && (
+    <button
+      aria-haspopup="dialog"
+      class="m-status"
+      data-day={date}
+      data-from={range?.from}
+      data-mensa-info={mensa.slug}
+      data-mensa-name={mensa.name}
+      data-mensa-status
+      data-to={range?.to}
+      type="button"
+    >
+      <span aria-hidden="true" class="m-status-dot" />
+      <span data-when="none">{hours}</span>
+      <span data-when="open">{s.open}<span class="opacity-70"> · {hours}</span></span>
+      <span data-when="soon">{s.soon}<span class="opacity-70"> · {range && fmt(s.until, { time: range.to })}</span></span>
+      <span data-when="before">{range && fmt(s.before, { time: range.from })}</span>
+      <span data-when="after">{s.after}</span>
+      <span data-when="closed">{s.closed}</span>
+      <span class="sr-only">, {s.moreInfo}</span>
+      <Icon class="size-3.5 opacity-60" name="info" />
+    </button>
+  )
+}

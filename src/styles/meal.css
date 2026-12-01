@@ -11,7 +11,37 @@
   }
   /* nicht sticky: die Mensa-Leiste der Toolbar klebt und markiert die aktuelle Mensa */
   .m-head {
-    @apply mb-2 flex items-center gap-2.5 py-3 md:mb-3 md:py-0;
+    @apply mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 py-3 md:mb-3 md:py-0;
+  }
+  /* mensa-status.astro: welcher Text gilt, steht in data-state (lib/mensa-hours.ts) */
+  .m-status {
+    @apply inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2.5 py-1 font-semibold text-muted-foreground text-xs tabular-nums outline-none transition-[background-color,color,scale] duration-200 hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring active:scale-95;
+  }
+  .m-status [data-when] {
+    display: none;
+  }
+  .m-status:not([data-state]) [data-when="none"],
+  .m-status[data-state="open"] [data-when="open"],
+  .m-status[data-state="soon"] [data-when="soon"],
+  .m-status[data-state="before"] [data-when="before"],
+  .m-status[data-state="after"] [data-when="after"],
+  .m-status[data-state="closed"] [data-when="closed"] {
+    display: inline;
+  }
+  .m-status-dot {
+    @apply hidden size-2 shrink-0 rounded-full bg-current;
+  }
+  .m-status[data-state] .m-status-dot {
+    @apply block;
+  }
+  .m-status[data-state="open"] {
+    @apply bg-mint-soft text-mint;
+  }
+  .m-status[data-state="open"] .m-status-dot {
+    @apply animate-pulse;
+  }
+  .m-status[data-state="soon"] {
+    @apply bg-sun-soft text-sun;
   }
   .m-count {
     @apply inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-muted px-2 font-bold text-muted-foreground text-xs tabular-nums;
