@@ -15,6 +15,7 @@ export const CLIENT_NAMESPACES = [
   "consent",
   "install",
   "errors",
+  "mensa",
 ] as const satisfies readonly (keyof Messages)[];
 
 export type ClientNamespace = (typeof CLIENT_NAMESPACES)[number];

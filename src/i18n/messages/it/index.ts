@@ -8,6 +8,7 @@ import food from "./food";
 import ingredients from "./ingredients";
 import install from "./install";
 import meal from "./meal";
+import mensa from "./mensa";
 import pages from "./pages";
 import plan from "./plan";
 import push from "./push";
@@ -23,6 +24,7 @@ export default {
   calendar,
   filter,
   meal,
+  mensa,
   rating,
   pages,
   consent,

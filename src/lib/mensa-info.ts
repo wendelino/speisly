@@ -126,8 +126,16 @@ export function getMensaInfo(slug: string): MensaInfo | undefined {
   return (MENSA_INFO as Record<string, MensaInfo>)[slug];
 }
 
-/** Link zur Kartensuche nach der Adresse (ohne Koordinaten) */
-export function mapUrl({ address }: MensaInfo): string {
-  const query = `${address.street}, ${address.zip} ${address.city}`;
-  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}`;
+/** Adresse in einer Zeile: „Harz 41, 06108 Halle (Saale)“ */
+export function addressLine({ address }: MensaInfo): string {
+  return `${address.street}, ${address.zip} ${address.city}`;
+}
+
+/**
+ * Google-Maps-Suche nach Name und Adresse (ohne Koordinaten). Der Name
+ * hilft, das Gebäude statt nur der Hausnummer zu treffen.
+ */
+export function googleMapsUrl(name: string, info: MensaInfo): string {
+  const query = `${name}, ${addressLine(info)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
