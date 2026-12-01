@@ -5,6 +5,13 @@ import { MensaInfoDrawer } from "./mensa-info-drawer";
 /** Button, der den Drawer geöffnet hat: bekommt danach den Fokus zurück */
 let returnFocus: HTMLElement | undefined;
 
+/** Rendert den Drawer geschlossen vorab, damit das erste Öffnen sofort geht */
+export function mountMensaInfo(): void {
+  mountOnce("mensa-info", () => (
+    <MensaInfoDrawer getReturnFocus={() => returnFocus} />
+  ));
+}
+
 /** Öffnet den Info-Drawer einer Mensa (Badge in mensa-status.astro) */
 export function openMensaInfo({
   slug,
@@ -16,9 +23,7 @@ export function openMensaInfo({
   returnFocus?: HTMLElement;
 }): void {
   returnFocus = trigger;
-  mountOnce("mensa-info", () => (
-    <MensaInfoDrawer getReturnFocus={() => returnFocus} />
-  ));
+  mountMensaInfo();
   $mensaInfo.set({ slug, name });
   $mensaInfoOpen.set(true);
 }
