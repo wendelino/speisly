@@ -184,11 +184,11 @@ function ExclusionGroup({
           const { label, hint } = exclusionText(t, code);
           const checked = excluded.includes(code);
           return (
-            <li key={code}>
+            <li className="flex" key={code}>
               <button
                 aria-pressed={checked}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-start outline-none ring-1 transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98]",
+                  "flex h-full w-full items-center gap-2 rounded-xl px-2.5 py-2 text-start outline-none ring-1 transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring active:scale-[0.98]",
                   checked
                     ? "bg-rose-soft text-rose ring-rose/30"
                     : "bg-card text-foreground ring-transparent hover:bg-accent"

@@ -32,6 +32,9 @@ const secret = (options = {}) => ({
 export const DEFAULT_MEINE_MENSA_API_URL = "https://meine-mensa.de";
 /** Mediathek der Gerichtsbilder, per `IMAGE_SOURCE_URL` überschreibbar */
 export const DEFAULT_IMAGE_SOURCE_URL = "https://meine-mensa.de/mediathek/";
+/** „Mehr zu Inhaltsstoffen und Allergenen“, per `ALLERGEN_INFO_URL` überschreibbar */
+export const DEFAULT_ALLERGEN_INFO_URL =
+  "https://studentenwerk-halle.de/mensen-cafebars/kennzeichnungspflichtige-zusatzstoffe-und-allergene";
 
 export const envSchema = {
   // Öffentliche Basis-URL, z. B. https://speisly.de oder die eines Previews:
@@ -61,7 +64,10 @@ export const envSchema = {
   // Bildvarianten aus dem Sync (persistentes Volume in Produktion)
   IMAGE_DIR: secret({ default: "./data/img" }),
   // „Mehr zu Inhaltsstoffen und Allergenen“ auf der Detailseite
-  ALLERGEN_INFO_URL: secret({ url: true }),
+  ALLERGEN_INFO_URL: secret({
+    url: true,
+    default: DEFAULT_ALLERGEN_INFO_URL,
+  }),
 
   // Telegram (Alarme des Syncs, Fehler): ohne beide Werte abgeschaltet
   TELEGRAM_BOT_TOKEN: secret({ optional: true }),
