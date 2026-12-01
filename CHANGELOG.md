@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/wendelino/speisly/compare/v0.6.1...v0.7.0) (2026-12-01)
+
+
+### Neu
+
+* Info-Drawer der Mensen im Leerlauf vorab laden ([#47](https://github.com/wendelino/speisly/issues/47)) ([dd34caf](https://github.com/wendelino/speisly/commit/dd34caf54ed4b2f4e6611ea9a22ae3b5aa312bd2))
+* Öffnungsstatus zeigt Schlusszeit statt „Schließt bald“ ([#45](https://github.com/wendelino/speisly/issues/45)) ([e8da626](https://github.com/wendelino/speisly/commit/e8da6269d961c4aa888c0d02fb0345920e5954e8))
+
 ## [0.6.1](https://github.com/wendelino/speisly/compare/v0.6.0...v0.6.1) (2026-12-01)
 
 
