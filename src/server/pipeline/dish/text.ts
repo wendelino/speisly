@@ -16,7 +16,7 @@ import { compareDishTexts, isTypo } from "./similarity";
  */
 
 /** Sammelnamen, normalisiert (siehe `normalizeDishText`) */
-export const GENERIC_NAMES = new Set([
+const GENERIC_NAMES = new Set([
   "tagessuppe",
   "dessertteller",
   "pizzanachtagesangebot",

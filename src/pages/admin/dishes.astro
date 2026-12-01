@@ -9,7 +9,7 @@ import DishTextTable from "@/components/admin/dish-text-table.astro";
 import FilterLinks from "@/components/admin/filter-links.astro";
 import Button from "@/components/ui/button.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
-import { formatDecimalDe } from "@/lib/format";
+import { ADMIN_TD, ADMIN_TH, formatDecimalDe } from "@/lib/admin-format";
 import {
   type DishTextFilter,
   listDishTexts,
@@ -22,8 +22,6 @@ const FILTERS = ["zusammengefuehrt", "tippfehler", "ki", "admin", "neu", "bestan
 const param = Astro.url.searchParams.get("source");
 const filter: DishTextFilter = FILTERS.find((f) => f === param) ?? "zusammengefuehrt";
 const [suggestions, entries] = await Promise.all([listMergeSuggestions(), listDishTexts(filter)]);
-const TH = "px-3 py-2 text-left font-semibold";
-const TD = "px-3 py-2 align-top";
 const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
 ---
 
@@ -48,11 +46,11 @@ const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
         <table class="w-full min-w-[40rem] text-sm">
           <thead class="bg-muted/60 text-muted-foreground">
             <tr>
-              <th class={TH}>Gericht</th>
-              <th class={TH}>Text</th>
-              <th class={TH}>wird zu</th>
-              <th class={TH}>Ähnlichkeit</th>
-              <th class={TH}>
+              <th class={ADMIN_TH}>Gericht</th>
+              <th class={ADMIN_TH}>Text</th>
+              <th class={ADMIN_TH}>wird zu</th>
+              <th class={ADMIN_TH}>Ähnlichkeit</th>
+              <th class={ADMIN_TH}>
                 <span class="sr-only">Aktion</span>
               </th>
             </tr>
@@ -60,7 +58,7 @@ const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
           <tbody class="divide-y divide-border/70">
             {suggestions.map((s) => (
               <tr>
-                <td class={TD}>
+                <td class={ADMIN_TD}>
                   {s.mealId ? (
                     <a class={LINK} href={`/admin/meal/${s.mealId}`}>
                       {s.mealName ?? s.mealId}
@@ -69,10 +67,10 @@ const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
                     <span class="text-muted-foreground">Sammelname „{s.scope.slice(5)}“</span>
                   )}
                 </td>
-                <td class={`${TD} break-words`}>{s.from.label}</td>
-                <td class={`${TD} break-words font-semibold`}>{s.to.label}</td>
-                <td class={TD}>{formatDecimalDe(s.similarity * 100)} %</td>
-                <td class={`${TD} text-right`}>
+                <td class={`${ADMIN_TD} break-words`}>{s.from.label}</td>
+                <td class={`${ADMIN_TD} break-words font-semibold`}>{s.to.label}</td>
+                <td class={ADMIN_TD}>{formatDecimalDe(s.similarity * 100)} %</td>
+                <td class={`${ADMIN_TD} text-right`}>
                   <form action={actions.admin.mergeDishKeys} method="POST">
                     <input name="from" type="hidden" value={s.from.key}>
                     <input name="to" type="hidden" value={s.to.key}>

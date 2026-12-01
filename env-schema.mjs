@@ -9,8 +9,9 @@
  * läuft so unverändert in Produktion und Preview. Vorlage: `.env.example`.
  *
  * Pflicht ist alles ohne `optional`/`default`; fehlt etwas, startet der Server
- * nicht. Optionale Dienste (Telegram, Web-Push, Umami, Admin-Login) sind ohne
- * ihre Werte einfach abgeschaltet.
+ * nicht. Optionale Dienste (Telegram, Web-Push, Umami, Admin-Login, KI) sind
+ * ohne ihre Werte einfach abgeschaltet; ohne LEGAL_* nennt /datenschutz nur
+ * das Kontaktformular.
  *
  * Bewusst ohne Import aus `astro/config` (`envField` liefert dieselben
  * Objekte), damit der Start nicht Astros Konfigurations-Code lädt.
@@ -27,13 +28,17 @@ const secret = (options = {}) => ({
   ...options,
 });
 
+/** Speiseplan-API, per `MEINE_MENSA_API_URL` überschreibbar */
+export const DEFAULT_MEINE_MENSA_API_URL = "https://meine-mensa.de";
+/** Mediathek der Gerichtsbilder, per `IMAGE_SOURCE_URL` überschreibbar */
+export const DEFAULT_IMAGE_SOURCE_URL = "https://meine-mensa.de/mediathek/";
+
 export const envSchema = {
   // Öffentliche Basis-URL, z. B. https://speisly.de oder die eines Previews:
   // absolute URLs (OpenGraph), OIDC-Redirects, Origin-Prüfung, Analytics-Domain
   SITE_URL: secret({ url: true, startsWith: "http" }),
   DATABASE_URL: secret(),
   JWT_SECRET: secret(),
-  JWT_ALGORITHM: secret({ default: "HS256" }),
   // Geheimer Schlüssel für IP-Hashes (HMAC-SHA-256, src/server/user.ts), z. B.
   // `openssl rand -base64 32`. Fest lassen: Ein neuer Wert macht alte Hashes
   // unvergleichbar. Ohne Schlüssel wäre der Hash per Ausprobieren umkehrbar.
@@ -41,11 +46,18 @@ export const envSchema = {
   // Schutz für /api/sync und /api/notify: setzt server/index.mjs bei jedem
   // Start zufällig (steht im Log). Ohne Wert (astro dev) lehnen beide ab.
   API_BEARER_TOKEN: secret({ optional: true }),
-  // Basis-URL der Speiseplan-API (meine-mensa.de), z. B. https://…/api
-  MEINE_MENSA_API_URL: secret({ url: true }),
+  // Basis-URL der Speiseplan-API (z. B. für einen Mock beim Testen)
+  MEINE_MENSA_API_URL: secret({
+    url: true,
+    default: DEFAULT_MEINE_MENSA_API_URL,
+  }),
   // Nur Bilder unter dieser URL lädt der Sync (Origin + Pfad-Präfix der
-  // Mediathek, src/server/images/store.ts), z. B. https://…/mediathek/
-  IMAGE_SOURCE_URL: secret({ url: true, startsWith: "https://" }),
+  // Mediathek, src/server/images/store.ts)
+  IMAGE_SOURCE_URL: secret({
+    url: true,
+    startsWith: "https://",
+    default: DEFAULT_IMAGE_SOURCE_URL,
+  }),
   // Bildvarianten aus dem Sync (persistentes Volume in Produktion)
   IMAGE_DIR: secret({ default: "./data/img" }),
   // „Mehr zu Inhaltsstoffen und Allergenen“ auf der Detailseite

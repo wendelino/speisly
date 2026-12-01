@@ -41,7 +41,6 @@ function SelectTrigger({
         "flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl bg-muted/60 px-3 py-2.5 text-start font-semibold text-sm outline-none ring-1 ring-transparent transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-muted [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&>span]:truncate",
         className
       )}
-      data-slot="select-trigger"
       {...props}
     >
       {children}
@@ -65,7 +64,6 @@ function SelectContent({
           "relative z-60 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-2xl bg-popover p-1 text-popover-foreground shadow-lift ring-1 ring-border/60",
           className
         )}
-        data-slot="select-content"
         position={position}
         sideOffset={6}
         {...props}
@@ -87,7 +85,6 @@ function SelectItem({
         "relative flex cursor-pointer select-none items-center gap-2 rounded-xl py-2.5 ps-3 pe-8 font-medium text-sm outline-none transition-colors data-disabled:pointer-events-none data-highlighted:bg-accent data-[state=checked]:font-semibold data-disabled:opacity-50",
         className
       )}
-      data-slot="select-item"
       {...props}
     >
       <SelectPrimitiveItemText>

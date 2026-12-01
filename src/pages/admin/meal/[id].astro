@@ -12,9 +12,14 @@ import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import Card from "@/components/ui/card.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
-import { FIELD_LABEL, formatChangeValue, formatDateTime } from "@/lib/admin-format";
-import { toIsoDay } from "@/lib/dates";
-import { formatDayDe, formatDecimalDe, formatEuroDe } from "@/lib/format";
+import {
+  FIELD_LABEL,
+  formatAdminDay,
+  formatChangeValue,
+  formatDateTime,
+  formatDecimalDe,
+  formatEuroDe,
+} from "@/lib/admin-format";
 import { getAdminMeal } from "@/server/queries/admin";
 import { getMealDishKeys } from "@/server/queries/admin-dishes";
 import { getMealTranslations } from "@/server/translations/admin";
@@ -34,8 +39,6 @@ if (!detail) {
 const mergeTargets = (key: string, scope: string) =>
   dishKeys.filter((other) => other.key !== key && other.scope === scope);
 const { meal, changes, servings, removals, ratings, errors } = detail;
-const day = (date: Date | string) =>
-  formatDayDe(typeof date === "string" ? date : toIsoDay(date), "EEE, dd.MM.yy");
 const euro = (cents: number) => `${formatEuroDe(cents)} €`;
 const facts = [
   ["Preise (Stud. / Mitarb. / Gast)", `${euro(meal.priceStud)} / ${euro(meal.priceWork)} / ${euro(meal.priceGuest)}`],
@@ -109,7 +112,7 @@ const LINK = "text-primary underline-offset-4 hover:underline";
               </a>
               {change.servingDate && (
                 <a class={LINK} href={`/admin/search?q=${change.mensaMealId}`}>
-                  Ausgabe {day(change.servingDate)} · {change.mensaName}
+                  Ausgabe {formatAdminDay(change.servingDate)} · {change.mensaName}
                 </a>
               )}
               {change.syncRunId && (
@@ -204,7 +207,7 @@ const LINK = "text-primary underline-offset-4 hover:underline";
             {servings.map((s) => (
               <li>
                 <a class={LINK} href={`/meal/${meal.id}?mmid=${s.id}`}>
-                  {day(s.date)}
+                  {formatAdminDay(s.date)}
                 </a>{" "}
                 · {s.mensaName}
               </li>
@@ -222,7 +225,7 @@ const LINK = "text-primary underline-offset-4 hover:underline";
           <ul class="space-y-1 text-sm">
             {removals.map((r) => (
               <li>
-                <a class={LINK} href={`/admin/change/${r.id}`}>{day(r.date)}</a> ·{" "}
+                <a class={LINK} href={`/admin/change/${r.id}`}>{formatAdminDay(r.date)}</a> ·{" "}
                 {r.mensaName ?? "Mensa unbekannt"}
                 {r.syncRunId && (
                   <>

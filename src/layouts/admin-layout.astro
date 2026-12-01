@@ -15,14 +15,18 @@ import {
 import AccountMenu from "@/components/admin/account-menu.astro";
 import PublicConfig from "@/components/layout/public-config.astro";
 import { cn } from "@/lib/utils";
-import { openCounts } from "@/server/queries/admin";
+import { type OpenCounts, openCounts } from "@/server/queries/admin";
 import "@/styles/globals.css";
 
-type Props = { title: string };
-const { title } = Astro.props;
+type Props = {
+  title: string;
+  /** Zähler der Navigation, falls die Seite sie schon geladen hat (Übersicht) */
+  counts?: OpenCounts;
+};
+const { title, counts } = Astro.props;
 const admin = Astro.locals.admin;
 const path = Astro.url.pathname;
-const { openErrors, openFeedback, pendingComments } = await openCounts();
+const { openErrors, openFeedback, pendingComments } = counts ?? (await openCounts());
 
 const NAV = [
   { href: "/admin", label: "Übersicht", icon: LayoutDashboard },

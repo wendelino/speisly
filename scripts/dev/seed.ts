@@ -3,8 +3,8 @@
  *
  * Erzeugt ein Datenvolumen ähnlich der Produktion (≈ 10 Monate Historie,
  * 6 Mensen, ~12 Gerichte pro Mensa und Werktag, 14 Tage Vorschau) mit
- * deterministischem Zufall, damit Messungen vor/nach der Migration
- * vergleichbar sind.
+ * deterministischem Zufall, damit Messungen (scripts/perf/measure.ts)
+ * untereinander vergleichbar sind.
  *
  * Aufruf: DATABASE_URL=postgres://… bun scripts/dev/seed.ts
  */

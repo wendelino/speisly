@@ -1,5 +1,6 @@
 import { logError } from "../log";
 import { getVisibleMensen, listMensen } from "../queries/mensen";
+import type { SyncCounts } from "../sync-runs";
 import { translateServings } from "../translations/sync";
 import { applySyncPlan, getExistingMensaMeals, getMealsBySrcIds } from "./db";
 import { assignDishKeys } from "./dish";
@@ -7,7 +8,6 @@ import getMealData from "./meine-mensa";
 import { planSync } from "./plan";
 import type { DateRange } from "./types";
 import { DATA_SOURCE_SLUG } from "./types";
-import { formatPerformanceTime } from "./utils";
 
 /** Was ein Sync geändert hat – Grundlage für die gezielte Cache-Invalidierung */
 export type SyncResult = {
@@ -19,16 +19,8 @@ export type SyncResult = {
   changedDishKeys?: string[];
 };
 
-/** Zahlen eines Daten-Syncs für das Protokoll (src/server/sync-runs.ts) */
-export type SyncStats = {
-  newMeals: number;
-  changedMeals: number;
-  newServings: number;
-  changedServings: number;
-  removedServings: number;
-  keptServings: number;
-  massRemoval: boolean;
-};
+/** Zahlen eines Daten-Syncs für das Protokoll (ohne die der Bilder) */
+export type SyncStats = Omit<SyncCounts, "imagesCreated" | "imagesFailed">;
 
 /**
  * Datenpipeline: gleicht den Speiseplan im Zeitraum mit meine-mensa.de ab
@@ -44,17 +36,17 @@ export type SyncStats = {
  *                                 Zeitraum (KI, optional, nur Warnungen)
  */
 export async function handleSync(
-  date: string | DateRange,
+  range: DateRange,
   /** `allowMassRemoval`: Notbremse aus plan.ts übergehen (`?force=1`) */
   options: { allowMassRemoval?: boolean } = {}
 ): Promise<SyncResult & { stats: SyncStats }> {
   const start = performance.now();
-  const { data, dates: apiDates } = await getMealData({ date });
+  const { data, dates: apiDates } = await getMealData(range);
 
   const [mensen, existingMeals, existingServings] = await Promise.all([
     listMensen(),
     getMealsBySrcIds(data.map((item) => item.src_id)),
-    getExistingMensaMeals({ date }),
+    getExistingMensaMeals(range),
   ]);
 
   const plan = planSync({
@@ -86,14 +78,17 @@ export async function handleSync(
     });
   }
   if (plan.removedServings.length > 0) {
-    console.warn("Meals in DB but not in API: ", plan.removedServings.length);
+    console.warn(
+      "[pipeline] Ausgaben in der DB, aber nicht mehr in der API:",
+      plan.removedServings.length
+    );
   }
   if (plan.massRemoval) {
     // sofort per Telegram: hier muss jemand nachsehen (Zahlen im ctx)
     logError({
       message:
         "Notbremse: zu viele Ausgaben würden entfernt, nichts entfernt. Prüfen und ggf. /api/sync?force=1",
-      ctx: { date, massRemoval: plan.massRemoval },
+      ctx: { range, massRemoval: plan.massRemoval },
       source: "sync",
       notify: "immediate",
     });
@@ -104,7 +99,7 @@ export async function handleSync(
   if (newMensen > 0) {
     getVisibleMensen.clear();
   }
-  const translated = await translateServings(date);
+  const translated = await translateServings(range);
   for (const day of translated.changedDates) {
     dates.add(day);
   }
@@ -112,11 +107,10 @@ export async function handleSync(
     mealIds.add(id);
   }
 
-  const formattedTime = formatPerformanceTime(
-    Math.round(performance.now() - start)
-  );
+  const ms = Math.round(performance.now() - start);
+  const formattedTime = ms > 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms} ms`;
   console.log(
-    `\n[DAL] Sync completed in ${formattedTime} (${plan.newMeals.length} new meals, ${plan.mealChanges.length} changed, ${plan.newServings.length} new / ${plan.servingChanges.length} changed / ${plan.removedServings.length} removed servings, ${plan.keptServings.length} kept)`
+    `\n[pipeline] Sync completed in ${formattedTime} (${plan.newMeals.length} new meals, ${plan.mealChanges.length} changed, ${plan.newServings.length} new / ${plan.servingChanges.length} changed / ${plan.removedServings.length} removed servings, ${plan.keptServings.length} kept)`
   );
 
   return {

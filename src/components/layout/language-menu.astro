@@ -55,23 +55,12 @@ const search = mmid ? `?mmid=${encodeURIComponent(mmid)}` : "";
 
 <script>
   import { switchLocaleOnClick } from "@/i18n/preference";
+  import { closeMenusOnOutsideClick } from "@/lib/details-menu";
 
-  for (const menu of document.querySelectorAll<HTMLDetailsElement>(
-    "[data-language-menu]"
+  for (const link of document.querySelectorAll<HTMLAnchorElement>(
+    "[data-language-menu] [data-locale]"
   )) {
-    for (const link of menu.querySelectorAll<HTMLAnchorElement>("[data-locale]")) {
-      switchLocaleOnClick(link, link.dataset.locale ?? "de");
-    }
-    document.addEventListener("click", (event) => {
-      if (menu.open && !menu.contains(event.target as Node)) {
-        menu.open = false;
-      }
-    });
-    document.addEventListener("keydown", (event) => {
-      if (menu.open && event.key === "Escape") {
-        menu.open = false;
-        menu.querySelector("summary")?.focus();
-      }
-    });
+    switchLocaleOnClick(link, link.dataset.locale ?? "de");
   }
+  closeMenusOnOutsideClick("[data-language-menu]");
 </script>

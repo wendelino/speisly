@@ -4,9 +4,9 @@
  */
 
 /** Ab dieser Ähnlichkeit kann ein Text ein Tippfehler eines anderen sein */
-export const TYPO_MIN_SIMILARITY = 0.9;
+const TYPO_MIN_SIMILARITY = 0.9;
 /** Höchstens so viele Änderungen gelten als Tippfehler (schützt lange Namen) */
-export const TYPO_MAX_EDITS = 2;
+const TYPO_MAX_EDITS = 2;
 
 /**
  * Wörter, die ein Gericht ausmachen: Steht eines nur in einem der beiden
@@ -14,7 +14,7 @@ export const TYPO_MAX_EDITS = 2;
  * „Rindsgulasch“ ja, „Lachsfilet“ / „Lauchfilet“ nie). Normalisiert
  * (Umlaute ausgeschrieben), verglichen als Teilstring.
  */
-export const GUARD_WORDS = [
+const GUARD_WORDS = [
   "rind",
   "kalb",
   "schwein",

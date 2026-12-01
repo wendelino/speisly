@@ -1,6 +1,10 @@
 import { actions } from "astro:actions";
-import { vapidPublicKey } from "./public-config";
-import { base64UrlToBytes, pushSupport } from "./push-client";
+import {
+  pushSupport,
+  subscribe,
+  subscriptionKeys,
+  unsubscribe,
+} from "./push-shared";
 
 /**
  * Push-Meldungen für Admins (Fehler, neue Kommentare; Versand:
@@ -47,17 +51,10 @@ export async function enableAdminPush(): Promise<AdminPushResult> {
         });
       });
     }
-    const subscription =
-      (await reg.pushManager.getSubscription()) ??
-      (await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: base64UrlToBytes(vapidPublicKey() ?? ""),
-      }));
-    const json = subscription.toJSON();
-    const { data, error } = await actions.admin.pushSubscribe({
-      endpoint: subscription.endpoint,
-      keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" },
-    });
+    const subscription = await subscribe(reg);
+    const { data, error } = await actions.admin.pushSubscribe(
+      subscriptionKeys(subscription)
+    );
     return data?.success && !error ? "enabled" : "error";
   } catch (error) {
     console.error("Admin push subscribe failed:", error);
@@ -65,20 +62,12 @@ export async function enableAdminPush(): Promise<AdminPushResult> {
   }
 }
 
-/** Erst auf dem Server löschen, dann im Browser abmelden (wie push-client) */
+/** Abo beenden, erst auf dem Server (push-shared.ts `unsubscribe`) */
 export async function disableAdminPush(): Promise<boolean> {
   const subscription = await (await registration())?.pushManager
     .getSubscription()
     .catch(() => null);
-  if (!subscription) {
-    return true;
-  }
-  const { data, error } = await actions.admin
-    .pushUnsubscribe({ endpoint: subscription.endpoint })
-    .catch(() => ({ data: undefined, error: true }));
-  if (error || !data?.success) {
-    return false;
-  }
-  await subscription.unsubscribe().catch(() => false);
-  return true;
+  return unsubscribe(subscription, (endpoint) =>
+    actions.admin.pushUnsubscribe({ endpoint })
+  );
 }

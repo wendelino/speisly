@@ -11,7 +11,7 @@
  * Auf den Speiseplänen markiert `favoritesBoot` (inline im <head>) die Karten
  * per generiertem CSS, wie die Filter (lib/filters/boot.ts).
  */
-export const FAVORITES_KEY = "speisly-favorite-dishes";
+const FAVORITES_KEY = "speisly-favorite-dishes";
 /** Gericht-IDs von vor der Umstellung auf Gerichtsschlüssel */
 export const LEGACY_FAVORITES_KEY = "speisly-favorites";
 export const MAX_FAVORITES = 100;

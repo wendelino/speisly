@@ -9,12 +9,8 @@ import { db } from "./db";
 import { logError } from "./log";
 import { toFavoriteKeys } from "./queries/favorites";
 import { dishHash, translatedNames } from "./translations/localize";
-import {
-  isPushEndpoint,
-  pushEnabled,
-  SEND_TIMEOUT_MS,
-  sendWebPush,
-} from "./web-push";
+import { chunks } from "./utils";
+import { deliverPush, isPushEndpoint, pushEnabled } from "./web-push";
 
 /**
  * Web-Push für Favoriten: Abos verwalten und abends benachrichtigen, wenn
@@ -230,9 +226,9 @@ export async function notifyFavorites(
   const delivered: string[] = [];
   const expired: string[] = [];
   // in kleinen Gruppen senden, damit kein Push-Dienst geflutet wird
-  for (let i = 0; i < notifications.length; i += 10) {
+  for (const batch of chunks(notifications, 10)) {
     await Promise.all(
-      notifications.slice(i, i + 10).map(async (notification) => {
+      batch.map(async (notification) => {
         const sub = byId.get(notification.subscriptionId);
         if (!sub) {
           return;
@@ -242,34 +238,28 @@ export async function notifyFavorites(
           expired.push(sub.id);
           return;
         }
-        try {
-          await sendWebPush(
-            {
-              endpoint: sub.endpoint,
-              keys: { p256dh: sub.p256dh, auth: sub.auth },
-            },
-            JSON.stringify({
-              title: notification.title,
-              body: notification.body,
-              url: notification.url,
-              tag: `favorites-${day}`,
-            }),
-            { TTL: 12 * 3600, urgency: "normal", timeout: SEND_TIMEOUT_MS }
-          );
+        const sent = await deliverPush(
+          sub,
+          JSON.stringify({
+            title: notification.title,
+            body: notification.body,
+            url: notification.url,
+            tag: `favorites-${day}`,
+          }),
+          { ttl: 12 * 3600, urgency: "normal" }
+        );
+        if (sent.outcome === "sent") {
           delivered.push(sub.id);
-        } catch (error) {
-          const status = (error as { statusCode?: number }).statusCode;
-          if (status === 404 || status === 410) {
-            expired.push(sub.id);
-          } else {
-            result.failed += 1;
-            logError({
-              message: "Push notification failed",
-              ctx: { status, error },
-              source: "push",
-              notify: false,
-            });
-          }
+        } else if (sent.outcome === "expired") {
+          expired.push(sub.id);
+        } else {
+          result.failed += 1;
+          logError({
+            message: "Push notification failed",
+            ctx: { status: sent.status, error: sent.error },
+            source: "push",
+            notify: false,
+          });
         }
       })
     );

@@ -6,7 +6,8 @@ import {
   rejectReason,
   responseFormat,
 } from "./ai";
-import { dishSource, extraSource, hashOf, translationHash } from "./text";
+import { dishHash } from "./localize";
+import { dishSource, extraSource, hashOf } from "./text";
 
 const SOUP = dishSource("Soljanka [15]", "dazu Brötchen");
 const FRIES = extraSource("Pommes frites");
@@ -15,18 +16,24 @@ const HEX_64 = /^[0-9a-f]{64}$/;
 
 const answer = (entries: unknown[]) => JSON.stringify({ t: entries });
 
-describe("translationHash", () => {
+describe("hashOf", () => {
+  // gespeicherte Übersetzungen hängen an diesen Werten
   test("stable sha256 over kind, name and subtitle", () => {
-    expect(translationHash("dish", "Soljanka", "dazu Brötchen")).toBe(
+    const soup = dishSource("Soljanka", "dazu Brötchen");
+    expect(hashOf(soup)).toBe(
       "e8af74ef80e47468be84b359aebd9f0fac3de0766aff95514a3927d2cfec524c"
     );
-    expect(translationHash("dish", "Soljanka", "")).toMatch(HEX_64);
-    // Name und Untertitel sind getrennt: kein Zusammenfallen beim Verschieben
-    expect(translationHash("dish", "a b", "")).not.toBe(
-      translationHash("dish", "a", "b")
+    expect(dishHash(soup)).toBe(hashOf(soup));
+    expect(hashOf(extraSource("Pommes frites"))).toBe(
+      "c4a32437dc86ca8fea133889bfaf39bb2ca8bff76a885b05327e5cda0fe6ea4c"
     );
-    expect(translationHash("dish", "Pommes", "")).not.toBe(
-      translationHash("extra", "Pommes", "")
+    expect(hashOf(dishSource("Soljanka", ""))).toMatch(HEX_64);
+    // Name und Untertitel sind getrennt: kein Zusammenfallen beim Verschieben
+    expect(hashOf(dishSource("a b", ""))).not.toBe(
+      hashOf(dishSource("a", "b"))
+    );
+    expect(hashOf(dishSource("Pommes", ""))).not.toBe(
+      hashOf(extraSource("Pommes"))
     );
   });
 });

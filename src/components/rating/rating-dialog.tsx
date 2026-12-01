@@ -19,6 +19,7 @@ import { LoadingButton } from "@/components/ui/loading-button";
 import { Textarea } from "@/components/ui/textarea";
 import { labelClass } from "@/components/ui/variants";
 import { clientI18n, fmt } from "@/i18n/client";
+import { actionMessage } from "@/lib/action-message";
 import { todayBerlin } from "@/lib/dates";
 import { formatDay } from "@/lib/format";
 import { $ratingDialogOpen } from "@/stores/ui";
@@ -93,7 +94,7 @@ export function RatingDialog({
 
     setSubmitting(true);
     try {
-      const { data: result, error } = await actions.rating.submit({
+      const response = await actions.rating.submit({
         mealId,
         mensaMealId,
         value,
@@ -102,6 +103,7 @@ export function RatingDialog({
         valueTaste,
         comment,
       });
+      const result = response.data;
 
       if (result?.success) {
         const updatedAt = result.updatedAt ?? new Date();
@@ -117,7 +119,7 @@ export function RatingDialog({
           updatedAt,
         });
       } else {
-        toast.error(result?.message || error?.message || d.saveFailed);
+        toast.error(actionMessage(response, d.saveFailed));
       }
     } catch (error) {
       console.error("Error submitting rating:", error);
@@ -134,7 +136,8 @@ export function RatingDialog({
 
     setDeleting(true);
     try {
-      const { data: result, error } = await actions.rating.delete({ dishKey });
+      const response = await actions.rating.delete({ dishKey });
+      const result = response.data;
 
       if (result?.success) {
         resetForm();
@@ -142,7 +145,7 @@ export function RatingDialog({
         toast.success(result.message || d.deleted);
         onChange(null);
       } else {
-        toast.error(result?.message || error?.message || d.deleteFailed);
+        toast.error(actionMessage(response, d.deleteFailed));
       }
     } catch (error) {
       console.error("Error deleting rating:", error);

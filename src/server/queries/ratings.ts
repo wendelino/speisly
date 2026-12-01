@@ -1,6 +1,7 @@
 import { and, avg, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { toIsoDay } from "@/lib/dates";
-import { commentLike, mealRating, mensa } from "@/lib/db/schema/schema";
+import { mealRating, mensa } from "@/lib/db/schema/schema";
+import { likeCount } from "../comment-likes";
 import { db } from "../db";
 
 const round1 = (value: string | null) =>
@@ -50,7 +51,7 @@ export function getApprovedComments(
       value: mealRating.value,
       comment: mealRating.comment,
       updatedAt: mealRating.updatedAt,
-      likes: sql<number>`(select count(*) from ${commentLike} where ${commentLike.ratingId} = ${mealRating.id})::int`,
+      likes: likeCount,
     })
     .from(mealRating)
     .where(

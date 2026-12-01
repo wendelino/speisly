@@ -341,7 +341,6 @@ function DrawerContent({
                   "sm:-translate-x-1/2 sm:-translate-y-1/2 sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-h-[85vh] sm:w-[calc(100%-2rem)] sm:max-w-md sm:touch-auto sm:rounded-3xl sm:after:hidden",
                   className
                 )}
-                data-slot="drawer-content"
                 drag={isSheet ? "y" : false}
                 dragConstraints={{ top: 0 }}
                 dragControls={dragControls}
@@ -365,10 +364,7 @@ function DrawerContent({
                   {children}
                 </div>
                 {showCloseButton ? (
-                  <DialogClose
-                    className="absolute end-4 top-4 inline-flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring sm:end-5 sm:top-5 [&_svg]:size-4"
-                    data-slot="drawer-close"
-                  >
+                  <DialogClose className="absolute end-4 top-4 inline-flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring sm:end-5 sm:top-5 [&_svg]:size-4">
                     <XIcon />
                     <span className="sr-only">{clientI18n().t.ui.close}</span>
                   </DialogClose>
@@ -389,7 +385,6 @@ function DrawerHeader({ className, ...props }: ComponentProps<"div">) {
         "flex shrink-0 flex-col gap-1.5 pe-10 text-start",
         className
       )}
-      data-slot="drawer-header"
       {...props}
     />
   );
@@ -404,7 +399,6 @@ function DrawerBody({ className, ...props }: ComponentProps<"div">) {
         className
       )}
       data-drawer-body
-      data-slot="drawer-body"
       {...props}
     />
   );
@@ -412,11 +406,7 @@ function DrawerBody({ className, ...props }: ComponentProps<"div">) {
 
 function DrawerFooter({ className, ...props }: ComponentProps<"div">) {
   return (
-    <div
-      className={cn("flex shrink-0 flex-col gap-2", className)}
-      data-slot="drawer-footer"
-      {...props}
-    />
+    <div className={cn("flex shrink-0 flex-col gap-2", className)} {...props} />
   );
 }
 
@@ -427,7 +417,6 @@ function DrawerTitle({
   return (
     <DialogTitle
       className={cn("font-bold font-display text-xl leading-tight", className)}
-      data-slot="drawer-title"
       {...props}
     />
   );
@@ -440,7 +429,6 @@ function DrawerDescription({
   return (
     <DialogDescription
       className={cn("text-muted-foreground text-sm", className)}
-      data-slot="drawer-description"
       {...props}
     />
   );

@@ -33,7 +33,7 @@ describe("moderation token", () => {
       h: "x",
       act: "approved",
     })
-      .setProtectedHeader({ alg: process.env.JWT_ALGORITHM ?? "HS256" })
+      .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("1h")
       .sign(secret);
     expect(await verifyModerationToken(other)).toBeNull();

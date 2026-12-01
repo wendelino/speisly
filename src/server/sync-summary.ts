@@ -1,4 +1,4 @@
-import { formatDecimalDe } from "@/lib/format";
+import { formatDecimalDe } from "@/lib/admin-format";
 import { notifyAdmins } from "./admin-notify";
 import { markNotified } from "./log";
 import type { RunError } from "./sync-run-context";

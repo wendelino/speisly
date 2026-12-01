@@ -10,6 +10,7 @@
 <script>
   import { actions } from "astro:actions";
   import { clientI18n, count as countText, fmt } from "@/i18n/client";
+  import { actionMessage } from "@/lib/action-message";
   import { askConsent } from "@/lib/ask-consent";
   import { readConsent } from "@/lib/cookies";
 
@@ -125,15 +126,15 @@
     }
     render(button, Math.max(0, before + (next ? 1 : -1)));
     try {
-      const { data, error } = await actions.comments.like({
+      const response = await actions.comments.like({
         ratingId: id,
         liked: next,
       });
-      if (data?.success) {
-        render(button, data.likes ?? 0);
+      if (response.data?.success) {
+        render(button, response.data.likes ?? 0);
         return;
       }
-      throw new Error(data?.message ?? error?.message ?? "");
+      throw new Error(actionMessage(response, ""));
     } catch (error) {
       if (next) {
         liked.delete(id);

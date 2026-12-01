@@ -10,36 +10,54 @@ import {
   servingRemoval,
 } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
-import { db } from "../db";
+import { db, type Tx } from "../db";
 import { logError } from "../log";
 import { currentSyncRun } from "../sync-run-context";
+import type { SyncCounts } from "../sync-runs";
+import { chunks as chunksOf } from "../utils";
 import type { KeyedServingChange, KeyedSyncPlan } from "./dish";
 import type { MealChange, NewMeal } from "./plan";
-import type {
-  GetExistingMensaMealsParams,
-  MealFieldChange,
-  MensaMealRecord,
-} from "./types";
-import { normalizeDateRange } from "./utils";
+import type { DateRange, MealFieldChange, MensaMealRecord } from "./types";
 
 /** Zeilen pro INSERT (Postgres erlaubt max. 65 535 Parameter je Statement) */
 const CHUNK = 500;
 
-function chunks<T>(items: T[], size = CHUNK): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    out.push(items.slice(i, i + size));
+const chunks = <T>(items: T[]) => chunksOf(items, CHUNK);
+
+/**
+ * Schreibt `items` je 500 mit einem Statement. Scheitert eines, einzeln mit
+ * Savepoint, damit nur das betroffene Element ausfällt (`onError`).
+ */
+async function writeBatchesOrEach<T, R>(
+  tx: Tx,
+  items: T[],
+  write: (sp: Tx, batch: T[]) => Promise<R[]>,
+  onError: (item: T, error: unknown) => void
+): Promise<R[]> {
+  const out: R[] = [];
+  for (const batch of chunks(items)) {
+    try {
+      out.push(...(await tx.transaction((sp) => write(sp, batch))));
+      continue;
+    } catch {
+      // einzeln weiter
+    }
+    for (const item of batch) {
+      try {
+        out.push(...(await tx.transaction((sp) => write(sp, [item]))));
+      } catch (error) {
+        onError(item, error);
+      }
+    }
   }
   return out;
 }
 
-/**
- * Gets all existing mensa meals within a date range
- */
+/** Alle Ausgaben im Zeitraum */
 export function getExistingMensaMeals({
-  date,
-}: GetExistingMensaMealsParams): Promise<MensaMealRecord[]> {
-  const { from, to } = normalizeDateRange(date);
+  from,
+  to,
+}: DateRange): Promise<MensaMealRecord[]> {
   return db
     .select({
       id: mensaMeal.id,
@@ -83,8 +101,6 @@ export function getMealsBySrcIds(srcIds: string[]) {
     .where(inArray(meal.srcId, srcIds));
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /** Ein UPDATE … FROM (VALUES …) für Bild und Preise vieler Gerichte */
 function batchUpdate(tx: Tx, changes: MealChange[]) {
   const rows = changes.map(
@@ -106,36 +122,25 @@ function batchUpdate(tx: Tx, changes: MealChange[]) {
  * 500 Gerichte. Scheitert das, einzeln mit Savepoint, damit nur das
  * betroffene Gericht ausfällt.
  */
-async function updateMeals(
-  tx: Tx,
-  changes: MealChange[]
-): Promise<MealChange[]> {
-  const applied: MealChange[] = [];
-  for (const batch of chunks(changes)) {
-    try {
-      await tx.transaction((sp) => batchUpdate(sp, batch));
-      applied.push(...batch);
-      continue;
-    } catch {
-      // einzeln weiter
+function updateMeals(tx: Tx, changes: MealChange[]): Promise<MealChange[]> {
+  return writeBatchesOrEach(
+    tx,
+    changes,
+    async (sp, batch) => {
+      await batchUpdate(sp, batch);
+      return batch;
+    },
+    (change, error) => {
+      // Die Ausgaben des Gerichts werden trotzdem abgeglichen. Vorher
+      // fielen sie dabei heraus und wurden als „nicht mehr in der API“
+      // gelöscht.
+      logError({
+        message: "Error updating meal",
+        ctx: { change, error },
+        source: "sync",
+      });
     }
-    for (const change of batch) {
-      try {
-        await tx.transaction((sp) => batchUpdate(sp, [change]));
-        applied.push(change);
-      } catch (error) {
-        // Die Ausgaben des Gerichts werden trotzdem abgeglichen. Vorher
-        // fielen sie dabei heraus und wurden als „nicht mehr in der API“
-        // gelöscht.
-        logError({
-          message: "Error updating meal",
-          ctx: { change, error },
-          source: "sync",
-        });
-      }
-    }
-  }
-  return applied;
+  );
 }
 
 /**
@@ -269,34 +274,21 @@ async function insertMeals(
   meals: NewMeal[],
   syncRunId: string | null
 ): Promise<Set<string>> {
-  const inserted = new Set<string>();
   const failed = new Set<string>();
-  for (const batch of chunks(meals)) {
-    let rows: { id: string }[] = [];
-    try {
-      rows = await tx.transaction((sp) => insertMealRows(sp, batch, syncRunId));
-    } catch {
-      for (const row of batch) {
-        try {
-          rows.push(
-            ...(await tx.transaction((sp) =>
-              insertMealRows(sp, [row], syncRunId)
-            ))
-          );
-        } catch (error) {
-          failed.add(row.id);
-          logError({
-            message: "Error creating meal",
-            ctx: { meal: row, error },
-            source: "sync",
-          });
-        }
-      }
+  const rows = await writeBatchesOrEach(
+    tx,
+    meals,
+    (sp, batch) => insertMealRows(sp, batch, syncRunId),
+    (row, error) => {
+      failed.add(row.id);
+      logError({
+        message: "Error creating meal",
+        ctx: { meal: row, error },
+        source: "sync",
+      });
     }
-    for (const row of rows) {
-      inserted.add(row.id);
-    }
-  }
+  );
+  const inserted = new Set(rows.map((row) => row.id));
   for (const m of meals) {
     if (!(inserted.has(m.id) || failed.has(m.id))) {
       logError({
@@ -331,13 +323,14 @@ export type ApplyResult = {
   dishKeys: Set<string>;
   newMensen: number;
   /** tatsächlich geschrieben (ohne übersprungene Gerichte und Konflikte) */
-  counts: {
-    newMeals: number;
-    changedMeals: number;
-    newServings: number;
-    changedServings: number;
-    removedServings: number;
-  };
+  counts: Pick<
+    SyncCounts,
+    | "newMeals"
+    | "changedMeals"
+    | "newServings"
+    | "changedServings"
+    | "removedServings"
+  >;
 };
 
 /**

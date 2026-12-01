@@ -24,7 +24,7 @@ const prices: [PriceGroup, number][] = [
     <span data-pg={group}>{cents > 0 ? (
       <>{formatEuro(cents, locale)}<small class="text-[0.75em]">€</small></>
     ) : (
-      <span aria-label={t.meal.prices.none}>{t.meal.noPrice}</span>
+      <><span aria-hidden="true">{t.meal.noPrice}</span><span class="sr-only">{t.meal.prices.none}</span></>
     )}</span>
   ))
 }</span>

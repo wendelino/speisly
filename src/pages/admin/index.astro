@@ -10,12 +10,16 @@ import { listMergeSuggestions, recentDishTextCounts } from "@/server/queries/adm
 
 export const prerender = false;
 
-const [{ openErrors, openFeedback, pendingComments, latestRuns }, dishCounts, suggestions] =
-  await Promise.all([adminOverview(), recentDishTextCounts(7), listMergeSuggestions()]);
+const [overview, dishCounts, suggestions] = await Promise.all([
+  adminOverview(),
+  recentDishTextCounts(7),
+  listMergeSuggestions(),
+]);
+const { openErrors, openFeedback, pendingComments, latestRuns } = overview;
 const TILE = "block transition-transform hover:-translate-y-0.5";
 ---
 
-<AdminLayout title="Übersicht">
+<AdminLayout title="Übersicht" counts={overview}>
   <div class="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <a class={TILE} href="/admin/errors">
       <Card>

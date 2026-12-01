@@ -3,7 +3,8 @@
 // Punkt am Button erscheinen per CSS (styles/components.css; die Attribute
 // setzt lib/filters/boot.ts vor dem ersten Paint; bei aktivem Filter ist der
 // Button gefüllt), der Dialog wird erst bei
-// Bedarf geladen (filter-dialog.mount.tsx).
+// Bedarf geladen (filter-dialog.mount.tsx). Name der Chips: sichtbarer Text
+// plus „… entfernen“ nur für Screenreader (WCAG 2.5.3 Label in Name).
 import { ShieldBan, SlidersHorizontal } from "@lucide/astro";
 import Icon from "@/components/icons/icon.astro";
 import { INGREDIENT_ICONS } from "@/components/icons/sprite-icons";
@@ -24,25 +25,22 @@ const CHIP =
   class="right-scroll-bar-position pointer-events-none fixed end-0 bottom-0 z-40 flex flex-col items-end gap-2 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
 >
   <button
-    aria-label={fab.removeMensen}
     class={`${CHIP} pointer-events-auto bg-card/90 text-foreground`}
     data-chip="mensen"
     type="button"
-  ><span data-chip-label></span><Icon class="size-3.5 opacity-60" name="x" /></button>
+  ><span data-chip-label></span><span class="sr-only">{` ${fab.removeMensen}`}</span><Icon class="size-3.5 opacity-60" name="x" /></button>
   <button
-    aria-label={fab.removeExcluded}
     class={`${CHIP} pointer-events-auto bg-rose-soft text-rose`}
     data-chip="excluded"
     type="button"
-  ><ShieldBan class="size-3.5" /><span data-chip-label></span><Icon class="size-3.5 opacity-60" name="x" /></button>
+  ><ShieldBan aria-hidden="true" class="size-3.5" /><span data-chip-label></span><span class="sr-only">{` ${fab.removeExcluded}`}</span><Icon class="size-3.5 opacity-60" name="x" /></button>
   {
     (["vegan", "veggie"] as const).map((type) => (
       <button
-        aria-label={fmt(fab.removeDiet, { diet: t.food.diet[type] })}
         class={`${CHIP} pointer-events-auto ib ib-${type}`}
         data-chip={type}
         type="button"
-      ><Icon class="size-3.5" name={INGREDIENT_ICONS[type]} />{fmt(fab.onlyDiet, { diet: t.food.diet[type] })}<Icon class="size-3.5 opacity-60" name="x" /></button>
+      ><Icon class="size-3.5" name={INGREDIENT_ICONS[type]} />{fmt(fab.onlyDiet, { diet: t.food.diet[type] })}<span class="sr-only">{` ${fmt(fab.removeDiet, { diet: t.food.diet[type] })}`}</span><Icon class="size-3.5 opacity-60" name="x" /></button>
     ))
   }
   <button

@@ -22,7 +22,6 @@ export default {
     suggestion: "Speisly is also available in English.",
     switch: "Switch",
     dismiss: "Close",
-    legalOnlyEnglish: "This text is only available in German and English.",
   },
   footer: {
     nav: "Footer",

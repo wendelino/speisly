@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, LOCALES } from "@/i18n/locales";
+import { LOCALES } from "@/i18n/locales";
 import { localizePath } from "@/i18n/path";
 import { addDays, todayBerlin } from "@/lib/dates";
 
@@ -11,11 +11,8 @@ function prewarmPaths(today: string = todayBerlin()): string[] {
     "/",
     ...Array.from({ length: 8 }, (_, i) => `/day/${addDays(today, i)}`),
   ];
-  const locales = [
-    DEFAULT_LOCALE,
-    ...LOCALES.filter((locale) => locale !== DEFAULT_LOCALE),
-  ];
-  return locales.flatMap((locale) =>
+  // LOCALES beginnt mit Deutsch (i18n/locale-codes.mjs)
+  return LOCALES.flatMap((locale) =>
     paths.map((path) => localizePath(path, locale))
   );
 }

@@ -474,3 +474,33 @@ describe("safeNext", () => {
     expect(safeNext(null)).toBe("/admin");
   });
 });
+
+describe("admin login with the provider down", () => {
+  test("callback answers 502 when discovery fails", async () => {
+    // Login gestartet, dann Neustart des Servers und Provider weg
+    const { url, start } = await setup({ claims: admin }).login();
+    const errors: string[] = [];
+    const down = createAdminAuth({
+      settings: {
+        issuer: ISSUER,
+        clientId: CLIENT_ID,
+        clientSecret: "geheim",
+        adminGroup: "speisly-admin",
+      },
+      secret: "test-secret",
+      fetch: (async () => new Response(null, { status: 503 })) as never,
+      jwks,
+      onError: (message) => errors.push(message),
+    });
+    const result = await down.finishLogin({
+      params: new URLSearchParams({
+        code: "code-123",
+        state: url.searchParams.get("state") ?? "",
+      }),
+      flowCookie: start.flowCookie,
+      redirectUri: REDIRECT,
+    });
+    expect(result).toMatchObject({ ok: false, status: 502 });
+    expect(errors).toEqual(["Admin login failed"]);
+  });
+});

@@ -3,8 +3,12 @@
 // fremdem Schlüssel (Tippfehler, KI, Admin) lassen sich trennen.
 import { actions } from "astro:actions";
 import Button from "@/components/ui/button.astro";
-import { formatDateTime } from "@/lib/admin-format";
-import { formatDecimalDe } from "@/lib/format";
+import {
+  ADMIN_TD,
+  ADMIN_TH,
+  formatDateTime,
+  formatDecimalDe,
+} from "@/lib/admin-format";
 import type { AdminDishText } from "@/server/queries/admin-dishes";
 import DishSourceBadge from "./dish-source-badge.astro";
 
@@ -15,8 +19,6 @@ type Props = {
   empty?: string;
 };
 const { entries, showMeal = true, empty = "Keine Zuordnungen." } = Astro.props;
-const TH = "px-3 py-2 text-left font-semibold";
-const TD = "px-3 py-2 align-top";
 const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
 const scopeLabel = (scope: string) =>
   scope.startsWith("text:") ? `Sammelname „${scope.slice(5)}“` : scope;
@@ -30,13 +32,13 @@ const scopeLabel = (scope: string) =>
       <table class="w-full min-w-[46rem] text-sm">
         <thead class="bg-muted/60 text-muted-foreground">
           <tr>
-            <th class={TH}>Zeit</th>
-            {showMeal && <th class={TH}>Gericht</th>}
-            <th class={TH}>Text</th>
-            <th class={TH}>Quelle</th>
-            <th class={TH}>Übernommen von</th>
-            <th class={TH}>Schlüssel</th>
-            <th class={TH}>
+            <th class={ADMIN_TH}>Zeit</th>
+            {showMeal && <th class={ADMIN_TH}>Gericht</th>}
+            <th class={ADMIN_TH}>Text</th>
+            <th class={ADMIN_TH}>Quelle</th>
+            <th class={ADMIN_TH}>Übernommen von</th>
+            <th class={ADMIN_TH}>Schlüssel</th>
+            <th class={ADMIN_TH}>
               <span class="sr-only">Aktion</span>
             </th>
           </tr>
@@ -44,7 +46,7 @@ const scopeLabel = (scope: string) =>
         <tbody class="divide-y divide-border/70">
           {entries.map((entry) => (
             <tr>
-              <td class={`${TD} whitespace-nowrap`}>
+              <td class={`${ADMIN_TD} whitespace-nowrap`}>
                 {formatDateTime(entry.createdAt)}
                 {entry.syncRunId && (
                   <a class={`${LINK} ml-1.5 font-normal text-xs`} href={`/admin/sync/${entry.syncRunId}`}>
@@ -53,7 +55,7 @@ const scopeLabel = (scope: string) =>
                 )}
               </td>
               {showMeal && (
-                <td class={TD}>
+                <td class={ADMIN_TD}>
                   {entry.mealId ? (
                     <a class={LINK} href={`/admin/meal/${entry.mealId}`}>
                       {entry.mealName}
@@ -63,8 +65,8 @@ const scopeLabel = (scope: string) =>
                   )}
                 </td>
               )}
-              <td class={`${TD} break-words`}>{entry.label || <span class="text-muted-foreground">(leer)</span>}</td>
-              <td class={TD}>
+              <td class={`${ADMIN_TD} break-words`}>{entry.label || <span class="text-muted-foreground">(leer)</span>}</td>
+              <td class={ADMIN_TD}>
                 <span class="inline-flex flex-wrap items-center gap-1.5">
                   <DishSourceBadge source={entry.source} />
                   {entry.similarity !== null && (
@@ -74,15 +76,15 @@ const scopeLabel = (scope: string) =>
                   )}
                 </span>
               </td>
-              <td class={`${TD} break-words`}>
+              <td class={`${ADMIN_TD} break-words`}>
                 {entry.merged ? entry.matched ?? "–" : <span class="text-muted-foreground">eigener</span>}
               </td>
-              <td class={TD}>
+              <td class={ADMIN_TD}>
                 <code class="text-muted-foreground text-xs" title={entry.dishKey}>
                   {entry.dishKey.slice(0, 8)}
                 </code>
               </td>
-              <td class={`${TD} text-right`}>
+              <td class={`${ADMIN_TD} text-right`}>
                 {entry.merged && (
                   <form action={actions.admin.splitDishText} method="POST">
                     <input name="scope" type="hidden" value={entry.scope}>

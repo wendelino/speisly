@@ -104,12 +104,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
           note: "  beleidigend  ",
           locale: "uk",
         })
-      ).toEqual({
-        ok: true,
-        mealId: serving.meal_id,
-        dishKey: serving.dish_key,
-        hidden: true,
-      });
+      ).toBe(true);
       expect(await status()).toEqual({ status: "pending", at: null });
       expect(invalidated.at(-1)).toEqual([`comments:${serving.dish_key}`]);
       expect(notified).toHaveLength(1);
@@ -142,19 +137,16 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(await open()).toBe(0);
 
       // abgelehnt: nicht öffentlich, Meldung wird nicht mehr gespeichert
-      expect(
-        await reportComment(cache, { ratingId, reason: "spam" })
-      ).toMatchObject({ ok: true });
+      expect(await reportComment(cache, { ratingId, reason: "spam" })).toBe(
+        true
+      );
       expect(await open()).toBe(0);
       expect(
         await reportComment(cache, {
           ratingId: "gibt-es-nicht",
           reason: "spam",
         })
-      ).toEqual({
-        ok: false,
-        reason: "not-found",
-      });
+      ).toBe(false);
     });
   }
 );

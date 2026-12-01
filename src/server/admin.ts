@@ -15,6 +15,7 @@ import {
   SESSION_COOKIE,
   type SessionCookies,
 } from "./admin-auth";
+import { logError } from "./log";
 
 /** `null`: kein OIDC-Client konfiguriert, /admin ist abgeschaltet */
 export const adminAuth: AdminAuth | null =
@@ -27,6 +28,8 @@ export const adminAuth: AdminAuth | null =
           adminGroup: ADMIN_GROUP,
         },
         secret: JWT_SECRET,
+        onError: (message, error) =>
+          logError({ message, ctx: { error }, source: "admin" }),
       })
     : null;
 

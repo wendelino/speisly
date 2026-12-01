@@ -7,7 +7,7 @@ import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import Card from "@/components/ui/card.astro";
 import { LOCALE_INFO } from "@/i18n/locales";
-import { formatDateTime } from "@/lib/admin-format";
+import { ADMIN_TD, ADMIN_TH, formatDateTime } from "@/lib/admin-format";
 import type { AdminTranslatedText } from "@/server/translations/admin";
 import { TARGET_LOCALES } from "@/server/translations/text";
 
@@ -23,8 +23,6 @@ const message = !result
       ? `Neu übersetzt mit Fehler: ${result.data.error} (${result.data.rows} Übersetzung(en) gespeichert)`
       : `Neu übersetzt: ${result.data.rows} Übersetzung(en), ${result.data.changedDates.length} Tag(e) neu gerendert.`;
 const failed = Boolean(result?.error || result?.data?.error);
-const TH = "px-3 py-2 text-left font-semibold";
-const TD = "px-3 py-2 align-top";
 ---
 
 {
@@ -71,9 +69,9 @@ const TD = "px-3 py-2 align-top";
               <table class="w-full min-w-[36rem] text-sm">
                 <thead class="bg-muted/60 text-muted-foreground">
                   <tr>
-                    <th class={TH}>Sprache</th>
-                    <th class={TH}>Übersetzung</th>
-                    <th class={TH}>Modell, Zeit</th>
+                    <th class={ADMIN_TH}>Sprache</th>
+                    <th class={ADMIN_TH}>Übersetzung</th>
+                    <th class={ADMIN_TH}>Modell, Zeit</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border/70">
@@ -81,8 +79,8 @@ const TD = "px-3 py-2 align-top";
                     const row = text.translations[i];
                     return (
                       <tr>
-                        <td class={`${TD} whitespace-nowrap`}>{LOCALE_INFO[locale].name}</td>
-                        <td class={TD} dir="auto" lang={LOCALE_INFO[locale].tag}>
+                        <td class={`${ADMIN_TD} whitespace-nowrap`}>{LOCALE_INFO[locale].name}</td>
+                        <td class={ADMIN_TD} dir="auto" lang={LOCALE_INFO[locale].tag}>
                           {row ? (
                             <>
                               {row.name}
@@ -92,7 +90,7 @@ const TD = "px-3 py-2 align-top";
                             <span class="text-rose" lang="de">fehlt (zeigt Deutsch)</span>
                           )}
                         </td>
-                        <td class={`${TD} whitespace-nowrap text-muted-foreground text-xs`}>
+                        <td class={`${ADMIN_TD} whitespace-nowrap text-muted-foreground text-xs`}>
                           {row && `${row.model} · ${formatDateTime(row.createdAt)}`}
                         </td>
                       </tr>

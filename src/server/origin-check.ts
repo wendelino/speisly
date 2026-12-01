@@ -8,8 +8,9 @@
  *
  * Hier gilt eine Anfrage als same-origin, wenn der Browser es per
  * `Sec-Fetch-Site` sagt (nicht fälschbar, alle aktuellen Browser) oder der
- * `Origin` zu einer der erlaubten Adressen passt (Request, `SITE_URL`). Wie bei Astro werden nur Formular-Content-Types und Anfragen
- * ohne Content-Type geprüft; JSON verlangt ohnehin einen CORS-Preflight.
+ * `Origin` zu einer der erlaubten Adressen passt (Request, `SITE_URL`). Wie
+ * bei Astro werden nur Formular-Content-Types und Anfragen ohne Content-Type
+ * geprüft; JSON verlangt ohnehin einen CORS-Preflight.
  */
 
 const FORM_CONTENT_TYPES = [

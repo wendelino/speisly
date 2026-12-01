@@ -75,9 +75,9 @@ Astro.cache.set(staticPolicy());
     currentSubscription,
     disablePush,
     enablePush,
-    pushSupport,
     syncPush,
   } from "@/lib/push-client";
+  import { pushSupport } from "@/lib/push-shared";
   import { formatDay, formatRelativeDay } from "@/lib/format";
 
   const { t, href, locale } = clientI18n();

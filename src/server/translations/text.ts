@@ -23,19 +23,13 @@ export const TARGET_LOCALES: readonly Locale[] = LOCALES.filter(
   (locale) => locale !== "de"
 );
 
-/** sha256 von `${kind}\n${name}\n${subtitle}` (hex, 64 Zeichen) */
-export function translationHash(
-  kind: TranslationKind,
-  name: string,
-  subtitle = ""
-): string {
-  return createHash("sha256")
-    .update(`${kind}\n${name}\n${subtitle}`)
-    .digest("hex");
-}
-
-export const hashOf = (text: SourceText) =>
-  translationHash(text.kind, text.name, text.subtitle);
+/**
+ * Schlüssel einer Übersetzung (`source_hash`): sha256 von
+ * `${kind}\n${name}\n${subtitle}` (hex, 64 Zeichen). Nie ändern, sonst
+ * gelten alle gespeicherten Übersetzungen als fehlend.
+ */
+export const hashOf = ({ kind, name, subtitle }: SourceText): string =>
+  createHash("sha256").update(`${kind}\n${name}\n${subtitle}`).digest("hex");
 
 export const dishSource = (name: string, subtitle: string): SourceText => ({
   kind: "dish",

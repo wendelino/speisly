@@ -2,14 +2,11 @@ import { atom } from "nanostores";
 import { writeCookie } from "@/lib/cookies";
 import { type ExclusionCode, normalizeExclusionCodes } from "@/lib/exclusions";
 
+/** Ernährungsform im Filter-Dialog: alles, vegetarisch oder vegan */
+export type Diet = "all" | "veggie" | "vegan";
+
 /** Sortierung der Gerichte je Mensa (CSS `order`, meal.css) */
 export type SortMode = "default" | "price-asc" | "price-desc" | "rating";
-export const SORT_MODES: readonly SortMode[] = [
-  "default",
-  "price-asc",
-  "price-desc",
-  "rating",
-];
 
 export type FilterState = {
   selectedMensen: string[];
@@ -23,9 +20,12 @@ export type FilterState = {
   sort: SortMode;
 };
 
-type FilterRuntime = {
+/** `window.speislyFilters` (lib/filters/boot.ts, Typ in lib/types.d.ts) */
+export type FilterRuntime = {
   initial: FilterState;
   apply: (state: FilterState) => void;
+  /** Hinweise „N Gerichte ausgeblendet“ neu zählen */
+  refresh: () => void;
   cookies: {
     mensen: string;
     veggie: string;
@@ -45,9 +45,7 @@ const EMPTY_FILTERS: FilterState = {
 
 /** Vom Inline-Script in layouts/plan-layout.astro bereitgestellt (nur im Browser) */
 function runtime(): FilterRuntime | undefined {
-  return typeof window === "undefined"
-    ? undefined
-    : (window as Window & { speislyFilters?: FilterRuntime }).speislyFilters;
+  return typeof window === "undefined" ? undefined : window.speislyFilters;
 }
 
 /**
@@ -83,6 +81,9 @@ export const setSelectedMensen = (selectedMensen: string[]) =>
   update({ selectedMensen });
 export const setShowVeggie = (showVeggie: boolean) => update({ showVeggie });
 export const setShowVegan = (showVegan: boolean) => update({ showVegan });
+/** Beide Schalter in einem Schritt (ein Update, keine Zwischenstufe) */
+export const setDiet = (diet: Diet) =>
+  update({ showVeggie: diet === "veggie", showVegan: diet === "vegan" });
 export const setExcluded = (excluded: ExclusionCode[]) =>
   update({ excluded: normalizeExclusionCodes(excluded) });
 export const setSort = (sort: SortMode) => update({ sort });

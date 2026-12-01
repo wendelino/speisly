@@ -1,6 +1,6 @@
 import { AI_TRANSLATE_MODEL } from "astro:env/server";
 import type { AiConfig } from "../ai-chat";
-import { aiConfig } from "../pipeline/dish/ai";
+import { aiConfig } from "../ai-config";
 import { createTranslate, type Translate } from "./ai";
 
 /**

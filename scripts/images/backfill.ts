@@ -1,9 +1,11 @@
 /**
- * Erzeugt Bildvarianten für alle Gerichtsbilder in der DB (einmalig beim
- * Umstieg bzw. nach Verlust des Volumes). Laufende Syncs erzeugen nur die
- * Varianten für heute…+7 Tage.
+ * Erzeugt Bildvarianten für alle Gerichtsbilder in der DB, z. B. für ein neues
+ * oder verlorenes Volume. Laufende Syncs erzeugen nur die Varianten für
+ * heute…+7 Tage.
  *
- *   DATABASE_URL=… IMAGE_SOURCE_URL=… IMAGE_DIR=/data/img bun scripts/images/backfill.ts [--since 2026-01-01]
+ *   DATABASE_URL=… IMAGE_DIR=/data/img bun scripts/images/backfill.ts [--since 2026-01-01]
+ *
+ * Bildquelle: `IMAGE_SOURCE_URL`, sonst der Default aus env-schema.mjs.
  *
  * Bereits vorhandene Varianten werden übersprungen, das Skript kann also
  * jederzeit erneut laufen. Danach den Server neu starten (oder warten, bis die
@@ -11,17 +13,14 @@
  */
 import { parseArgs } from "node:util";
 import { Pool } from "pg";
+import { DEFAULT_IMAGE_SOURCE_URL } from "../../env-schema.mjs";
 import { createImageStore } from "../../src/server/images/store";
 
 const { values: args } = parseArgs({
   options: { since: { type: "string" } },
 });
 
-const source = process.env.IMAGE_SOURCE_URL;
-if (!source) {
-  console.error("[backfill] IMAGE_SOURCE_URL fehlt");
-  process.exit(1);
-}
+const source = process.env.IMAGE_SOURCE_URL || DEFAULT_IMAGE_SOURCE_URL;
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
 const store = createImageStore({

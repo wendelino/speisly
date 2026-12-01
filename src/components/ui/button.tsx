@@ -11,7 +11,6 @@ function Button({
   return (
     <button
       className={cn(buttonVariants({ variant, size, className }))}
-      data-slot="button"
       type="button"
       {...props}
     />

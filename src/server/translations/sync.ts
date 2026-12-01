@@ -1,7 +1,7 @@
 import { toIsoDay } from "@/lib/dates";
 import { logError } from "../log";
 import { getExistingMensaMeals } from "../pipeline/db";
-import type { DateInput } from "../pipeline/types";
+import type { DateRange } from "../pipeline/types";
 import type { Translate } from "./ai";
 import { translate as defaultTranslate } from "./index";
 import { type RunDeps, translateMissing } from "./run";
@@ -27,7 +27,7 @@ type Deps = Pick<RunDeps, "existing" | "save"> & {
 };
 
 export async function translateServings(
-  date: DateInput,
+  range: DateRange,
   {
     translate = defaultTranslate,
     load = getExistingMensaMeals,
@@ -43,7 +43,7 @@ export async function translateServings(
     return changed;
   }
   try {
-    const servings = await load({ date });
+    const servings = await load(range);
     const result = await translateMissing(
       servings.flatMap(servingSources),
       { translate, existing, save },
@@ -95,7 +95,7 @@ export async function translateServings(
   } catch (error) {
     logError({
       message: "Dish translation stage failed",
-      ctx: { date, error },
+      ctx: { range, error },
       source: "sync",
       level: "warn",
       notify: false,

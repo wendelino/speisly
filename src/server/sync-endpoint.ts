@@ -6,6 +6,7 @@ import { tagsForSync } from "./cache-policy";
 import { TAG } from "./cache-tags";
 import { logError } from "./log";
 import type { SyncResult, SyncStats } from "./pipeline";
+import type { DateRange } from "./pipeline/types";
 import {
   collectRunErrors,
   currentSyncRun,
@@ -26,22 +27,20 @@ const SYNC_SCOPES = [
   "warm",
 ] as const satisfies readonly SyncScope[];
 
-type Range = { from: string; to: string };
-
 type Deps = {
   token: string | undefined;
   handleSync: (
-    date: string | Range,
+    range: DateRange,
     options?: { allowMassRemoval?: boolean }
   ) => Promise<SyncResult & { stats: SyncStats }>;
   /** Bildvarianten für den Zeitraum erzeugen (src/server/images) */
   syncImages: (
-    range: Range
+    range: DateRange
   ) => Promise<SyncResult & { created: number; failed: number }>;
   prewarm: (baseUrl: string) => Promise<unknown>;
   /** Protokoll der Läufe (src/server/sync-runs.ts) */
   runs: {
-    start: (scope: SyncScope, range: Range | null) => Promise<string>;
+    start: (scope: SyncScope, range: DateRange | null) => Promise<string>;
     finish: (
       id: string,
       result: { status: SyncStatus; counts: SyncCounts; error?: string | null }
@@ -109,7 +108,7 @@ async function execute(
     cache,
   }: {
     scope: SyncScope;
-    range: Range | null;
+    range: DateRange | null;
     force: boolean;
     cache: APIContext["cache"];
   }
@@ -124,10 +123,9 @@ async function execute(
   };
   if (range) {
     try {
-      const { stats, ...result } = await deps.handleSync(
-        range.from === range.to ? range.from : range,
-        { allowMassRemoval: force }
-      );
+      const { stats, ...result } = await deps.handleSync(range, {
+        allowMassRemoval: force,
+      });
       outcome.result = result;
       outcome.counts = { ...outcome.counts, ...stats };
       if (stats.massRemoval) {

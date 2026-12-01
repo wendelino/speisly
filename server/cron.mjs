@@ -37,7 +37,7 @@ export async function triggerSync({
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
-        // ohne Content-Type blockt Astros CSRF-Schutz (checkOrigin) den POST
+        // ohne Content-Type blockt der CSRF-Schutz (src/server/origin-check.ts) den POST
         "Content-Type": "application/json",
       },
       signal: AbortSignal.timeout(10 * 60 * 1000),

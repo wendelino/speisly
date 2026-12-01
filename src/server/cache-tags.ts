@@ -1,6 +1,10 @@
 /**
- * Cache-Tags für den Route Cache (siehe docs/astro-migration-plan.md §2.3).
- * Zentral definiert, damit Seiten, Islands und Invalidierung dieselben Namen nutzen.
+ * Cache-Tags für den Route Cache. Zentral definiert, damit Seiten, Islands
+ * und Invalidierung dieselben Namen nutzen. Schema: `<bereich>` für Seiten
+ * ohne ID, sonst `<bereich>:<id>` (Tag, Gericht oder Gerichtsschlüssel).
+ * Seiten und Islands setzen sie über ihre Cache-Policy (./cache-policy.ts);
+ * Sync, Actions und Moderation invalidieren gezielt (`tagsForSync`,
+ * `invalidateTags` in ./cache.ts).
  */
 export const TAG = {
   /** Alles, was vom aktuellen Speiseplan abhängt */

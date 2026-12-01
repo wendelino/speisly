@@ -21,8 +21,6 @@ export default {
     suggestion: "Speisly gibt es auch auf Deutsch.",
     switch: "Wechseln",
     dismiss: "Schließen",
-    /** Rechtstexte in Sprachen ohne eigene Fassung */
-    legalOnlyEnglish: "Dieser Text ist nur auf Deutsch und Englisch verfügbar.",
   },
   footer: {
     nav: "Fußzeile",

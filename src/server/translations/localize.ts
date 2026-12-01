@@ -1,6 +1,6 @@
 import type { Locale } from "@/i18n/locales";
 import { loadAllTranslations, loadTranslations } from "./store";
-import { translationHash } from "./text";
+import { dishSource, extraSource, hashOf } from "./text";
 
 /**
  * Gerichtstexte in der Sprache der Seite: nach der eigentlichen Abfrage
@@ -17,7 +17,7 @@ export type Localized = {
 };
 
 export const dishHash = (item: { name: string; subtitle: string }) =>
-  translationHash("dish", item.name, item.subtitle);
+  hashOf(dishSource(item.name, item.subtitle));
 
 /** Name und Untertitel übersetzen; auf Deutsch unverändert */
 export async function localizeTexts<
@@ -55,7 +55,7 @@ export async function localizeExtras(
   if (locale === "de" || extras.length === 0) {
     return extras.map((text) => ({ text }));
   }
-  const hash = (extra: string) => translationHash("extra", extra);
+  const hash = (extra: string) => hashOf(extraSource(extra));
   const translations = await loadTranslations(extras.map(hash), locale);
   return extras.map((extra) => {
     const translated = translations.get(hash(extra));

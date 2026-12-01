@@ -3,7 +3,14 @@
  * zwei Schreibweisen an (je ein Schlüssel, wie vor dish_text) und räumt danach
  * auf.
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setDefaultTimeout,
+  test,
+} from "bun:test";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
   dishKeyAlias,
@@ -26,6 +33,9 @@ import {
 } from "./curate";
 import { newDishKey } from "./key";
 import { dishTextOf } from "./text";
+
+// mehrere Queries je Test; gegen eine entfernte DB reichen die 5 s von bun nicht
+setDefaultTimeout(60_000);
 
 const hasDb = Boolean(process.env.DATABASE_URL);
 const MEAL = "curate-test-meal";

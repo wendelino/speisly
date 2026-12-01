@@ -3,17 +3,15 @@
  * `YYYY-MM-DD`, siehe lib/dates.ts) über `Intl.DateTimeFormat`, Zahlen und
  * Preise über `Intl.NumberFormat` (i18n/format.ts).
  */
-import { format } from "date-fns";
-import { de } from "date-fns/locale";
-import { formatDecimal, formatEuro } from "@/i18n/format";
 import { LOCALE_INFO, type Locale } from "@/i18n/locales";
 import { diffDays, toUtcDate } from "./dates";
 
+// Einziger Importweg für Zahlen und Preise außerhalb von src/i18n
 // biome-ignore lint/performance/noBarrelFile: Zahlenformate neben den Datumsformaten
 export { formatDecimal, formatEuro } from "@/i18n/format";
 
 /** Benannte Datumsformate (Beispiele auf Deutsch) */
-export const DAY_FORMATS = {
+const DAY_FORMATS = {
   /** „Mittwoch, 7. Oktober 2026“ */
   long: { weekday: "long", day: "numeric", month: "long", year: "numeric" },
   /** „Mittwoch, 7. Oktober“ */
@@ -135,13 +133,3 @@ export function isoDayToLocalDate(isoDay: string): Date {
   const [y, m, d] = isoDay.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
-
-/** Nur Admin und Server-Meldungen (Deutsch): date-fns-Muster, z. B. "d.M.yy" */
-export function formatDayDe(isoDay: string, pattern: string): string {
-  return format(isoDayToLocalDate(isoDay), pattern, { locale: de });
-}
-
-/** Nur Admin und Server-Meldungen (Deutsch) */
-export const formatDecimalDe = (value: number, digits = 1) =>
-  formatDecimal(value, "de", digits);
-export const formatEuroDe = (cents: number) => formatEuro(cents, "de");

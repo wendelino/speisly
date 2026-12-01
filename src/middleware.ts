@@ -48,7 +48,13 @@ const locale = defineMiddleware((context, next) => {
 const dayRoute = defineMiddleware((context, next) => {
   const match = DAY_ROUTE.exec(splitLocale(context.url.pathname).path);
   if (match) {
-    const param = decodeURIComponent(match[1]);
+    let param: string;
+    try {
+      param = decodeURIComponent(match[1]);
+    } catch {
+      // kaputte Prozent-Kodierung (`/day/%zz`)
+      return new Response(null, { status: 404 });
+    }
     if (param === "heute") {
       return context.redirect(context.locals.i18n.href("/"), 301);
     }

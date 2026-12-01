@@ -18,8 +18,8 @@ const classes = cn(buttonVariants({ variant, size }), className);
 
 {
   href ? (
-    <a class={classes} data-slot="button" href={href} {...rest}><slot /></a>
+    <a class={classes} href={href} {...rest}><slot /></a>
   ) : (
-    <button class={classes} data-slot="button" type={type} {...rest}><slot /></button>
+    <button class={classes} type={type} {...rest}><slot /></button>
   )
 }

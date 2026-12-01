@@ -20,9 +20,9 @@ import { type DishText, dishTextId } from "./text";
  */
 
 /** Ab dieser Ähnlichkeit fragt der Sync die KI (darunter: neues Gericht) */
-export const AI_MIN_SIMILARITY = 0.75;
+const AI_MIN_SIMILARITY = 0.75;
 /** So viele bekannte Texte bekommt die KI je Fall höchstens zur Auswahl */
-export const AI_MAX_CANDIDATES = 3;
+const AI_MAX_CANDIDATES = 3;
 
 /** Text mit Schlüssel, aus `dish_text` oder in diesem Lauf entschieden */
 export type KnownText = DishText & { dishKey: string };

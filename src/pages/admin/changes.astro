@@ -4,8 +4,7 @@
 import ChangeTable from "@/components/admin/change-table.astro";
 import FilterLinks from "@/components/admin/filter-links.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
-import { FIELD_LABEL } from "@/lib/admin-format";
-import { formatDayDe } from "@/lib/format";
+import { FIELD_LABEL, formatAdminDay } from "@/lib/admin-format";
 import {
   listMealChanges,
   listServingRemovals,
@@ -32,7 +31,7 @@ const rows = [
     mealId: r.mealId,
     mealName: r.mealName,
     field: "removed" as const,
-    prev: `${formatDayDe(r.date, "EEE, dd.MM.yy")} · ${r.mensaName ?? "Mensa unbekannt"}`,
+    prev: `${formatAdminDay(r.date)} · ${r.mensaName ?? "Mensa unbekannt"}`,
     next: null,
     createdAt: r.createdAt,
   })),

@@ -49,7 +49,7 @@ const LANGUAGE_NAMES: Record<Locale, string> = {
   zh: "Chinesisch (vereinfacht)",
 };
 
-export const SYSTEM_PROMPT = `Du übersetzt Gerichtsnamen einer deutschen Uni-Mensa für einen Speiseplan. Kurz, appetitlich, wie auf einer Speisekarte. Keine Erklärungen.
+const SYSTEM_PROMPT = `Du übersetzt Gerichtsnamen einer deutschen Uni-Mensa für einen Speiseplan. Kurz, appetitlich, wie auf einer Speisekarte. Keine Erklärungen.
 
 Regeln:
 - Jeder Text hat einen Namen und einen Untertitel. Übersetze den Namen nach „name“ und den Untertitel nach „subtitle“, nichts zwischen beiden verschieben. Ein leerer Untertitel bleibt leer. Texte ohne Untertitel sind oft Beilagen.

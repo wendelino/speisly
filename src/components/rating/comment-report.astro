@@ -4,11 +4,11 @@
 // die Detailseite dafür kein zusätzliches JS lädt. Der gemeldete Kommentar
 // ist sofort ausgeblendet (src/server/comment-report.ts), hier verschwindet
 // er auch aus der offenen Seite. Kein Cookie-Consent nötig.
+import { buttonVariants, fieldClass } from "@/components/ui/variants";
 import { REPORT_NOTE_MAX, REPORT_REASON_KEYS } from "@/lib/report-reasons";
+import { cn } from "@/lib/utils";
 
 const r = Astro.locals.i18n.t.rating.report;
-
-const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
 ---
 
 <dialog
@@ -37,7 +37,7 @@ const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm 
     <label class="block space-y-1.5">
       <span class="font-semibold text-sm">{r.note} <span class="font-normal text-muted-foreground">{r.optional}</span></span>
       <textarea
-        class:list={[FIELD, "block min-h-24 w-full resize-y"]}
+        class={cn(fieldClass, "block min-h-24 resize-y py-3")}
         maxlength={REPORT_NOTE_MAX}
         name="note"
         placeholder={r.notePlaceholder}
@@ -45,10 +45,10 @@ const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm 
     </label>
     <p aria-live="polite" class="rounded-xl bg-rose-soft px-3 py-2 text-rose text-sm empty:hidden" data-report-error></p>
     <div class="flex justify-end gap-2">
-      <button class="inline-flex h-10 items-center rounded-full px-4 font-semibold text-sm hover:bg-muted" data-report-cancel type="button">
+      <button class={buttonVariants({ variant: "ghost" })} data-report-cancel type="button">
         {r.cancel}
       </button>
-      <button class="inline-flex h-10 items-center rounded-full bg-primary px-5 font-semibold text-primary-foreground text-sm disabled:opacity-60" type="submit">
+      <button class={buttonVariants()} type="submit">
         {r.submit}
       </button>
     </div>
@@ -58,6 +58,7 @@ const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm 
 <script>
   import { actions } from "astro:actions";
   import { clientI18n } from "@/i18n/client";
+  import { actionMessage } from "@/lib/action-message";
   import { REPORT_REASON_KEYS, type ReportReason } from "@/lib/report-reasons";
 
   const texts = clientI18n().t.rating.report;
@@ -129,14 +130,13 @@ const FIELD = "rounded-2xl border border-border bg-background px-4 py-3 text-sm 
       error.textContent = "";
       try {
         const note = String(data.get("note") ?? "").trim();
-        const { data: result, error: actionError } =
-          await actions.reports.submit({
-            ratingId,
-            reason,
-            note: note || undefined,
-          });
-        if (!result?.success) {
-          throw new Error(result?.message ?? actionError?.message ?? "");
+        const response = await actions.reports.submit({
+          ratingId,
+          reason,
+          note: note || undefined,
+        });
+        if (!response.data?.success) {
+          throw new Error(actionMessage(response, ""));
         }
         const button = opener;
         opener = null;

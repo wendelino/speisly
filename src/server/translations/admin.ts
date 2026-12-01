@@ -16,7 +16,7 @@ import {
 
 /**
  * Übersetzungen im Admin (/admin/meal/[id]): ansehen und neu anstoßen, kein
- * Editieren (docs/roadmap.md, Schritt 4).
+ * Editieren.
  */
 
 export type AdminTranslation = {

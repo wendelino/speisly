@@ -31,7 +31,7 @@ export const buttonVariants = cva(
   }
 );
 
-/** Eingabefelder, gemeinsam für React (ui/input.tsx) und Astro-Formulare */
+/** Eingabefelder, gemeinsam für React (ui/textarea.tsx) und Astro-Formulare */
 export const fieldClass =
   "w-full min-w-0 rounded-2xl border border-input bg-card px-4 text-base shadow-xs outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 focus-visible:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 md:text-sm";
 

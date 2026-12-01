@@ -1,6 +1,7 @@
-import { AI_API_TOKEN, AI_API_URL, AI_MODEL } from "astro:env/server";
 import { type AiConfig, chatCompletion, parseJsonObject } from "../../ai-chat";
+import { aiConfig } from "../../ai-config";
 import { logError } from "../../log";
+import { chunks } from "../../utils";
 import type { OpenCase } from "./match";
 import { dishTextOf } from "./text";
 
@@ -35,7 +36,7 @@ Antworte ausschließlich mit JSON in dieser Form:
  * Anbieter inzwischen ab (Infomaniak: „no longer supported“), `json_schema`
  * können alle OpenAI-kompatiblen APIs.
  */
-export const RESPONSE_FORMAT = {
+const RESPONSE_FORMAT = {
   type: "json_schema",
   json_schema: {
     name: "antworten",
@@ -61,8 +62,6 @@ export const RESPONSE_FORMAT = {
     },
   },
 } as const;
-
-type Config = AiConfig;
 
 /**
  * Nachricht an das Modell: Fälle und Kandidaten nummeriert (die Fall-Nummer
@@ -110,7 +109,7 @@ export function parseAnswers(content: string, cases: OpenCase[]): AiAnswers {
 }
 
 /** Ein Aufruf an das Modell; wirft bei HTTP-Fehler, Timeout oder ohne JSON */
-async function ask(config: Config, cases: OpenCase[]): Promise<AiAnswers> {
+async function ask(config: AiConfig, cases: OpenCase[]): Promise<AiAnswers> {
   const content = await chatCompletion(config, {
     system: SYSTEM_PROMPT,
     user: buildPrompt(cases),
@@ -120,11 +119,10 @@ async function ask(config: Config, cases: OpenCase[]): Promise<AiAnswers> {
   return parseAnswers(content, cases);
 }
 
-export function createAiJudge(config: Config): AiJudge {
+export function createAiJudge(config: AiConfig): AiJudge {
   return async (cases) => {
     const answers: AiAnswers = new Map();
-    for (let i = 0; i < cases.length; i += BATCH_SIZE) {
-      const batch = cases.slice(i, i + BATCH_SIZE);
+    for (const batch of chunks(cases, BATCH_SIZE)) {
       try {
         for (const [id, key] of await ask(config, batch)) {
           answers.set(id, key);
@@ -185,7 +183,7 @@ export type AiTestResult =
  * Probeaufruf mit einem festen Fall: erreichbar, Token gültig, Antwort
  * lesbar? `expected`: das Modell hat den Fall richtig entschieden.
  */
-export async function testAi(config: Config): Promise<AiTestResult> {
+export async function testAi(config: AiConfig): Promise<AiTestResult> {
   const started = performance.now();
   const ms = () => Math.round(performance.now() - started);
   try {
@@ -205,12 +203,6 @@ export async function testAi(config: Config): Promise<AiTestResult> {
     };
   }
 }
-
-/** Zugang aus der Umgebung; null, wenn nicht eingerichtet */
-export const aiConfig: Config | null =
-  AI_API_URL && AI_API_TOKEN
-    ? { url: AI_API_URL, token: AI_API_TOKEN, model: AI_MODEL }
-    : null;
 
 /** KI aus der Umgebung; null, wenn nicht eingerichtet */
 export const aiJudge: AiJudge | null = aiConfig

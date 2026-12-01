@@ -10,7 +10,7 @@ export type InstallHintState = {
   installed: boolean;
 };
 
-export const INSTALL_HINT_KEY = "speisly-install-hint";
+const INSTALL_HINT_KEY = "speisly-install-hint";
 const MAX_SHOWN = 3;
 const PAUSE_MS = 30 * 86_400_000;
 

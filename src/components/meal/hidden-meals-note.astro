@@ -32,8 +32,6 @@ import Note from "@/components/ui/note.astro";
       return;
     }
     group.toggleAttribute("data-show-all");
-    (
-      window as Window & { speislyFilters?: { refresh: () => void } }
-    ).speislyFilters?.refresh();
+    window.speislyFilters?.refresh();
   });
 </script>

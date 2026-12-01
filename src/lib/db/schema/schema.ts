@@ -241,7 +241,7 @@ export const dishTranslation = pgTable(
     kind: varchar("kind", { length: 8 }).notNull(),
     name: varchar("name", { length: 255 }).notNull(),
     subtitle: varchar("subtitle", { length: 255 }).notNull().default(""),
-    /** Modell (AI_MODEL) zum Zeitpunkt der Übersetzung */
+    /** Modell (AI_TRANSLATE_MODEL) zum Zeitpunkt der Übersetzung */
     model: varchar("model", { length: 64 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -308,7 +308,11 @@ export const mealRating = pgTable(
     value_quantity: integer("value_quantity"),
     value_taste: integer("value_taste"),
     comment: text("comment"),
-    /** Kommentare erscheinen erst nach Freigabe im Admin (/admin/comments) */
+    /**
+     * `approved`: öffentlich (unauffällige Kommentare sofort), `pending`:
+     * vom Wortfilter zurückgehalten oder gemeldet, `rejected`: abgelehnt.
+     * NULL ohne Kommentar (src/server/ratings.ts)
+     */
     commentStatus: commentStatus("comment_status"),
     commentModeratedAt: timestamp("comment_moderated_at", {
       withTimezone: true,

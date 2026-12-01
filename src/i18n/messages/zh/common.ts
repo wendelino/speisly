@@ -21,7 +21,6 @@ export default {
     suggestion: "Speisly 也提供简体中文版。",
     switch: "切换",
     dismiss: "关闭",
-    legalOnlyEnglish: "此内容仅提供德语和英语版本。",
   },
   footer: {
     nav: "页脚",

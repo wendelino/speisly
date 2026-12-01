@@ -38,9 +38,7 @@ function selectDishTexts() {
 }
 
 /** Text hat nicht seinen eigenen Schlüssel (wurde einem anderen zugeordnet) */
-export function isMerged(
-  entry: Pick<AdminDishText, "scope" | "text" | "dishKey">
-) {
+function isMerged(entry: Pick<AdminDishText, "scope" | "text" | "dishKey">) {
   return entry.dishKey !== newDishKey(entry);
 }
 
@@ -166,7 +164,7 @@ export async function recentDishTextCounts(days = 7) {
 }
 
 /** Gericht zu einem Scope `meal:<id>` (Sammelnamen: null) */
-export function mealIdOfScope(scope: string): string | null {
+function mealIdOfScope(scope: string): string | null {
   return scope.startsWith("meal:") ? scope.slice("meal:".length) : null;
 }
 

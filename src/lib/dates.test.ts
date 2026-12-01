@@ -4,6 +4,7 @@ import {
   berlinMidnight,
   diffDays,
   isIsoDay,
+  isWeekend,
   parseDayParam,
   secondsUntilBerlinMidnight,
   todayBerlin,
@@ -114,5 +115,15 @@ describe("berlinMidnight / secondsUntilBerlinMidnight", () => {
     expect(secondsUntilBerlinMidnight(new Date("2026-10-06T21:59:59Z"))).toBe(
       1
     );
+  });
+});
+
+describe("isWeekend", () => {
+  test("Saturday and Sunday only, independent of the time zone", () => {
+    // 2026-10-10 ist ein Samstag
+    expect(isWeekend("2026-10-09")).toBe(false);
+    expect(isWeekend("2026-10-10")).toBe(true);
+    expect(isWeekend("2026-10-11")).toBe(true);
+    expect(isWeekend("2026-10-12")).toBe(false);
   });
 });

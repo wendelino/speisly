@@ -1,18 +1,8 @@
 import { saveApiResponse } from "../api-responses";
-import type { DateInput, DateRange } from "./types";
+import { MEAL_SRC_ID_MAPPINGS } from "./types";
 
 /**
- * Normalizes a date input (string or DateRange) into a DateRange object
- */
-export function normalizeDateRange(date: DateInput): DateRange {
-  if (typeof date === "string") {
-    return { from: date, to: date };
-  }
-  return date;
-}
-
-/**
- * Fetches JSON data from a URL. Jede Antwort wird roh gespeichert
+ * Holt JSON von einer URL. Jede Antwort wird roh gespeichert
  * (`api_response`), auch Fehlerstatus und ungültiges JSON.
  */
 export async function fetchJson<T>(url: string): Promise<T> {
@@ -31,46 +21,29 @@ export async function fetchJson<T>(url: string): Promise<T> {
   return JSON.parse(body) as T;
 }
 
-/**
- * Converts a string to a URL-friendly slug
- */
-export function toSlug(name: string, separator = "-"): string {
+/** Name als URL-taugliches Kürzel (Slug der Mensa) */
+export function toSlug(name: string): string {
   return (
     name
       .toLowerCase()
       .trim()
-      // Replace German umlauts and ß with ASCII equivalents
+      // Umlaute und ß ausschreiben
       .replace(/ä/g, "ae")
       .replace(/ö/g, "oe")
       .replace(/ü/g, "ue")
       .replace(/ß/g, "ss")
-      // Replace whitespace with separator
-      .replace(/\s+/g, separator)
-      // Remove all URI-unfriendly characters (reserved, unsafe, and special chars)
+      .replace(/\s+/g, "-")
+      // in URLs reservierte oder unsichere Zeichen entfernen
       .replace(/[:/?#[\]@!$&'()*+,;=<>"{}|\\^~`]/g, "")
-      // Remove multiple consecutive separators
-      .replace(new RegExp(`\\${separator}+`, "g"), separator)
-      // Trim separators from start and end
-      .replace(new RegExp(`^\\${separator}+|\\${separator}+$`, "g"), "")
+      .replace(/-+/g, "-")
+      .replace(/^-+|-+$/g, "")
   );
 }
 
 /**
- * Formats performance time in a human-readable format
+ * Quell-ID eines API-Gerichts; einige IDs werden zusammengelegt
+ * (`MEAL_SRC_ID_MAPPINGS`)
  */
-export function formatPerformanceTime(ms: number): string {
-  if (ms > 1000) {
-    return `${(ms / 1000).toFixed(2)} s`;
-  }
-  return `${ms} ms`;
-}
-
-/**
- * Normalizes a source ID, applying special mappings if needed
- */
-export function normalizeSrcId(
-  foodId: number,
-  mappings: Record<number, string>
-): string {
-  return mappings[foodId] ?? String(foodId);
+export function normalizeSrcId(foodId: number): string {
+  return MEAL_SRC_ID_MAPPINGS[foodId] ?? String(foodId);
 }

@@ -1,9 +1,7 @@
 import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
-import { and, eq } from "drizzle-orm";
 import { isLocale } from "@/i18n/locales";
 import { todayBerlin } from "@/lib/dates";
-import { mensaMeal } from "@/lib/db/schema/schema";
 import { MAX_FAVORITES } from "@/lib/favorites";
 import { FEEDBACK_MESSAGE } from "@/lib/feedback";
 import { REPORT_NOTE_MAX, REPORT_REASON_KEYS } from "@/lib/report-reasons";
@@ -11,6 +9,7 @@ import {
   removeAdminSubscription,
   upsertAdminSubscription,
 } from "@/server/admin-notify";
+import { aiConfig } from "@/server/ai-config";
 import { invalidateTags } from "@/server/cache";
 import { tagsForSync } from "@/server/cache-policy";
 import { TAG } from "@/server/cache-tags";
@@ -18,11 +17,10 @@ import { getOwnCommentState, setCommentLike } from "@/server/comment-likes";
 import { moderateComment, notifyHeldComment } from "@/server/comment-notify";
 import { reportComment } from "@/server/comment-report";
 import { hasConsent } from "@/server/consent";
-import { db } from "@/server/db";
 import { saveFeedback } from "@/server/feedback";
 import { logError } from "@/server/log";
 import { deleteMyData, getMyData } from "@/server/my-data";
-import { aiConfig, testAi } from "@/server/pipeline/dish/ai";
+import { testAi } from "@/server/pipeline/dish/ai";
 import {
   type CurateError,
   type CurateResult,
@@ -42,6 +40,7 @@ import {
 } from "@/server/rate-limit";
 import {
   deleteUserRating,
+  findRatableServing,
   getUserRating,
   upsertRating,
 } from "@/server/ratings";
@@ -121,8 +120,25 @@ const flag = z.enum(["true", "false"]).transform((value) => value === "true");
 const errorsOf = (context: { locals: App.Locals }) =>
   context.locals.i18n.t.errors;
 
+/** Für Actions, die Daten liefern (statt `{ success, message }`) */
+function tooManyRequests(context: { locals: App.Locals }): never {
+  throw new ActionError({
+    code: "TOO_MANY_REQUESTS",
+    message: errorsOf(context).rateLimit,
+  });
+}
+
 const id = z.string().min(1).max(64);
 const stars = z.number().int().min(1).max(5);
+
+/** Push-Abo aus `PushSubscription.toJSON()`, nur an bekannte Push-Dienste */
+const pushSubscriptionInput = {
+  endpoint: z.url().max(1000).refine(isPushEndpoint, "Unbekannter Push-Dienst"),
+  keys: z.object({
+    p256dh: z.string().min(1).max(255),
+    auth: z.string().min(1).max(255),
+  }),
+};
 
 type RatingResult = { success: boolean; message: string; updatedAt?: Date };
 
@@ -206,24 +222,10 @@ export const server = {
           if (!(await withinUserLimit("rating", context))) {
             return { success: false, message: errors.rateLimit };
           }
-          // Die Ausgabe muss zum Gericht gehören; ihr Text und Schlüssel
-          // kommen aus der DB, nie vom Client
-          const [serving] = await db
-            .select({
-              mensaId: mensaMeal.mensaId,
-              date: mensaMeal.date,
-              name: mensaMeal.name,
-              subtitle: mensaMeal.subtitle,
-              dishKey: mensaMeal.dishKey,
-            })
-            .from(mensaMeal)
-            .where(
-              and(
-                eq(mensaMeal.id, input.mensaMealId),
-                eq(mensaMeal.mealId, input.mealId)
-              )
-            )
-            .limit(1);
+          const serving = await findRatableServing(
+            input.mealId,
+            input.mensaMealId
+          );
           if (!serving) {
             return { success: false, message: errors.rating.saveFailed };
           }
@@ -231,10 +233,13 @@ export const server = {
           // Neue oder geänderte Kommentare zusätzlich knapper (der Dialog
           // schickt den bisherigen Text bei jeder Änderung mit)
           const comment = input.comment?.trim();
+          const previous =
+            input.comment === undefined
+              ? undefined
+              : await getUserRating(userId, serving.dishKey);
           if (
             comment &&
-            comment !==
-              (await getUserRating(userId, serving.dishKey))?.comment &&
+            comment !== previous?.comment &&
             !(await withinUserLimit("comment", context, userId))
           ) {
             return { success: false, message: errors.rateLimit };
@@ -243,14 +248,13 @@ export const server = {
             userId,
             input,
             serving,
-            context.locals.i18n.locale
+            { locale: context.locals.i18n.locale, previous }
           );
           // Wortfilter hat angeschlagen: zur Prüfung melden (sonst ist der
           // Kommentar schon öffentlich und steht nur im Admin als ungeprüft)
           if (heldComment) {
             notifyHeldComment({
               ratingId,
-              mealId: input.mealId,
               stars: input.value,
               ...heldComment,
             });
@@ -390,11 +394,11 @@ export const server = {
           return { success: false, message: errors.rateLimit };
         }
         try {
-          const result = await reportComment(context.cache, {
+          const found = await reportComment(context.cache, {
             ...input,
             locale: context.locals.i18n.locale,
           });
-          return result.ok
+          return found
             ? { success: true }
             : { success: false, message: errors.comment.notFound };
         } catch (error) {
@@ -419,10 +423,7 @@ export const server = {
       input: z.object({ keys: z.array(id).max(MAX_FAVORITES) }),
       handler: async ({ keys }, context) => {
         if (!(await withinUserLimit("read", context))) {
-          throw new ActionError({
-            code: "TOO_MANY_REQUESTS",
-            message: errorsOf(context).rateLimit,
-          });
+          tooManyRequests(context);
         }
         return await getFavoriteMeals(
           [...new Set(keys)],
@@ -439,10 +440,7 @@ export const server = {
       input: z.object({ ids: z.array(id).max(MAX_FAVORITES) }),
       handler: async ({ ids }, context) => {
         if (!(await withinUserLimit("read", context))) {
-          throw new ActionError({
-            code: "TOO_MANY_REQUESTS",
-            message: errorsOf(context).rateLimit,
-          });
+          tooManyRequests(context);
         }
         return Object.fromEntries(await legacyFavoriteKeys([...new Set(ids)]));
       },
@@ -451,14 +449,7 @@ export const server = {
   push: {
     subscribe: defineAction({
       input: z.object({
-        endpoint: z
-          .url()
-          .max(1000)
-          .refine(isPushEndpoint, "Unbekannter Push-Dienst"),
-        keys: z.object({
-          p256dh: z.string().min(1).max(255),
-          auth: z.string().min(1).max(255),
-        }),
+        ...pushSubscriptionInput,
         favorites: z.array(id).max(MAX_FAVORITES),
         mensaIds: z.array(id).max(50),
         /** Sprache der Seite (Texte der Benachrichtigungen) */
@@ -504,10 +495,7 @@ export const server = {
       handler: async (_input, context) => {
         const userId = await getUserId(context);
         if (!(await withinUserLimit("read", context, userId))) {
-          throw new ActionError({
-            code: "TOO_MANY_REQUESTS",
-            message: errorsOf(context).rateLimit,
-          });
+          tooManyRequests(context);
         }
         return userId ? await getMyData(userId) : null;
       },
@@ -637,16 +625,7 @@ export const server = {
     }),
     /** Push-Meldungen (Fehler, neue Kommentare) auf diesem Gerät */
     pushSubscribe: defineAction({
-      input: z.object({
-        endpoint: z
-          .url()
-          .max(1000)
-          .refine(isPushEndpoint, "Unbekannter Push-Dienst"),
-        keys: z.object({
-          p256dh: z.string().min(1).max(255),
-          auth: z.string().min(1).max(255),
-        }),
-      }),
+      input: z.object(pushSubscriptionInput),
       handler: async (input, context) => {
         const admin = requireAdmin(context.locals);
         await upsertAdminSubscription(input, admin.sub);

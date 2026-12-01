@@ -8,6 +8,7 @@ import {
   user,
 } from "@/lib/db/schema/schema";
 import { TAG } from "./cache-tags";
+import { likeCount } from "./comment-likes";
 import { db } from "./db";
 
 /**
@@ -81,7 +82,7 @@ export async function getMyData(userId: string): Promise<MyData | null> {
         comment: mealRating.comment,
         commentStatus: mealRating.commentStatus,
         commentLocale: mealRating.commentLocale,
-        likes: sql<number>`(select count(*) from ${commentLike} where ${commentLike.ratingId} = ${mealRating.id})::int`,
+        likes: likeCount,
         createdAt: mealRating.createdAt,
         updatedAt: mealRating.updatedAt,
       })

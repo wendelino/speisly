@@ -50,7 +50,7 @@ export function clientMessages(locale: Locale): ClientMessages {
 }
 
 // biome-ignore lint/performance/noBarrelFile: ein Import für Seiten und Komponenten (docs/i18n.md)
-export { count, fmt, formatDecimal, formatEuro, formatNumber } from "./format";
+export { count, fmt, formatNumber } from "./format";
 export type { Locale } from "./locales";
 export { DEFAULT_LOCALE, LOCALE_INFO, LOCALES } from "./locales";
 export { localizePath, splitLocale } from "./path";

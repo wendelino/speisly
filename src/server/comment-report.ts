@@ -23,10 +23,10 @@ import { db } from "./db";
  * entscheidet.
  */
 
-export type ReportResult =
-  | { ok: true; mealId: string; dishKey: string; hidden: boolean }
-  | { ok: false; reason: "not-found" };
-
+/**
+ * Meldet einen Kommentar. `false`: kein öffentlicher oder geprüfter
+ * Kommentar unter dieser ID.
+ */
 export async function reportComment(
   cache: APIContext["cache"],
   input: {
@@ -36,10 +36,9 @@ export async function reportComment(
     /** Sprache der Seite beim Melden (Kontext für die Begründung) */
     locale?: Locale;
   }
-): Promise<ReportResult> {
+): Promise<boolean> {
   const [rating] = await db
     .select({
-      mealId: mealRating.mealId,
       dishKey: mealRating.dishKey,
       comment: mealRating.comment,
       status: mealRating.commentStatus,
@@ -50,15 +49,10 @@ export async function reportComment(
     .limit(1);
   // Abgelehnte Kommentare sind ohnehin nicht öffentlich
   if (!rating?.comment || rating.status === null) {
-    return { ok: false, reason: "not-found" };
+    return false;
   }
   if (rating.status === "rejected") {
-    return {
-      ok: true,
-      mealId: rating.mealId,
-      dishKey: rating.dishKey,
-      hidden: true,
-    };
+    return true;
   }
 
   const note = input.note?.trim() || null;
@@ -90,16 +84,10 @@ export async function reportComment(
 
   notifyReportedComment({
     ratingId: input.ratingId,
-    mealId: rating.mealId,
     comment: rating.comment,
     stars: rating.stars,
     reason: input.reason,
     note,
   });
-  return {
-    ok: true,
-    mealId: rating.mealId,
-    dishKey: rating.dishKey,
-    hidden: true,
-  };
+  return true;
 }

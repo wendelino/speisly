@@ -26,7 +26,8 @@ export type RequestContext = {
 async function setUserCookie(ctx: RequestContext, userId: string) {
   ctx.cookies.set(USER_COOKIE_NAME, await encodeJwt({ userId }), {
     httpOnly: true,
-    secure: import.meta.env.PROD,
+    // wie die Admin-Cookies (server/admin.ts): nur im Dev-Server ohne https
+    secure: !import.meta.env.DEV,
     sameSite: "lax",
     maxAge: ONE_YEAR_SECONDS,
     path: "/",

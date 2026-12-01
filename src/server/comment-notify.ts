@@ -1,6 +1,6 @@
 import type { APIContext } from "astro";
-import { eq, sql } from "drizzle-orm";
-import { meal, mealRating } from "@/lib/db/schema/schema";
+import { eq } from "drizzle-orm";
+import { mealRating } from "@/lib/db/schema/schema";
 import { REPORT_REASONS, type ReportReason } from "@/lib/report-reasons";
 import { notifyAdmins } from "./admin-notify";
 import { invalidateTags } from "./cache";
@@ -25,52 +25,30 @@ import { type CommentStatus, setCommentStatus } from "./queries/admin";
 
 const PREVIEW_LENGTH = 160;
 
+type CommentNotice = { ratingId: string; comment: string; stars: number };
+
 /** Fire-and-forget nach dem Speichern einer Bewertung */
-export function notifyHeldComment(input: {
-  ratingId: string;
-  mealId: string;
-  comment: string;
-  stars: number;
+export function notifyHeldComment({
+  words,
+  ...notice
+}: CommentNotice & {
   /** Treffer im Wortfilter */
   words: string[];
 }): void {
-  const { words, ...rest } = input;
-  send({
-    ...rest,
-    heading: "Kommentar prüfen",
-    detail: `Wortfilter: ${words.join(", ")}`,
-  }).catch((error: unknown) => {
-    logError({
-      message: "Comment notification failed",
-      ctx: { ratingId: input.ratingId, error },
-      source: "ratings",
-      notify: false,
-    });
-  });
+  notifyComment(notice, "Kommentar prüfen", `Wortfilter: ${words.join(", ")}`);
 }
 
 /** Fire-and-forget nach einer Meldung (src/server/comment-report.ts) */
-export function notifyReportedComment(input: {
-  ratingId: string;
-  mealId: string;
-  comment: string;
-  stars: number;
-  reason: ReportReason;
-  note: string | null;
-}): void {
-  const { reason, note, ...rest } = input;
-  send({
-    ...rest,
-    heading: "Kommentar gemeldet",
-    detail: `Grund: ${REPORT_REASONS[reason]}${note ? `\n„${preview(note)}“` : ""}`,
-  }).catch((error: unknown) => {
-    logError({
-      message: "Report notification failed",
-      ctx: { ratingId: input.ratingId, error },
-      source: "ratings",
-      notify: false,
-    });
-  });
+export function notifyReportedComment({
+  reason,
+  note,
+  ...notice
+}: CommentNotice & { reason: ReportReason; note: string | null }): void {
+  notifyComment(
+    notice,
+    "Kommentar gemeldet",
+    `Grund: ${REPORT_REASONS[reason]}${note ? `\n„${preview(note)}“` : ""}`
+  );
 }
 
 function preview(text: string): string {
@@ -79,29 +57,31 @@ function preview(text: string): string {
     : text;
 }
 
-async function send({
-  ratingId,
-  mealId,
-  comment,
-  stars,
-  heading,
-  detail,
-}: {
-  ratingId: string;
-  mealId: string;
-  comment: string;
-  stars: number;
-  heading: string;
-  detail: string;
-}): Promise<void> {
-  // Text der bewerteten Ausgabe, sonst der des Gerichts
+function notifyComment(
+  notice: CommentNotice,
+  heading: string,
+  detail: string
+): void {
+  send(notice, heading, detail).catch((error: unknown) => {
+    logError({
+      message: "Comment notification failed",
+      ctx: { ratingId: notice.ratingId, heading, error },
+      source: "ratings",
+      notify: false,
+    });
+  });
+}
+
+async function send(
+  { ratingId, comment, stars }: CommentNotice,
+  heading: string,
+  detail: string
+): Promise<void> {
+  // Text der bewerteten Ausgabe
   const [row] = await db
-    .select({
-      name: sql<string>`coalesce(${mealRating.ratedName}, ${meal.name})`,
-    })
-    .from(meal)
-    .leftJoin(mealRating, eq(mealRating.id, ratingId))
-    .where(eq(meal.id, mealId))
+    .select({ name: mealRating.ratedName })
+    .from(mealRating)
+    .where(eq(mealRating.id, ratingId))
     .limit(1);
   const [approve, reject] = await Promise.all([
     signModerationToken(ratingId, comment, "approved"),
