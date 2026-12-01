@@ -66,9 +66,29 @@ const hours = range ? fmt(s.range, range) : s.closedOnDay;
     }
   });
 
-  // Info-Drawer der Mensa: erst bei Absicht laden (Hover, Touch, Fokus)
-  const loadDrawer = () =>
-    loadReactModule(() => import("./mensa-info-drawer.mount"));
+  // Info-Drawer der Mensa: im Leerlauf nach dem Seitenaufbau laden und
+  // geschlossen vorab rendern (wie der Filter-Dialog), bei Absicht (Hover,
+  // Touch, Fokus) notfalls früher
+  let pending: Promise<typeof import("./mensa-info-drawer.mount")> | undefined;
+  const loadDrawer = () => {
+    pending ??= loadReactModule(() => import("./mensa-info-drawer.mount")).then(
+      (module) => {
+        module.mountMensaInfo();
+        return module;
+      }
+    );
+    return pending;
+  };
+  if (document.querySelector("[data-mensa-info]")) {
+    const schedule =
+      window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200));
+    const start = () => schedule(loadDrawer, { timeout: 2000 });
+    if (document.readyState === "complete") {
+      start();
+    } else {
+      window.addEventListener("load", start, { once: true });
+    }
+  }
   for (const event of ["pointerover", "touchstart", "focusin"]) {
     document.addEventListener(
       event,
