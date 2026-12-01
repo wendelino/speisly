@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/wendelino/speisly/compare/v0.4.0...v0.5.0) (2026-12-01)
+
+
+### Neu
+
+* Öffnungsstatus auf der Detailseite, eigene Mensa-Namen, kein Gerichtezähler ([db7a1d1](https://github.com/wendelino/speisly/commit/db7a1d1bf0faa998e8ce48d26babde1171b8fe18))
+
+
+### Fehlerbehebungen
+
+* Sicherheits-Header, robots.txt/Sitemap, 404 bei ungültigen Tagen, Testumgebung ohne Index und Statistik ([db7a1d1](https://github.com/wendelino/speisly/commit/db7a1d1bf0faa998e8ce48d26babde1171b8fe18))
+
 ## [0.4.0](https://github.com/wendelino/speisly/compare/v0.3.0...v0.4.0) (2026-12-01)
 
 
