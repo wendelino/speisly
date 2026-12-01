@@ -3,16 +3,17 @@ import type { Messages } from "@/i18n/types";
 
 export default {
   title: "Menú del {day}",
+  titleToday: "Menú de hoy, {day}",
   heading: "Menú del {day}",
   daySelector: {
     label: "Elegir día",
     today: "Hoy",
-    todayLabel: "Hoy, {day}",
     more: "Más",
-    calendar: "Elegir otro día en el calendario",
+    calendar: "elegir otro día en el calendario",
     calendarSelected: "Calendario, seleccionado: {day}",
   },
   mensaNav: "Ir al comedor",
+  favorite: "Favorito",
   mealCount: plural({ one: "{count} plato", other: "{count} platos" }),
   moreMeals: "Más platos",
   moreMealsHint: "Bufé y raciones pequeñas",

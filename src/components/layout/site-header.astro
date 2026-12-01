@@ -9,15 +9,17 @@ import LanguageMenu from "./language-menu.astro";
 const { t, href } = Astro.locals.i18n;
 ---
 
+<!-- min-w-0/shrink-0: Die Wortmarke darf umbrechen statt in die Symbole zu
+     laufen (erhöhter Textabstand, WCAG 1.4.12) -->
 <header class="container-page flex items-center justify-between gap-4 py-4">
   <a
     aria-label={t.common.header.home}
-    class="group flex items-center gap-2.5 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+    class="group flex min-w-0 items-center gap-2.5 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
     href={href("/")}
   >
     <Brand priority />
   </a>
-  <nav aria-label={t.common.header.nav} class="flex items-center gap-1">
+  <nav aria-label={t.common.header.nav} class="flex shrink-0 items-center gap-1">
     <Button class="text-muted-foreground" href={href("/feedback")} size="sm" variant="ghost">
       <MessageCircleHeart class="size-4" />
       <span class="max-sm:sr-only">{t.common.header.feedback}</span>

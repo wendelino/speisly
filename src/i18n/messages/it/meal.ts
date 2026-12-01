@@ -20,6 +20,7 @@ export default {
     ingredientsShort: "Ingredienti",
     history: "Storico in menù",
     historyShort: "Storico",
+    count: plural({ one: "{count} voce", other: "{count} voci" }),
   },
   prices: {
     student: "Studenti",

@@ -138,6 +138,11 @@
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
+  /* Der schwebende Filter-Button (filter-fab.astro) soll fokussierte
+     Elemente am unteren Rand nicht verdecken (WCAG 2.4.11) */
+  html:has([data-filter-fab]) {
+    scroll-padding-bottom: 6rem;
+  }
   body {
     @apply bg-background text-foreground;
   }

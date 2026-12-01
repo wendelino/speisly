@@ -3,16 +3,17 @@ import type { Messages } from "@/i18n/types";
 
 export default {
   title: "قائمة الطعام {day}",
+  titleToday: "قائمة الطعام اليوم، {day}",
   heading: "قائمة الطعام ليوم {day}",
   daySelector: {
     label: "اختيار اليوم",
     today: "اليوم",
-    todayLabel: "اليوم، {day}",
     more: "المزيد",
     calendar: "اختيار يوم آخر من التقويم",
     calendarSelected: "التقويم، المحدد: {day}",
   },
   mensaNav: "الانتقال إلى المطعم",
+  favorite: "مفضّل",
   mealCount: plural({
     zero: "لا أطباق",
     one: "طبق واحد",

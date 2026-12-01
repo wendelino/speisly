@@ -21,6 +21,7 @@ export default {
     ingredientsShort: "Ingredientes",
     history: "Historial del plato",
     historyShort: "Historial",
+    count: plural({ one: "{count} entrada", other: "{count} entradas" }),
   },
   prices: {
     student: "Estudiante",

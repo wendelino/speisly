@@ -14,6 +14,8 @@ export default {
     nav: "صفحات أخرى",
     feedback: "ملاحظات",
     myData: "بياناتي",
+    skipToContent: "الانتقال إلى المحتوى",
+    skipToPlan: "الانتقال إلى قائمة الطعام",
   },
   language: {
     label: "اللغة",

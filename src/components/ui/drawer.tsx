@@ -37,9 +37,15 @@ import { cn } from "@/lib/utils";
 /**
  * Drawer: auf dem Handy ein Bottom-Sheet, das sich mit dem Finger nach unten
  * wegziehen lässt (Feder-Animation, Schwellen für Weg und Tempo), ab `sm` ein
- * zentrierter Dialog. Basis ist Radix Dialog: Fokusfalle, `aria-modal`,
- * Escape, Klick auf den Hintergrund und Scroll-Sperre bleiben erhalten; der
- * Schließen-Button ist immer da (Tastatur, Screenreader).
+ * zentrierter Dialog. Basis ist Radix Dialog: Fokusfalle, Escape, Klick auf
+ * den Hintergrund und Scroll-Sperre bleiben erhalten; der Schließen-Button
+ * ist immer da (Tastatur, Screenreader).
+ *
+ * Hintergrund für Screenreader sperren: Radix blendet ihn per `aria-hidden`
+ * aus (Bibliothek aria-hidden), überspringt aber jeden Container mit
+ * <script> oder [aria-live] – und Astro setzt Inline-Scripts in Kopf und
+ * Inhalt. Deshalb zusätzlich `aria-modal` und `inert` auf dem Rest der Seite
+ * (useInertBackground), solange ein Drawer offen ist.
  *
  * Langer Inhalt gehört in <DrawerBody>: Der scrollt selbst, Kopf und Fuß
  * bleiben stehen. Gezogen wird überall außer auf Bedienelementen und in einem
@@ -153,6 +159,48 @@ function useScrollableBodies(): (root: HTMLElement | null) => void {
   }, []);
 }
 
+/** Offene (äußere) Drawer und die von ihnen gesperrten Elemente */
+let modalCount = 0;
+let inertElements: Element[] = [];
+/** Bleiben bedienbar: Container der React-Inseln (Toaster, Dialoge; on-demand.tsx) */
+const KEEP_ACTIVE = "[data-on-demand], script, style, template, link";
+
+/**
+ * Setzt `inert` auf alles direkt in <body> außer dem Drawer (Kopf, Inhalt,
+ * Fuß, Hinweise). Verschachtelte Drawer liegen schon im gesperrten Zustand
+ * des äußeren; mehrere offene zählen mit, entsperrt wird beim letzten.
+ */
+function useInertBackground(active: boolean): void {
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    modalCount += 1;
+    if (modalCount === 1) {
+      inertElements = [...document.body.children].filter(
+        (element) =>
+          !(
+            element.matches(KEEP_ACTIVE) ||
+            element.querySelector("[role='dialog']") ||
+            element.hasAttribute("inert")
+          )
+      );
+      for (const element of inertElements) {
+        element.setAttribute("inert", "");
+      }
+    }
+    return () => {
+      modalCount -= 1;
+      if (modalCount === 0) {
+        for (const element of inertElements) {
+          element.removeAttribute("inert");
+        }
+        inertElements = [];
+      }
+    };
+  }, [active]);
+}
+
 function focusTarget(target: HTMLElement | string): void {
   const element =
     typeof target === "string"
@@ -247,6 +295,9 @@ function DrawerContent({
     return 1 - Math.min(1, Math.max(0, value / height));
   });
   const transition = reduceMotion ? { duration: 0 } : SPRING;
+  // Endet mit `open` (vor der Schließ-Animation): Der Fokus kann danach
+  // zurück auf den auslösenden Button
+  useInertBackground(open && !nested);
 
   const startDrag = (event: ReactPointerEvent) => {
     const target = event.target as HTMLElement;
@@ -327,6 +378,7 @@ function DrawerContent({
               )}
             </DialogOverlay>
             <DialogContent
+              aria-modal="true"
               asChild
               forceMount
               onCloseAutoFocus={closeAutoFocus}

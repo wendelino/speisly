@@ -3,16 +3,17 @@ import type { Messages } from "@/i18n/types";
 
 export default {
   title: "Меню: {day}",
+  titleToday: "Меню на сьогодні, {day}",
   heading: "Меню: {day}",
   daySelector: {
     label: "Вибрати день",
     today: "Сьогодні",
-    todayLabel: "Сьогодні, {day}",
     more: "Ще",
-    calendar: "Вибрати інший день у календарі",
+    calendar: "вибрати інший день у календарі",
     calendarSelected: "Календар, вибрано: {day}",
   },
   mensaNav: "Перейти до їдальні",
+  favorite: "Улюблене",
   mealCount: plural({
     one: "{count} страва",
     few: "{count} страви",

@@ -31,6 +31,11 @@ const isCustomDate = !days.includes(selected);
 const fullDate = (day: string) => formatDay(day, "weekdayDayMonth", locale);
 const weekday = (day: string) => formatDay(day, "weekdayShort", locale);
 const dayOfMonth = (day: string) => formatDay(day, "dayOfMonth", locale);
+// Name = sichtbarer Text, dann das volle Datum (WCAG 2.5.3 Beschriftung im
+// Namen: „Mi 02 – Mittwoch, 2. Dezember“, Sprachsteuerung trifft „Mi 02“)
+const named = (visible: string, detail: string) => `${visible} – ${detail}`;
+const dayName = (day: string) =>
+  named(`${day === today ? ds.today : weekday(day)} ${dayOfMonth(day)}`, fullDate(day));
 
 const PILL =
   "relative flex h-14 min-w-0 flex-col items-center justify-center rounded-2xl leading-tight outline-none ring-1 transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring md:w-14";
@@ -49,8 +54,8 @@ const pillState = (active: boolean) =>
         return (
           <li class="min-w-0">
             <a
-              aria-current={active ? "date" : undefined}
-              aria-label={isToday ? fmt(ds.todayLabel, { day: fullDate(day) }) : fullDate(day)}
+              aria-current={active ? "page" : undefined}
+              aria-label={dayName(day)}
               class={cn(PILL, pillState(active))}
               data-astro-prefetch
               data-day
@@ -66,7 +71,11 @@ const pillState = (active: boolean) =>
     <li class="min-w-0 md:ms-1">
       <button
         aria-haspopup="dialog"
-        aria-label={isCustomDate ? fmt(ds.calendarSelected, { day: fullDate(selected) }) : ds.calendar}
+        aria-label={
+          isCustomDate
+            ? named(`${weekday(selected)} ${dayOfMonth(selected)}`, fmt(ds.calendarSelected, { day: fullDate(selected) }))
+            : named(ds.more, ds.calendar)
+        }
         class={cn(PILL, "w-full", isCustomDate ? pillState(true) : "bg-transparent text-primary ring-border hover:bg-accent")}
         data-calendar-trigger
         type="button"

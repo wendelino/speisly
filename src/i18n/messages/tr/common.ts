@@ -14,6 +14,8 @@ export default {
     nav: "Diğer sayfalar",
     feedback: "Geri bildirim",
     myData: "Verilerim",
+    skipToContent: "İçeriğe geç",
+    skipToPlan: "Yemek listesine geç",
   },
   language: {
     label: "Dil",

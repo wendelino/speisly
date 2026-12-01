@@ -44,6 +44,12 @@ type Props = {
    * `true` = alle Sprite-Icons, sonst nur die übergebenen.
    */
   mealAssets?: boolean | readonly SpriteIconName[];
+  /**
+   * Sprunglink am Seitenanfang (WCAG 2.4.1): `content` springt hinter den
+   * Kopf, `plan` zum Speiseplan; dort setzt die Seite `id="inhalt"` selbst
+   * (plan-layout.astro, hinter Tagesauswahl und Mensa-Leiste).
+   */
+  skipTo?: "content" | "plan";
 };
 
 const { t, tag, dir, href } = Astro.locals.i18n;
@@ -57,6 +63,7 @@ const {
   description = DEFAULT_DESCRIPTION,
   og = {},
   mealAssets = false,
+  skipTo = "content",
 } = Astro.props;
 const fullTitle = title ? `${title} | Speisly` : "Speisly";
 const viewTransitionScript = `(${viewTransitionBoot.toString()})();`;
@@ -158,12 +165,20 @@ const umami =
     }
   </head>
   <body class="relative flex min-h-screen flex-col antialiased">
+    <a
+      class="sr-only rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground shadow-lift outline-none focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus-visible:ring-[3px] focus-visible:ring-ring"
+      href="#inhalt"
+    >{skipTo === "plan" ? t.common.header.skipToPlan : t.common.header.skipToContent}</a>
     {mealAssets && (
       <IconSprite icons={mealAssets === true ? undefined : mealAssets} />
     )}
     <SiteHeader />
     <LanguageSuggestion />
-    <div class="flex-1"><slot/></div>
+    <div
+      class="flex-1 outline-none"
+      id={skipTo === "content" ? "inhalt" : undefined}
+      tabindex={skipTo === "content" ? -1 : undefined}
+    ><slot/></div>
     <Footer/>
     <InstallHint />
     <OfflineBanner />

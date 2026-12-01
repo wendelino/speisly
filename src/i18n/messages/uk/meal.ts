@@ -22,6 +22,12 @@ export default {
     ingredientsShort: "Склад",
     history: "Історія в меню",
     historyShort: "Історія",
+    count: plural({
+      one: "{count} запис",
+      few: "{count} записи",
+      many: "{count} записів",
+      other: "{count} запису",
+    }),
   },
   prices: {
     student: "Студенти",

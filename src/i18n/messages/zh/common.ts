@@ -14,6 +14,8 @@ export default {
     nav: "更多页面",
     feedback: "反馈",
     myData: "我的数据",
+    skipToContent: "跳到正文",
+    skipToPlan: "跳到菜单",
   },
   language: {
     label: "语言",

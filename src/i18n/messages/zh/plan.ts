@@ -3,16 +3,17 @@ import type { Messages } from "@/i18n/types";
 
 export default {
   title: "{day}菜单",
+  titleToday: "今日菜单，{day}",
   heading: "{day}的菜单",
   daySelector: {
     label: "选择日期",
     today: "今天",
-    todayLabel: "今天，{day}",
     more: "更多",
     calendar: "在日历中选择其他日期",
     calendarSelected: "日历，已选：{day}",
   },
   mensaNav: "跳转到食堂",
+  favorite: "收藏",
   mealCount: plural({ other: "{count} 道菜" }),
   moreMeals: "更多菜品",
   moreMealsHint: "自助餐和小份菜",

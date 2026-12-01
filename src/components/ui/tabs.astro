@@ -1,8 +1,10 @@
 ---
 // Tabs ohne Framework: Leiste mit role="tab", Inhalte als <TabPanel> im Slot
 // (gleiche `id`). Der erste Tab ist aktiv; Pfeiltasten (bei rtl gespiegelt),
-// Pos1/Ende wechseln. Name des Tabs ist sein Inhalt samt Anzahl; bei kurzer
+// Pos1/Ende wechseln. Name des Tabs ist sein Inhalt samt Anzahl („Inhaltsstoffe,
+// 6 Einträge“); bei kurzer
 // Beschriftung (schmale Bildschirme) bleibt die lange der Name.
+import { count } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 type Tab = {
@@ -14,6 +16,7 @@ type Tab = {
 };
 type Props = { tabs: Tab[]; label: string; class?: string };
 const { tabs, label, class: className } = Astro.props;
+const { t, locale } = Astro.locals.i18n;
 ---
 
 <div class={className} data-tabs>
@@ -45,7 +48,10 @@ const { tabs, label, class: className } = Astro.props;
             <span class="truncate">{tab.label}</span>
           )}
           {tab.count !== undefined && tab.count > 0 && (
-            <span class="rounded-full bg-secondary px-1.5 text-secondary-foreground text-xs tabular-nums">{tab.count}</span>
+            <>
+              <span aria-hidden="true" class="rounded-full bg-secondary px-1.5 text-secondary-foreground text-xs tabular-nums">{tab.count}</span>
+              <span class="sr-only">{`, ${count(t.meal.tabs.count, tab.count, locale)}`}</span>
+            </>
           )}
         </button>
       ))
