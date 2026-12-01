@@ -73,7 +73,9 @@ describe.skipIf(!process.env.DATABASE_URL)("ratings (integration)", () => {
       dishKey: key,
     };
     const rate = (input: Parameters<typeof upsertRating>[1]) =>
-      upsertRating(userId, input, rated, "tr").then((r) => r.result);
+      upsertRating(userId, input, rated, { locale: "tr" }).then(
+        (r) => r.result
+      );
     await db
       .insert(user)
       .values({ id: userId, ipHash: "test" })
@@ -105,7 +107,7 @@ describe.skipIf(!process.env.DATABASE_URL)("ratings (integration)", () => {
       userId,
       { mealId, mensaMealId, value: 4, comment: "gut" },
       rated,
-      "en"
+      { locale: "en" }
     );
     expect(kept.heldComment).toBeNull();
     // … und die Sprache, in der er geschrieben wurde

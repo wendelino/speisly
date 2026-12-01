@@ -60,11 +60,39 @@ export function isPushEndpoint(endpoint: string): boolean {
 }
 
 /** Höchstens so lange auf einen Push-Dienst warten */
-export const SEND_TIMEOUT_MS = 10_000;
+const SEND_TIMEOUT_MS = 10_000;
 
-/** Sendet eine Benachrichtigung über `web-push` (VAPID ist oben gesetzt) */
-export function sendWebPush(
-  ...args: Parameters<typeof webpush.sendNotification>
-): ReturnType<typeof webpush.sendNotification> {
-  return webpush.sendNotification(...args);
+export type PushTarget = { endpoint: string; p256dh: string; auth: string };
+
+/** `expired`: Abo existiert beim Push-Dienst nicht mehr (404/410), löschen */
+export type PushOutcome =
+  | { outcome: "sent" }
+  | { outcome: "expired" }
+  | { outcome: "failed"; status: number | undefined; error: unknown };
+
+/**
+ * Sendet eine Benachrichtigung über `web-push` (VAPID ist oben gesetzt).
+ * Wirft nie; Fehler loggt der Aufrufer.
+ */
+export async function deliverPush(
+  target: PushTarget,
+  payload: string,
+  { ttl, urgency }: { ttl: number; urgency: "normal" | "high" }
+): Promise<PushOutcome> {
+  try {
+    await webpush.sendNotification(
+      {
+        endpoint: target.endpoint,
+        keys: { p256dh: target.p256dh, auth: target.auth },
+      },
+      payload,
+      { TTL: ttl, urgency, timeout: SEND_TIMEOUT_MS }
+    );
+    return { outcome: "sent" };
+  } catch (error) {
+    const status = (error as { statusCode?: number }).statusCode;
+    return status === 404 || status === 410
+      ? { outcome: "expired" }
+      : { outcome: "failed", status, error };
+  }
 }

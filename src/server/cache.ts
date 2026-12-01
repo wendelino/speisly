@@ -5,7 +5,7 @@ import { logError } from "./log";
  * Wie lange nach einer Änderung noch Renders mit dem alten Stand fertig
  * werden können (Seiten rendern in deutlich unter einer Sekunde)
  */
-export const SETTLE_MS = 3000;
+const SETTLE_MS = 3000;
 
 type CacheApi = Pick<APIContext["cache"], "enabled" | "invalidate">;
 

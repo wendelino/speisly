@@ -412,7 +412,7 @@ describe.skipIf(!hasDb)("handleSync (integration, stubbed API)", () => {
     stubApi([
       item(3, DAY_1, 1, { ...food(id, 2.5), name_2: "mit Basmatireis" }),
     ]);
-    const today = await handleSync(DAY_1);
+    const today = await handleSync({ from: DAY_1, to: DAY_1 });
     expect(today.stats.changedServings).toBe(0);
     expect(today.changedMealIds).toEqual([]);
 

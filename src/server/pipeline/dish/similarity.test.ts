@@ -17,7 +17,7 @@ describe("editDistance", () => {
 });
 
 describe("isTypo", () => {
-  // Paare aus docs/datenpipeline-namen.md
+  // Paare aus dem Namensverlauf der API (Stand Nov. 2026)
   test.each([
     ["Qiunoa-Erbsen-Frikadelle", "Quinoa-Erbsen-Frikadelle"],
     ["Lasagne mit Sojabolognese,", "Lasagne mit Sojabologneseb [15],"],

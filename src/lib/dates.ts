@@ -32,6 +32,12 @@ export function addDays(isoDay: string, days: number): string {
   return toIsoDay(new Date(toUtcDate(isoDay).getTime() + days * DAY_MS));
 }
 
+/** Samstag oder Sonntag (die Mensen haben dann zu). */
+export function isWeekend(isoDay: string): boolean {
+  const weekday = toUtcDate(isoDay).getUTCDay();
+  return weekday === 0 || weekday === 6;
+}
+
 /** Differenz in Tagen (`b - a`). */
 export function diffDays(a: string, b: string): number {
   return Math.round((toUtcDate(b).getTime() - toUtcDate(a).getTime()) / DAY_MS);

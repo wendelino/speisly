@@ -5,7 +5,6 @@ import {
   allergenGroups,
   ingredientName,
   isAllergenCode,
-  normalizeAllergenCodes,
 } from "./allergens";
 
 describe("allergenGroups", () => {
@@ -36,15 +35,6 @@ describe("allergenGroups", () => {
 
   test("empty input", () => {
     expect(allergenGroups([])).toEqual([]);
-  });
-});
-
-describe("normalizeAllergenCodes", () => {
-  test("drops invalid values and duplicates", () => {
-    expect(normalizeAllergenCodes(["F", 1, "A", "F", "x", null, "Z"])).toEqual([
-      "A",
-      "F",
-    ]);
   });
 });
 

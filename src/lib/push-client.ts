@@ -1,8 +1,14 @@
 import { actions } from "astro:actions";
 import { clientI18n } from "@/i18n/client";
+import { MENSA_COOKIE, readJsonListCookie } from "./cookies";
 import { readFavorites } from "./favorites";
 import { migrateFavorites } from "./favorites-migrate";
-import { vapidPublicKey } from "./public-config";
+import {
+  pushSupport,
+  subscribe,
+  subscriptionKeys,
+  unsubscribe,
+} from "./push-shared";
 import { registerServiceWorker } from "./service-worker";
 
 /**
@@ -12,52 +18,6 @@ import { registerServiceWorker } from "./service-worker";
  * aktualisiert. Die Sprache der Seite geht mit: Darin schreibt der Server
  * die Benachrichtigungen.
  */
-const MENSA_COOKIE = "speisly_mensa_preferences";
-
-export type PushSupport = "supported" | "unsupported" | "not-configured";
-
-export function pushSupport(): PushSupport {
-  if (!vapidPublicKey()) {
-    return "not-configured";
-  }
-  return "serviceWorker" in navigator &&
-    "PushManager" in window &&
-    "Notification" in window
-    ? "supported"
-    : "unsupported";
-}
-
-export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
-  const base64 = (value + "=".repeat((4 - (value.length % 4)) % 4))
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
-  const raw = atob(base64);
-  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) {
-    bytes[i] = raw.charCodeAt(i);
-  }
-  return bytes;
-}
-
-/** Mensa-Auswahl aus dem Filter-Cookie (leer = alle) */
-function selectedMensen(): string[] {
-  const parts = `; ${document.cookie}`.split(`; ${MENSA_COOKIE}=`);
-  const raw = parts.length === 2 ? parts.pop()?.split(";")[0] : undefined;
-  if (!raw) {
-    return [];
-  }
-  for (const candidate of [raw, decodeURIComponent(raw)]) {
-    try {
-      const value: unknown = JSON.parse(candidate);
-      if (Array.isArray(value)) {
-        return value.filter((v): v is string => typeof v === "string");
-      }
-    } catch {
-      // nächste Variante
-    }
-  }
-  return [];
-}
 
 export async function currentSubscription(): Promise<PushSubscription | null> {
   if (pushSupport() !== "supported") {
@@ -70,12 +30,11 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 async function save(subscription: PushSubscription): Promise<boolean> {
   // alte Favoriten (Gericht-IDs) erst umrechnen, sonst gingen sie verloren
   await migrateFavorites();
-  const json = subscription.toJSON();
   const { data, error } = await actions.push.subscribe({
-    endpoint: subscription.endpoint,
-    keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" },
+    ...subscriptionKeys(subscription),
     favorites: readFavorites(),
-    mensaIds: selectedMensen(),
+    // Mensa-Auswahl aus dem Filter-Cookie (leer = alle)
+    mensaIds: readJsonListCookie(MENSA_COOKIE),
     locale: clientI18n().locale,
   });
   return Boolean(data?.success) && !error;
@@ -97,12 +56,7 @@ export async function enablePush(): Promise<EnableResult> {
     if (!registration) {
       return "unsupported";
     }
-    const subscription =
-      (await registration.pushManager.getSubscription()) ??
-      (await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: base64UrlToBytes(vapidPublicKey() ?? ""),
-      }));
+    const subscription = await subscribe(registration);
     return (await save(subscription)) ? "enabled" : "error";
   } catch (error) {
     console.error("Push subscribe failed:", error);
@@ -110,25 +64,11 @@ export async function enablePush(): Promise<EnableResult> {
   }
 }
 
-/**
- * Erst auf dem Server löschen, dann im Browser abmelden: Andersherum bliebe
- * das Abo bei einem Fehler auf dem Server liegen, ohne dass der Browser es
- * noch kennt. `false`, wenn der Server nicht mitgespielt hat (dann bleibt
- * alles aktiv).
- */
+/** Abo beenden, erst auf dem Server (push-shared.ts `unsubscribe`) */
 export async function disablePush(): Promise<boolean> {
-  const subscription = await currentSubscription();
-  if (!subscription) {
-    return true;
-  }
-  const { data, error } = await actions.push
-    .unsubscribe({ endpoint: subscription.endpoint })
-    .catch(() => ({ data: undefined, error: true }));
-  if (error || !data?.success) {
-    return false;
-  }
-  await subscription.unsubscribe().catch(() => false);
-  return true;
+  return unsubscribe(await currentSubscription(), (endpoint) =>
+    actions.push.unsubscribe({ endpoint })
+  );
 }
 
 const SYNC_DELAY_MS = 400;

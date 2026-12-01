@@ -21,7 +21,6 @@ export default {
     suggestion: "Speisly також доступний українською.",
     switch: "Перейти",
     dismiss: "Закрити",
-    legalOnlyEnglish: "Цей текст доступний лише німецькою та англійською.",
   },
   footer: {
     nav: "Нижній колонтитул",

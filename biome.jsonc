@@ -1,8 +1,8 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["ultracite/core", "ultracite/react", "ultracite/astro"],
-  // drizzle: von drizzle-kit erzeugt; dist: Build (auch nicht scannen)
-  "files": { "includes": ["**", "!drizzle", "!!**/dist"] },
+  // drizzle/meta: von drizzle-kit erzeugt; dist: Build (auch nicht scannen)
+  "files": { "includes": ["**", "!drizzle/meta", "!!**/dist"] },
   // Build-ID aus astro.config.mjs (`vite.define`)
   "javascript": { "globals": ["__BUILD_ID__"] },
   "linter": {

@@ -15,7 +15,8 @@ export type LogSource =
   | "queries"
   | "cache"
   | "og"
-  | "push";
+  | "push"
+  | "admin";
 
 type LogErrorProps = {
   /**

@@ -7,11 +7,11 @@ import {
   TELEGRAM_CHAT_ID,
   UMAMI_SCRIPT_URL,
   UMAMI_WEBSITE_ID,
-  VAPID_PRIVATE_KEY,
-  VAPID_PUBLIC_KEY,
 } from "astro:env/server";
-import { aiConfig } from "./pipeline/dish/ai";
+import { adminAuth } from "./admin";
+import { aiConfig } from "./ai-config";
 import { translateConfig } from "./translations";
+import { pushEnabled } from "./web-push";
 
 /**
  * Stand der Umgebung für die Admin-Übersicht: welche optionalen Dienste
@@ -70,7 +70,8 @@ export function envStatus(): EnvStatusItem[] {
     },
     {
       label: "Web-Push",
-      active: Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY),
+      // ungültige VAPID-Angaben schalten Push ab (web-push.ts)
+      active: pushEnabled,
       offHint: "keine Push-Meldungen an Nutzer und Admins",
     },
     {
@@ -91,7 +92,8 @@ export function envStatus(): EnvStatusItem[] {
     },
     {
       label: "Admin-Login",
-      active: Boolean(OIDC_ISSUER),
+      // Issuer, Client-ID und Secret (server/admin.ts)
+      active: adminAuth !== null,
       detail: host(OIDC_ISSUER),
       offHint: "/admin abgeschaltet",
     },

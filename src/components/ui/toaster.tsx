@@ -6,8 +6,9 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+import { mountOnce } from "@/components/on-demand";
 
-export const Toaster = (props: ToasterProps) => (
+const Toaster = (props: ToasterProps) => (
   <Sonner
     className="toaster group"
     icons={{
@@ -29,3 +30,19 @@ export const Toaster = (props: ToasterProps) => (
     {...props}
   />
 );
+
+/**
+ * Ein gemeinsamer Toaster für alle Inseln (Bewertung, Cookie-Einstellungen):
+ * Sonner zeigt jeden Toast in jedem gemounteten Toaster. Oben am
+ * Zeilenende, bei Arabisch (rtl) also links. Hier statt in on-demand.tsx,
+ * damit Sonner nicht in jedem Chunk landet, der mountOnce nutzt.
+ */
+export function mountToaster(): void {
+  const rtl = document.documentElement.dir === "rtl";
+  mountOnce("toaster", () => (
+    <Toaster
+      dir={rtl ? "rtl" : "ltr"}
+      position={rtl ? "top-left" : "top-right"}
+    />
+  ));
+}

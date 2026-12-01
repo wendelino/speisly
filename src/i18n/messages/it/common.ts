@@ -21,8 +21,6 @@ export default {
     suggestion: "Speisly è disponibile anche in italiano.",
     switch: "Cambia",
     dismiss: "Chiudi",
-    legalOnlyEnglish:
-      "Questo testo è disponibile solo in tedesco e in inglese.",
   },
   footer: {
     nav: "Piè di pagina",

@@ -1,4 +1,4 @@
-import { addDays, format } from "date-fns";
+import { format } from "date-fns";
 import type { DayPickerLocale } from "react-day-picker/locale";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -10,7 +10,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { clientI18n } from "@/i18n/client";
-import { DAY_WINDOW } from "@/lib/dates";
+import { addDays, DAY_WINDOW, todayBerlin } from "@/lib/dates";
 import { isoDayToLocalDate } from "@/lib/format";
 import { $calendarOpen } from "@/stores/ui";
 import { useAtom } from "@/stores/use-atom";
@@ -33,9 +33,11 @@ export function CalendarDialog({ selected, locale }: Props) {
   const { t, href } = clientI18n();
   const open = useAtom($calendarOpen);
   const selectedDate = isoDayToLocalDate(selected);
-  const now = new Date();
-  const first = addDays(now, -DAY_WINDOW.past);
-  const last = addDays(now, DAY_WINDOW.future);
+  // Fenster wie parseDayParam (lib/dates.ts) ab „heute“ in Berlin, nicht in
+  // der Zeitzone des Geräts
+  const today = todayBerlin();
+  const first = isoDayToLocalDate(addDays(today, -DAY_WINDOW.past));
+  const last = isoDayToLocalDate(addDays(today, DAY_WINDOW.future));
 
   return (
     <Drawer onOpenChange={(value) => $calendarOpen.set(value)} open={open}>

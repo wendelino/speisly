@@ -3,20 +3,15 @@ import { adminPushSubscription } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
 import { db } from "./db";
 import { sendTelegramMessage } from "./telegram";
-import {
-  isPushEndpoint,
-  pushEnabled,
-  SEND_TIMEOUT_MS,
-  sendWebPush,
-} from "./web-push";
+import { deliverPush, pushEnabled } from "./web-push";
 
 /**
- * Meldungen an die Admins: Telegram wie bisher und zusätzlich Web-Push an
- * alle Geräte, die im Admin-Bereich „Push-Meldungen“ eingeschaltet haben.
+ * Meldungen an die Admins: per Telegram und per Web-Push an alle Geräte, die
+ * im Admin-Bereich „Push-Meldungen“ eingeschaltet haben.
  *
  * Ruft nie `logError` auf: ein fehlgeschlagener Push würde sonst wieder
  * gemeldet (Schleife). Push-Fehler landen nur in der Konsole, abgelaufene
- * Abos (404/410) werden gelöscht. Telegram-Fehler werfen wie bisher.
+ * Abos (404/410) werden gelöscht. Telegram-Fehler werfen.
  */
 
 export type AdminNoticeAction = {
@@ -36,52 +31,53 @@ export type AdminNotice = {
   actions?: AdminNoticeAction[];
 };
 
-export async function notifyAdmins(
-  notice: AdminNotice,
-  { telegram = true }: { telegram?: boolean } = {}
-): Promise<void> {
+export async function notifyAdmins(notice: AdminNotice): Promise<void> {
   const push = sendAdminPush(notice).catch((error: unknown) => {
     console.error("[admin-notify] push failed", error);
   });
   try {
-    if (telegram) {
-      await sendTelegramMessage(
-        notice.body ? `${notice.title}\n${notice.body}` : notice.title
-      );
-    }
+    await sendTelegramMessage(
+      notice.body ? `${notice.title}\n${notice.body}` : notice.title
+    );
   } finally {
     await push;
   }
 }
 
+/**
+ * Push-Nachrichten dürfen verschlüsselt nur rund 4 KB groß sein, und die
+ * Benachrichtigung zeigt ohnehin nur wenige Zeilen. Telegram bekommt den
+ * vollen Text.
+ */
+const PUSH_BODY_LENGTH = 300;
+
+function pushBody(body: string): string {
+  return body.length > PUSH_BODY_LENGTH
+    ? `${body.slice(0, PUSH_BODY_LENGTH - 1)}…`
+    : body;
+}
+
+/** Endpoints werden beim Abonnieren geprüft (Action `admin.pushSubscribe`) */
 async function sendAdminPush(notice: AdminNotice): Promise<void> {
   if (!pushEnabled) {
     return;
   }
   const subs = await db.select().from(adminPushSubscription);
-  const payload = JSON.stringify(notice);
+  const payload = JSON.stringify({ ...notice, body: pushBody(notice.body) });
   await Promise.all(
     subs.map(async (sub) => {
-      if (!isPushEndpoint(sub.endpoint)) {
+      const result = await deliverPush(sub, payload, {
+        ttl: 24 * 3600,
+        urgency: "high",
+      });
+      if (result.outcome === "expired") {
         await removeAdminSubscription(sub.endpoint);
-        return;
-      }
-      try {
-        await sendWebPush(
-          {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth },
-          },
-          payload,
-          { TTL: 24 * 3600, urgency: "high", timeout: SEND_TIMEOUT_MS }
+      } else if (result.outcome === "failed") {
+        console.error(
+          "[admin-notify] push failed",
+          result.status,
+          result.error
         );
-      } catch (error) {
-        const status = (error as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) {
-          await removeAdminSubscription(sub.endpoint);
-        } else {
-          console.error("[admin-notify] push failed", status, error);
-        }
       }
     })
   );

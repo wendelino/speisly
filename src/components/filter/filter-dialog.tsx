@@ -41,17 +41,15 @@ import {
 import { cn } from "@/lib/utils";
 import {
   $filters,
+  type Diet,
   type SortMode,
+  setDiet,
   setExcluded,
   setSelectedMensen,
-  setShowVegan,
-  setShowVeggie,
   setSort,
 } from "@/stores/filters";
 import { $filterDialogOpen } from "@/stores/ui";
 import { useAtom } from "@/stores/use-atom";
-
-type Diet = "all" | "veggie" | "vegan";
 
 /** Ernährungsformen; Bezeichnungen aus `food.diet` und `filter.dialog` */
 const DIETS: {
@@ -333,11 +331,6 @@ export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
   const open = useAtom($filterDialogOpen);
   const diet: Diet = showVegan ? "vegan" : showVeggie ? "veggie" : "all";
 
-  const selectDiet = (value: Diet) => {
-    setShowVeggie(value === "veggie");
-    setShowVegan(value === "vegan");
-  };
-
   const toggleMensa = (mensaId: string) => {
     setSelectedMensen(
       selectedMensen.includes(mensaId)
@@ -354,11 +347,7 @@ export function FilterDialog({ mensen }: { mensen: Mensa[] }) {
           <DrawerDescription>{d.description}</DrawerDescription>
         </DrawerHeader>
         <DrawerBody className="space-y-6">
-          <DietAndSort
-            diet={diet}
-            onDiet={selectDiet}
-            sort={sort ?? "default"}
-          />
+          <DietAndSort diet={diet} onDiet={setDiet} sort={sort ?? "default"} />
 
           <ExclusionSection excluded={excluded} />
 

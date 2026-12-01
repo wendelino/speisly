@@ -5,7 +5,7 @@
  *
  * Bewusst ohne `astro:env`: Das Script `scripts/translate-dishes.ts` nutzt
  * das Modul auch außerhalb von Astro. Den Zugang aus der Umgebung baut
- * `aiConfig` in pipeline/dish/ai.ts.
+ * `aiConfig` in ./ai-config.ts.
  */
 
 export type AiConfig = {

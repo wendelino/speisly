@@ -19,7 +19,6 @@ const IS_DEV = process.argv.includes("dev");
 /** Pakete mit nativem Code: nie bündeln (scripts/build/runtime-package.ts) */
 const NATIVE_PACKAGES = ["sharp", "@resvg/resvg-js"];
 
-// Migrationsplan: docs/astro-migration-plan.md
 export default defineConfig({
   // Alles wird auf dem Server gerendert, nichts beim Build: Seiten enthalten
   // Werte aus der Umgebung (SITE_URL, Umami, VAPID), die beim Build nicht

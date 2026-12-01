@@ -233,8 +233,7 @@ await check(
   }
 );
 
-// Wie in der Next-Version: keine Auswahl = alle Mensen, ein Schalter wählt
-// genau diese Mensa aus
+// Keine Auswahl = alle Mensen, ein Schalter wählt genau diese Mensa aus
 await check("Filter: eine Mensa auswählen zeigt nur diese", async () => {
   const before = await page.locator("[data-mensa-group]:visible").count();
   await page.click("[data-filter-fab]");

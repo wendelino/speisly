@@ -4,7 +4,13 @@
 // `field: "removed"`: entfernte Ausgabe, `prev` beschreibt sie. Das Feld
 // führt zur Detailseite mit den Originaldaten (src/pages/admin/change/[id]).
 import { ExternalLink } from "@lucide/astro";
-import { CHANGE_LABEL, formatChangeValue, formatDateTime } from "@/lib/admin-format";
+import {
+  ADMIN_TD,
+  ADMIN_TH,
+  CHANGE_LABEL,
+  formatChangeValue,
+  formatDateTime,
+} from "@/lib/admin-format";
 import type { MealChangeField } from "@/server/queries/admin";
 
 type Props = {
@@ -19,8 +25,6 @@ type Props = {
   }[];
 };
 const { changes } = Astro.props;
-const TH = "px-3 py-2 text-left font-semibold";
-const TD = "px-3 py-2 align-top";
 const withTime = changes.some((c) => c.createdAt);
 ---
 
@@ -32,22 +36,22 @@ const withTime = changes.some((c) => c.createdAt);
       <table class="w-full min-w-[40rem] text-sm">
         <thead class="bg-muted/60 text-muted-foreground">
           <tr>
-            {withTime && <th class={TH}>Zeit</th>}
-            <th class={TH}>Gericht</th>
-            <th class={TH}>Feld</th>
-            <th class={TH}>Vorher</th>
-            <th class={TH}>Nachher</th>
+            {withTime && <th class={ADMIN_TH}>Zeit</th>}
+            <th class={ADMIN_TH}>Gericht</th>
+            <th class={ADMIN_TH}>Feld</th>
+            <th class={ADMIN_TH}>Vorher</th>
+            <th class={ADMIN_TH}>Nachher</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border/70">
           {changes.map((change) => (
             <tr>
               {withTime && (
-                <td class={`${TD} whitespace-nowrap`}>
+                <td class={`${ADMIN_TD} whitespace-nowrap`}>
                   {formatDateTime(change.createdAt ?? null)}
                 </td>
               )}
-              <td class={TD}>
+              <td class={ADMIN_TD}>
                 <span class="inline-flex items-center gap-1.5">
                   <a
                     class="font-semibold text-primary underline-offset-4 hover:underline"
@@ -66,7 +70,7 @@ const withTime = changes.some((c) => c.createdAt);
                   </a>
                 </span>
               </td>
-              <td class={TD}>
+              <td class={ADMIN_TD}>
                 <a
                   class="text-primary underline-offset-4 hover:underline"
                   href={`/admin/change/${change.id}`}
@@ -75,10 +79,10 @@ const withTime = changes.some((c) => c.createdAt);
                   {CHANGE_LABEL[change.field]}
                 </a>
               </td>
-              <td class={`${TD} break-all text-muted-foreground`}>
+              <td class={`${ADMIN_TD} break-all text-muted-foreground`}>
                 {formatChangeValue(change.prev)}
               </td>
-              <td class={`${TD} break-all`}>{formatChangeValue(change.next)}</td>
+              <td class={`${ADMIN_TD} break-all`}>{formatChangeValue(change.next)}</td>
             </tr>
           ))}
         </tbody>

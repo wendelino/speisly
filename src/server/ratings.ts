@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Locale } from "@/i18n/locales";
-import { commentLike, mealRating } from "@/lib/db/schema/schema";
+import { commentLike, mealRating, mensaMeal } from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
 import { findFlaggedWords } from "./comment-filter";
 import { db } from "./db";
@@ -53,6 +53,28 @@ export type RatedServing = {
   dishKey: string;
 };
 
+/**
+ * Die Ausgabe, sofern sie zum Gericht gehört. Text und Schlüssel der
+ * Bewertung kommen so aus der DB, nie vom Client.
+ */
+export async function findRatableServing(
+  mealId: string,
+  mensaMealId: string
+): Promise<RatedServing | null> {
+  const [serving] = await db
+    .select({
+      mensaId: mensaMeal.mensaId,
+      date: mensaMeal.date,
+      name: mensaMeal.name,
+      subtitle: mensaMeal.subtitle,
+      dishKey: mensaMeal.dishKey,
+    })
+    .from(mensaMeal)
+    .where(and(eq(mensaMeal.id, mensaMealId), eq(mensaMeal.mealId, mealId)))
+    .limit(1);
+  return serving ?? null;
+}
+
 export type UpsertRatingResult = {
   result: "created" | "updated";
   ratingId: string;
@@ -88,12 +110,21 @@ function statusFor(comment: string | null) {
  *
  * `locale`: Sprache der Seite; gespeichert mit einem neuen oder geänderten
  * Kommentar (Kontext für die Moderation), ein unveränderter behält seine.
+ *
+ * `previous`: bisherige Bewertung, falls der Aufrufer sie schon gelesen hat
+ * (`null`: keine); sonst wird sie hier gelesen, wenn ein Kommentar kommt.
  */
 export async function upsertRating(
   userId: string,
   input: RatingInput,
   serving: RatedServing,
-  locale: Locale | null = null
+  {
+    locale = null,
+    previous,
+  }: {
+    locale?: Locale | null;
+    previous?: { comment: string | null } | null;
+  } = {}
 ): Promise<UpsertRatingResult> {
   const values = {
     value: input.value,
@@ -106,9 +137,9 @@ export async function upsertRating(
     input.comment === undefined ? undefined : input.comment.trim() || null;
   const { status: commentStatus, words } = statusFor(comment ?? null);
   // vorheriger Text: entscheidet über Likes und Benachrichtigung
-  const [previous] =
-    comment === undefined
-      ? []
+  const [before] =
+    comment === undefined || previous !== undefined
+      ? [previous]
       : await db
           .select({ comment: mealRating.comment })
           .from(mealRating)
@@ -159,7 +190,7 @@ export async function upsertRating(
     });
   const changed =
     comment !== undefined &&
-    (row?.created || (previous?.comment ?? null) !== comment);
+    (row?.created || (before?.comment ?? null) !== comment);
   // Likes gelten dem Text: ein neuer oder entfernter Kommentar startet ohne
   if (row && !row.created && changed) {
     await db.delete(commentLike).where(eq(commentLike.ratingId, row.id));

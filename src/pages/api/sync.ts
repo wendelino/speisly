@@ -20,8 +20,9 @@ import { reportSyncRun } from "@/server/sync-summary";
  *   POST /api/sync?scope=warm      nur Pre-Warm (nach dem Serverstart)
  *
  * Authorization: Bearer <API_BEARER_TOKEN>
- * Content-Type: application/json  (ohne Content-Type blockt Astros
- * CSRF-Schutz `checkOrigin` POSTs ohne Origin-Header mit 403)
+ * Content-Type: application/json  (ohne Content-Type oder mit einem
+ * Formular-Typ blockt der CSRF-Schutz in src/server/origin-check.ts POSTs
+ * ohne Origin-Header mit 403)
  */
 export const prerender = false;
 

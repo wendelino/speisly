@@ -1,5 +1,5 @@
 /**
- * Produktionsstart (`bun run start`), ersetzt src/_boot.ts.
+ * Produktionsstart (`bun run start`):
  *
  * - startet den Astro-Server (`@astrojs/node`, Build in dist/) mit eigenem
  *   HTTP-Server, damit Antworten komprimiert werden (./compress.mjs)

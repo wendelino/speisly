@@ -1,6 +1,9 @@
-import { and, count, eq, isNotNull } from "drizzle-orm";
+import { and, count, eq, isNotNull, sql } from "drizzle-orm";
 import { commentLike, mealRating } from "@/lib/db/schema/schema";
 import { db } from "./db";
+
+/** Anzahl der Likes einer Bewertung, als Spalte in Abfragen auf `meal_rating` */
+export const likeCount = sql<number>`(select count(*) from ${commentLike} where ${commentLike.ratingId} = ${mealRating.id})::int`;
 
 export type LikeResult =
   | { ok: true; dishKey: string; likes: number }

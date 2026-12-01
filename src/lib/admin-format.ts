@@ -1,8 +1,25 @@
+import { format, parseISO } from "date-fns";
+import { de } from "date-fns/locale";
+import { formatDecimal, formatEuro } from "@/i18n/format";
 import { isLocale, LOCALE_INFO } from "@/i18n/locales";
-import { TIME_ZONE } from "./dates";
-import { formatDecimalDe, formatEuroDe } from "./format";
+import { TIME_ZONE, toIsoDay } from "./dates";
 
-/** Anzeige im Admin-Bereich (src/pages/admin) */
+/** Anzeige im Admin-Bereich (src/pages/admin) und in Server-Meldungen, Deutsch */
+
+export const formatDecimalDe = (value: number, digits = 1) =>
+  formatDecimal(value, "de", digits);
+export const formatEuroDe = (cents: number) => formatEuro(cents, "de");
+
+/** Tag (`YYYY-MM-DD` oder `Date` um 00:00 UTC aus der DB) → „Mi, 07.10.26“ */
+export function formatAdminDay(date: Date | string): string {
+  const isoDay = typeof date === "string" ? date : toIsoDay(date);
+  // parseISO: reiner Tag als lokale Mitternacht, unabhängig von der Zeitzone
+  return format(parseISO(isoDay), "EEE, dd.MM.yy", { locale: de });
+}
+
+/** Klassen für Kopf- und Datenzellen der Admin-Tabellen */
+export const ADMIN_TH = "px-3 py-2 text-left font-semibold";
+export const ADMIN_TD = "px-3 py-2 align-top";
 
 export function formatDateTime(value: Date | string | null): string {
   if (!value) {

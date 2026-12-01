@@ -7,7 +7,7 @@ import {
   mensaMeal,
   pushSubscription,
 } from "@/lib/db/schema/schema";
-import { db } from "../../db";
+import { db, type Tx } from "../../db";
 import { newDishKey } from "./key";
 import { compareDishTexts, isTypo } from "./similarity";
 import { dishTextOf } from "./text";
@@ -37,8 +37,6 @@ export type CurateResult = {
 };
 
 export type CurateError = "not-found" | "same-key" | "other-scope" | "own-key";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 function result(
   servings: { mealId: string; date: Date }[],

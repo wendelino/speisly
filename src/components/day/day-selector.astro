@@ -5,8 +5,8 @@
 // Kalender-Button.
 import { CalendarDays } from "@lucide/astro";
 import { fmt } from "@/i18n";
-import { addDays } from "@/lib/dates";
-import { formatDay, isoDayToLocalDate } from "@/lib/format";
+import { addDays, isWeekend } from "@/lib/dates";
+import { formatDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -21,8 +21,6 @@ const { today, selected = today } = Astro.props;
 const { t, href, locale } = Astro.locals.i18n;
 const ds = t.plan.daySelector;
 
-const isWeekend = (isoDay: string) =>
-  [0, 6].includes(isoDayToLocalDate(isoDay).getDay());
 const days = [today];
 for (let d = addDays(today, 1); days.length < DAYS_IN_STRIP; d = addDays(d, 1)) {
   if (!isWeekend(d)) {

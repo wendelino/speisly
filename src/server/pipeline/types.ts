@@ -6,8 +6,6 @@ export type DateRange = {
   to: string;
 };
 
-export type DateInput = string | DateRange;
-
 // Meal data types
 type MealAvailability = {
   /**
@@ -108,15 +106,6 @@ export type MeineMensaResponse = {
 export type Location = {
   id: number;
   name: string;
-};
-
-// Function parameter types
-export type GetMealDataParams = {
-  date: DateInput;
-};
-
-export type GetExistingMensaMealsParams = {
-  date: DateInput;
 };
 
 // Function return types

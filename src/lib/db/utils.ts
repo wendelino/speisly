@@ -1,13 +1,11 @@
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { timestamp, varchar } from "drizzle-orm/pg-core";
 
 export const ID_LENGTH = 32;
 
+/** Zufällige ID aus `ID_LENGTH` Hex-Zeichen */
 export function genId(): string {
-  return createHash("sha256")
-    .update(Math.random().toString() + Date.now().toString())
-    .digest("hex")
-    .substring(0, ID_LENGTH);
+  return randomBytes(ID_LENGTH / 2).toString("hex");
 }
 
 export const timeStampUtils = {

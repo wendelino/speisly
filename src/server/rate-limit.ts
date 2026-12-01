@@ -50,7 +50,7 @@ const SWEEP_INTERVAL_MS = MINUTE;
  * Obergrenze für Schlüssel im Speicher. Wer massenhaft IPs vortäuscht, soll
  * den Speicher nicht füllen können; darüber fliegen die ältesten Schlüssel.
  */
-export const MAX_KEYS = 20_000;
+const MAX_KEYS = 20_000;
 
 export function createRateLimiter(
   now: () => number = Date.now,

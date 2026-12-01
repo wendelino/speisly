@@ -25,11 +25,10 @@ import {
 import { syncRun } from "@/lib/db/schema/sync-run";
 import type { ReportReason } from "@/lib/report-reasons";
 import { db } from "../db";
-import {
-  type Location,
-  MEAL_SRC_ID_MAPPINGS,
-  type MeineMensaFoodPlanItem,
-  type MeineMensaResponse,
+import type {
+  Location,
+  MeineMensaFoodPlanItem,
+  MeineMensaResponse,
 } from "../pipeline/types";
 import { normalizeSrcId } from "../pipeline/utils";
 
@@ -49,8 +48,14 @@ const unreviewedComment = and(
   isNull(mealRating.commentModeratedAt)
 );
 
+export type OpenCounts = {
+  openErrors: number;
+  openFeedback: number;
+  pendingComments: number;
+};
+
 /** Offene Fehler, offenes Feedback und ungeprüfte Kommentare (Übersicht und Navigation) */
-export async function openCounts() {
+export async function openCounts(): Promise<OpenCounts> {
   const [[errors], [openFeedback], [pendingComments]] = await Promise.all([
     db
       .select({ count: count() })
@@ -87,6 +92,22 @@ export function listSyncRuns(limit = PAGE) {
     .from(syncRun)
     .orderBy(desc(syncRun.startedAt))
     .limit(limit);
+}
+
+/** Rohe API-Antworten eines Laufs, ohne Body (der kann mehrere MB groß sein) */
+function runResponses(syncRunId: string) {
+  return db
+    .select({
+      id: apiResponse.id,
+      url: apiResponse.url,
+      status: apiResponse.status,
+      durationMs: apiResponse.durationMs,
+      bytes: sql<number>`octet_length(${apiResponse.body})`,
+      createdAt: apiResponse.createdAt,
+    })
+    .from(apiResponse)
+    .where(eq(apiResponse.syncRunId, syncRunId))
+    .orderBy(apiResponse.createdAt);
 }
 
 export async function getSyncRun(id: string) {
@@ -127,19 +148,7 @@ export async function getSyncRun(id: string) {
       .from(errorLog)
       .where(eq(errorLog.lastSyncRunId, id))
       .orderBy(desc(errorLog.lastSeenAt)),
-    // rohe API-Antworten, ohne Body (der kann mehrere MB groß sein)
-    db
-      .select({
-        id: apiResponse.id,
-        url: apiResponse.url,
-        status: apiResponse.status,
-        durationMs: apiResponse.durationMs,
-        bytes: sql<number>`octet_length(${apiResponse.body})`,
-        createdAt: apiResponse.createdAt,
-      })
-      .from(apiResponse)
-      .where(eq(apiResponse.syncRunId, id))
-      .orderBy(apiResponse.createdAt),
+    runResponses(id),
   ]);
   return { run, changes, removals, errors, responses };
 }
@@ -183,9 +192,7 @@ async function originalItems(
   }
   return plans
     .flatMap((row) => (JSON.parse(row.body) as MeineMensaResponse).data)
-    .filter(
-      (item) => normalizeSrcId(item.food.id, MEAL_SRC_ID_MAPPINGS) === srcId
-    )
+    .filter((item) => normalizeSrcId(item.food.id) === srcId)
     .map((item) => ({ ...item, locationName: names.get(item.location_id) }))
     .sort(
       (a, b) => a.date.localeCompare(b.date) || a.location_id - b.location_id
@@ -239,16 +246,17 @@ export async function getChangeDetail(id: string) {
   if (!entry) {
     return null;
   }
-  const [run, original] = entry.syncRunId
+  const [[run], responses, original] = entry.syncRunId
     ? await Promise.all([
-        getSyncRun(entry.syncRunId),
+        db.select().from(syncRun).where(eq(syncRun.id, entry.syncRunId)),
+        runResponses(entry.syncRunId),
         originalItems(entry.syncRunId, entry.srcId),
       ])
-    : [null, null];
+    : [[], [], null];
   return {
     change: change ?? null,
     removal: removal ?? null,
-    run: run && { ...run.run, responses: run.responses },
+    run: run ? { ...run, responses } : null,
     original,
   };
 }
@@ -530,7 +538,7 @@ export async function setFeedbackDone(id: string, done: boolean) {
       status: done ? "done" : "open",
       handledAt: done ? sql`now()` : null,
     })
-    .where(and(eq(feedback.id, id)))
+    .where(eq(feedback.id, id))
     .returning({ id: feedback.id });
   return rows.length > 0;
 }

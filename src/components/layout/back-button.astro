@@ -1,6 +1,6 @@
 ---
-// Zurück-Link: geht in der History zurück, wenn es eine gibt, sonst zur
-// Startseite
+// Zurück-Link: geht in der History zurück, wenn die vorige Seite von uns ist,
+// sonst (Einstieg von außen, neuer Tab) zur Startseite
 import { ArrowLeft } from "@lucide/astro";
 import Button from "@/components/ui/button.astro";
 
@@ -19,7 +19,14 @@ const { t, href } = Astro.locals.i18n;
     "[data-back-button]"
   )) {
     link.addEventListener("click", (event) => {
-      if (window.history.length > 1) {
+      let sameOrigin = false;
+      try {
+        sameOrigin =
+          new URL(document.referrer).origin === window.location.origin;
+      } catch {
+        // kein oder ungültiger Referrer
+      }
+      if (sameOrigin && window.history.length > 1) {
         event.preventDefault();
         window.history.back();
       }

@@ -1,13 +1,16 @@
 ---
 // Tabelle der Sync-Läufe (Übersicht und /admin/sync)
-import { formatDateTime, formatDuration } from "@/lib/admin-format";
+import {
+  ADMIN_TD,
+  ADMIN_TH,
+  formatDateTime,
+  formatDuration,
+} from "@/lib/admin-format";
 import type { syncRun } from "@/lib/db/schema/sync-run";
 import StatusBadge from "./status-badge.astro";
 
 type Props = { runs: (typeof syncRun.$inferSelect)[] };
 const { runs } = Astro.props;
-const TH = "px-3 py-2 text-left font-semibold";
-const TD = "px-3 py-2 align-top";
 ---
 
 {
@@ -18,19 +21,19 @@ const TD = "px-3 py-2 align-top";
       <table class="w-full min-w-[42rem] text-sm">
         <thead class="bg-muted/60 text-muted-foreground">
           <tr>
-            <th class={TH}>Start</th>
-            <th class={TH}>Scope</th>
-            <th class={TH}>Status</th>
-            <th class={TH}>Dauer</th>
-            <th class={TH}>Gerichte neu / geändert</th>
-            <th class={TH}>Ausgaben neu / geändert / entfernt</th>
-            <th class={TH}>Bilder</th>
+            <th class={ADMIN_TH}>Start</th>
+            <th class={ADMIN_TH}>Scope</th>
+            <th class={ADMIN_TH}>Status</th>
+            <th class={ADMIN_TH}>Dauer</th>
+            <th class={ADMIN_TH}>Gerichte neu / geändert</th>
+            <th class={ADMIN_TH}>Ausgaben neu / geändert / entfernt</th>
+            <th class={ADMIN_TH}>Bilder</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border/70">
           {runs.map((run) => (
             <tr class="hover:bg-muted/40">
-              <td class={TD}>
+              <td class={ADMIN_TD}>
                 <a
                   class="font-semibold text-primary underline-offset-4 hover:underline"
                   href={`/admin/sync/${run.id}`}
@@ -38,20 +41,20 @@ const TD = "px-3 py-2 align-top";
                   {formatDateTime(run.startedAt)}
                 </a>
               </td>
-              <td class={TD}>{run.scope}</td>
-              <td class={TD}>
+              <td class={ADMIN_TD}>{run.scope}</td>
+              <td class={ADMIN_TD}>
                 <StatusBadge status={run.status} />
                 {run.massRemoval && <span class="ml-1 text-rose text-xs">Notbremse</span>}
               </td>
-              <td class={TD}>{formatDuration(run.durationMs)}</td>
-              <td class={TD}>{run.newMeals} / {run.changedMeals}</td>
-              <td class={TD}>
+              <td class={ADMIN_TD}>{formatDuration(run.durationMs)}</td>
+              <td class={ADMIN_TD}>{run.newMeals} / {run.changedMeals}</td>
+              <td class={ADMIN_TD}>
                 {run.newServings} / {run.changedServings} / {run.removedServings}
                 {run.keptServings > 0 && (
                   <span class="text-muted-foreground"> ({run.keptServings} behalten)</span>
                 )}
               </td>
-              <td class={TD}>
+              <td class={ADMIN_TD}>
                 {run.imagesCreated}
                 {run.imagesFailed > 0 && (
                   <span class="text-rose"> ({run.imagesFailed} fehlgeschlagen)</span>

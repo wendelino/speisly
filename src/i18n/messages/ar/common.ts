@@ -21,7 +21,6 @@ export default {
     suggestion: "Speisly متوفر أيضًا باللغة العربية.",
     switch: "التبديل",
     dismiss: "إغلاق",
-    legalOnlyEnglish: "هذا النص متوفر باللغتين الألمانية والإنجليزية فقط.",
   },
   footer: {
     nav: "تذييل الصفحة",

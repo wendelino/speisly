@@ -110,6 +110,8 @@ type Deps = {
   fetch?: typeof fetch;
   /** Nur für Tests: JWKS ohne Netzwerk */
   jwks?: JWTVerifyGetKey;
+  /** Fehler beim Provider melden (server/admin.ts: `logError`) */
+  onError?: (message: string, error: unknown) => void;
 };
 
 const base64url = (bytes: Buffer) => bytes.toString("base64url");
@@ -176,6 +178,7 @@ export function createAdminAuth({
   secret,
   fetch: fetchImpl = fetch,
   jwks,
+  onError = (message, error) => console.error(`[admin-auth] ${message}`, error),
 }: Deps) {
   const key = new TextEncoder().encode(secret);
   // eigener Schlüssel fürs Verschlüsseln, abgeleitet aus demselben Secret
@@ -405,7 +408,20 @@ export function createAdminAuth({
     if (!code) {
       return { ok: false, status: 400, reason: "Kein Code vom Provider" };
     }
-    const discovered = await getDiscovery();
+    const providerFailed = (error: unknown): LoginResult => {
+      onError("Admin login failed", error);
+      return {
+        ok: false,
+        status: 502,
+        reason: "Anmeldung beim Provider fehlgeschlagen",
+      };
+    };
+    let discovered: Discovery;
+    try {
+      discovered = await getDiscovery();
+    } catch (error) {
+      return providerFailed(error);
+    }
     // RFC 9207: der Provider nennt sich in der Antwort selbst
     const iss = params.get("iss");
     if (iss && iss !== discovered.issuer) {
@@ -432,12 +448,7 @@ export function createAdminAuth({
         audience: settings.clientId,
       }));
     } catch (error) {
-      console.error("[admin-auth] login failed", error);
-      return {
-        ok: false,
-        status: 502,
-        reason: "Anmeldung beim Provider fehlgeschlagen",
-      };
+      return providerFailed(error);
     }
     if (claims.nonce !== flow.nonce || !claims.sub) {
       return { ok: false, status: 400, reason: "Ungültiges ID-Token" };
@@ -509,7 +520,7 @@ export function createAdminAuth({
       // 400/401: invalid_grant – abgelaufen, widerrufen oder schon verbraucht
       const rejected = status === 400 || status === 401;
       if (!rejected) {
-        console.error("[admin-auth] refresh failed", error);
+        onError("Admin session refresh failed", error);
       }
       return { ok: false, rejected };
     }
@@ -572,7 +583,7 @@ export function createAdminAuth({
         }),
       });
     } catch (error) {
-      console.error("[admin-auth] revoke failed", error);
+      onError("Admin token revoke failed", error);
     }
   }
 

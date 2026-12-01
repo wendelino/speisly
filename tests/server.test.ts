@@ -1,6 +1,7 @@
 /**
- * Start-Wrapper (server/): Komprimierung, Cron-Aufrufe und Prüfung der Umgebung. Der Zusammenbau
- * mit dem echten Astro-Build wird E2E geprüft (docs, Phase 9).
+ * Start-Wrapper (server/): Komprimierung, Cron-Aufrufe und Prüfung der
+ * Umgebung. Den Zusammenbau mit dem echten Astro-Build prüft
+ * scripts/e2e/smoke.ts.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import http from "node:http";
@@ -8,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import zlib from "node:zlib";
 import { envSchema } from "../env-schema.mjs";
 import { createCompression, negotiateEncoding } from "../server/compress.mjs";
-import { SCHEDULES, startCron, triggerSync } from "../server/cron.mjs";
+import { startCron, triggerSync } from "../server/cron.mjs";
 import { invalidEnv } from "../server/env.mjs";
 
 describe("negotiateEncoding", () => {
@@ -146,15 +147,6 @@ describe("compression middleware", () => {
 });
 
 describe("cron", () => {
-  test("schedules match the previous _boot.ts", () => {
-    expect(SCHEDULES).toEqual([
-      { cron: "17 7,10,17 * * 1-5", scope: "today" },
-      { cron: "17 2 * * 0-4", scope: "week" },
-      { cron: "1 0 * * *", scope: "midnight" },
-      { cron: "0 18 * * 0-4", scope: "notify" },
-    ]);
-  });
-
   test("triggerSync posts with bearer token and JSON content type", async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const fake = ((url: string, init: RequestInit) => {
@@ -235,8 +227,6 @@ describe("invalidEnv", () => {
     DATABASE_URL: "postgresql://u:p@localhost/db",
     JWT_SECRET: "s",
     IP_HASH_SECRET: "i",
-    MEINE_MENSA_API_URL: "https://api.example.test/api",
-    IMAGE_SOURCE_URL: "https://bilder.example.test/mediathek/",
     ALLERGEN_INFO_URL: "https://allergene.example.test/",
   };
 

@@ -18,10 +18,12 @@ function serving(mealId: string, date: string, name: string): MensaMealRecord {
   };
 }
 
+const DAY = { from: "2026-12-01", to: "2026-12-01" };
+
 describe("translateServings", () => {
   test("without AI nothing happens", async () => {
     let loaded = false;
-    const result = await translateServings("2026-12-01", {
+    const result = await translateServings(DAY, {
       translate: null,
       load: () => {
         loaded = true;
@@ -33,7 +35,7 @@ describe("translateServings", () => {
   });
 
   test("errors only warn", async () => {
-    const result = await translateServings("2026-12-01", {
+    const result = await translateServings(DAY, {
       translate: () => Promise.reject(new Error("down")),
       load: () => Promise.reject(new Error("db down")),
     });

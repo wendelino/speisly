@@ -1,21 +1,21 @@
 /**
- * Framework-unabhängige Performance-Messung für Speisly.
+ * Performance-Messung für Speisly.
  *
  * Misst für eine feste Menge repräsentativer URLs:
  *  - Server: TTFB/Latenz p50/p95/p99 + Durchsatz unter Last, DB-Queries pro Request
  *  - Payload: HTML-Größe (roh + gzip)
  *  - Browser (Chromium via playwright-core): JS-Bytes, Anzahl JS-Dateien,
- *    Folge-Requests an den eigenen Server (z. B. Server Actions),
- *    DB-Queries pro echtem Seitenaufruf (inkl. Prefetches/Actions), Hydration-/Konsolenfehler
+ *    Folge-Requests an den eigenen Server (z. B. Actions, Server Islands),
+ *    DB-Queries pro echtem Seitenaufruf (inkl. Prefetches), Hydration-/Konsolenfehler
  *  - optional Lighthouse (mobil, simuliertes Throttling)
  *
  * Aufruf:
- *   DATABASE_URL=… bun scripts/perf/measure.ts --base http://localhost:3000 --label next \
- *     [--duration 15] [--concurrency 10] [--lighthouse] [--pages home,static]
- *     [--out docs/perf/next.json]
+ *   DATABASE_URL=… bun scripts/perf/measure.ts [--base http://localhost:4321] \
+ *     [--label run] [--duration 15] [--concurrency 10] [--lighthouse]
+ *     [--pages home,static] [--out <datei>.json]
  *
  * Voraussetzung: Datenbank mit `scripts/dev/seed.ts` befüllt, Server läuft,
- * Postgres mit `pg_stat_statements` (siehe docs/perf-baseline.md).
+ * Postgres mit `pg_stat_statements` (siehe docs/perf-stack.md, „Server messen“).
  */
 
 import { execFile } from "node:child_process";
@@ -27,7 +27,7 @@ import { chromium } from "playwright-core";
 
 const { values: args } = parseArgs({
   options: {
-    base: { type: "string", default: "http://localhost:3000" },
+    base: { type: "string", default: "http://localhost:4321" },
     // optional: Browser und Lighthouse über eine andere URL (z. B. Reverse Proxy),
     // Server-Latenz wird weiterhin direkt gegen --base gemessen
     "browser-base": { type: "string" },
@@ -211,13 +211,13 @@ async function browserMetrics(path: string) {
   const start = performance.now();
   await page.goto(BROWSER_BASE + path, { waitUntil: "networkidle" });
   const loadMs = Math.round(performance.now() - start);
-  // let late effects (prefetches, server actions in useEffect) finish
+  // späte Effekte (Prefetches, Server Islands, Actions) abwarten
   await sleep(3000);
   const after = await dbQueries();
   await browser.close();
 
   // Skripte erneut laden und selbst messen: unabhängig davon, ob der Server
-  // komprimiert (Next: ja, @astrojs/node: nein, macht in Prod der Proxy)
+  // komprimiert (`bun run start`: ja, `astro dev`: nein)
   let jsBytes = 0;
   let jsGzipBytes = 0;
   for (const url of scriptUrls) {

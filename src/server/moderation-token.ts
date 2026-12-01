@@ -1,4 +1,4 @@
-import { JWT_ALGORITHM, JWT_SECRET } from "astro:env/server";
+import { JWT_SECRET } from "astro:env/server";
 import { createHash } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 
@@ -13,7 +13,8 @@ import { jwtVerify, SignJWT } from "jose";
 export type ModerationAction = "approved" | "rejected";
 
 const AUDIENCE = "speisly-comment-moderation";
-export const MODERATION_TOKEN_TTL = "48h";
+const MODERATION_TOKEN_TTL = "48h";
+const ALGORITHM = "HS256";
 
 const secret = new TextEncoder().encode(JWT_SECRET);
 
@@ -27,7 +28,7 @@ export function signModerationToken(
   action: ModerationAction
 ): Promise<string> {
   return new SignJWT({ rid: ratingId, h: commentHash(comment), act: action })
-    .setProtectedHeader({ alg: JWT_ALGORITHM })
+    .setProtectedHeader({ alg: ALGORITHM })
     .setAudience(AUDIENCE)
     .setIssuedAt()
     .setExpirationTime(MODERATION_TOKEN_TTL)
@@ -46,7 +47,7 @@ export async function verifyModerationToken(
 ): Promise<ModerationClaim | null> {
   try {
     const { payload } = await jwtVerify(token, secret, {
-      algorithms: [JWT_ALGORITHM],
+      algorithms: [ALGORITHM],
       audience: AUDIENCE,
     });
     const { rid, h, act } = payload;

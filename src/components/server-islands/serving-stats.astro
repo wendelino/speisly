@@ -1,6 +1,7 @@
 ---
 // Server Island „Angebotshistorie“: wird nach der Seite separat geladen
-// (GET /_server-islands/…) und unabhängig von der Seite gecacht (Phase 6).
+// (GET /_server-islands/…) und unabhängig von der Seite gecacht
+// (servingStatsPolicy, src/server/cache-policy.ts).
 import MealServingStats from "@/components/meal/meal-serving-stats.astro";
 import type { Locale } from "@/i18n";
 import { servingStatsPolicy } from "@/server/cache-policy";

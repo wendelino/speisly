@@ -9,8 +9,8 @@
 // über Styles, motion wird erst für die Ausroll-Animation nachgeladen.
 import { ArrowLeft, ArrowRight, LoaderCircle } from "@lucide/astro";
 import Skeleton from "@/components/ui/skeleton.astro";
-import { addDays, DAY_WINDOW, diffDays } from "@/lib/dates";
-import { formatDay, formatRelativeDay, isoDayToLocalDate } from "@/lib/format";
+import { addDays, DAY_WINDOW, diffDays, isWeekend } from "@/lib/dates";
+import { formatDay, formatRelativeDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -23,8 +23,6 @@ type Props = {
 const { date, today } = Astro.props;
 const { href, locale } = Astro.locals.i18n;
 
-const isWeekend = (isoDay: string) =>
-  [0, 6].includes(isoDayToLocalDate(isoDay).getDay());
 
 /** nächster Werktag in Richtung `step`, null außerhalb von DAY_WINDOW */
 function neighbour(step: 1 | -1): string | null {

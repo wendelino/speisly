@@ -1,6 +1,7 @@
 import { asc, inArray } from "drizzle-orm";
 import { dishText } from "@/lib/db/schema/schema";
 import { db } from "../../db";
+import { chunks } from "../../utils";
 import type { Decision, KnownText } from "./match";
 import type { DishText } from "./text";
 
@@ -14,7 +15,7 @@ export async function loadKnownTexts(scopes: string[]): Promise<KnownText[]> {
   }
   const rows: KnownText[] = [];
   // inArray mit sehr vielen Werten sprengt die Parametergrenze von Postgres
-  for (let i = 0; i < scopes.length; i += 1000) {
+  for (const batch of chunks(scopes, 1000)) {
     rows.push(
       ...(await db
         .select({
@@ -24,7 +25,7 @@ export async function loadKnownTexts(scopes: string[]): Promise<KnownText[]> {
           dishKey: dishText.dishKey,
         })
         .from(dishText)
-        .where(inArray(dishText.scope, scopes.slice(i, i + 1000)))
+        .where(inArray(dishText.scope, batch))
         .orderBy(asc(dishText.createdAt), asc(dishText.text)))
     );
   }

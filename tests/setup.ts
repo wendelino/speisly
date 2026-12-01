@@ -1,7 +1,8 @@
 /**
  * Preload für `bun test`: stellt die virtuellen Astro-Module bereit, die es
- * nur innerhalb von Vite/Astro gibt. Werte kommen aus der Umgebung
- * (Bun lädt `.env`/`.env.local` automatisch).
+ * nur innerhalb von Vite/Astro gibt. Werte: Defaults aus env-schema.mjs,
+ * einige aus der Umgebung (Bun lädt `.env`/`.env.local` automatisch), der
+ * Rest fest für die Tests.
  *
  * Mit DATABASE_URL schreiben die Integrationstests in diese DB. Was dabei in
  * `error_log` und `api_response` landet, räumt `afterAll` wieder ab (siehe
@@ -10,9 +11,20 @@
 
 import { afterAll, beforeAll } from "bun:test";
 import { plugin } from "bun";
+import { envSchema } from "../env-schema.mjs";
 
 const env = process.env;
 const TEST_API_URL = "https://api.example.test";
+
+// Defaults aus env-schema.mjs (ohne Default: undefined, also optionale
+// Dienste wie Telegram, Web-Push, Umami und KI aus, auch wenn `.env` sie
+// setzt); überschrieben wird nur, was die Tests brauchen
+const defaults = Object.fromEntries(
+  Object.entries(envSchema).map(([name, field]) => [
+    name,
+    "default" in field ? field.default : undefined,
+  ])
+);
 
 plugin({
   name: "astro-env-for-tests",
@@ -20,13 +32,10 @@ plugin({
     build.module("astro:env/server", () => ({
       loader: "object",
       exports: {
+        ...defaults,
         DATABASE_URL: env.DATABASE_URL,
         JWT_SECRET: env.JWT_SECRET ?? "test-secret",
-        JWT_ALGORITHM: env.JWT_ALGORITHM ?? "HS256",
         IP_HASH_SECRET: env.IP_HASH_SECRET ?? "test-ip-secret",
-        LEGAL_NAME: undefined,
-        LEGAL_ADDRESS: undefined,
-        LEGAL_EMAIL: undefined,
         API_BEARER_TOKEN: env.API_BEARER_TOKEN ?? "test-token",
         // fest: Tests rufen die API nie echt auf, und gespeicherte
         // Test-Antworten (`api_response`) sind an der URL erkennbar
@@ -34,23 +43,10 @@ plugin({
         IMAGE_DIR: env.IMAGE_DIR ?? "./data/img-test",
         IMAGE_SOURCE_URL: "https://meine-mensa.de/mediathek/",
         ALLERGEN_INFO_URL: "https://allergene.example.test/",
-        TELEGRAM_BOT_TOKEN: undefined,
-        TELEGRAM_CHAT_ID: undefined,
         OIDC_ISSUER: "https://sso.example.test",
         OIDC_CLIENT_ID: "speisly-test",
         OIDC_CLIENT_SECRET: "test-client-secret",
-        ADMIN_GROUP: "speisly-admin",
         SITE_URL: env.SITE_URL ?? "https://speisly.de",
-        VAPID_PRIVATE_KEY: undefined,
-        VAPID_PUBLIC_KEY: undefined,
-        VAPID_SUBJECT: undefined,
-        UMAMI_SCRIPT_URL: undefined,
-        UMAMI_WEBSITE_ID: undefined,
-        // Tests rufen nie eine KI auf (ai.test.ts mit eigenem fetch)
-        AI_API_URL: undefined,
-        AI_API_TOKEN: undefined,
-        AI_MODEL: "mistralai/Mistral-Small-4-119B-2603",
-        AI_TRANSLATE_MODEL: "google/gemma-4-31B-it",
       },
     }));
   },

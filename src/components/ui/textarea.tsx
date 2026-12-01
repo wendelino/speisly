@@ -11,7 +11,6 @@ function Textarea({ className, ...props }: ComponentProps<"textarea">) {
         "field-sizing-content block min-h-20 py-3",
         className
       )}
-      data-slot="textarea"
       {...props}
     />
   );

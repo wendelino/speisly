@@ -35,7 +35,7 @@ const prices: { group: PriceGroup; cents: number; label: string }[] = [
               {formatEuro(price.cents, locale)}<small class="ms-0.5 text-[0.7em]">€</small>
             </>
           ) : (
-            <span aria-label={t.meal.prices.none}>{t.meal.noPrice}</span>
+            <><span aria-hidden="true">{t.meal.noPrice}</span><span class="sr-only">{t.meal.prices.none}</span></>
           )}
         </dd>
       </div>

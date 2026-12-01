@@ -21,7 +21,6 @@ export default {
     suggestion: "Speisly Türkçe olarak da mevcut.",
     switch: "Değiştir",
     dismiss: "Kapat",
-    legalOnlyEnglish: "Bu metin yalnızca Almanca ve İngilizce olarak mevcut.",
   },
   footer: {
     nav: "Alt bilgi",

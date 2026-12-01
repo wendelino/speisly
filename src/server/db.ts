@@ -26,3 +26,6 @@ if (!globalForDb.__speislyPool) {
 }
 
 export const db = drizzle({ client: pool });
+
+/** Transaktion (bzw. Savepoint) aus `db.transaction` */
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

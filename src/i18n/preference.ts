@@ -1,3 +1,4 @@
+import { writeCookie } from "@/lib/cookies";
 import type { entryRedirect } from "./entry-locale.mjs";
 
 /**
@@ -9,22 +10,15 @@ import type { entryRedirect } from "./entry-locale.mjs";
  * Netz darunter für Seiten, die gar nicht beim Server ankommen (Service
  * Worker, bfcache) und für `astro dev`.
  */
-export const LOCALE_COOKIE = "speisly-locale";
+const LOCALE_COOKIE = "speisly-locale";
 /** Hinweis „gibt es auch auf …“ geschlossen (localStorage) */
 export const SUGGESTION_DISMISSED_KEY = "speisly-locale-hint";
 
 const LOCALE_COOKIE_VALUE = /(?:^|;\s*)speisly-locale=([a-z]{2})(?:;|$)/;
-const ONE_YEAR = 365 * 24 * 60 * 60;
 
 /** Gewählte Sprache oder `null` */
 export function chosenLocale(): string | null {
   return LOCALE_COOKIE_VALUE.exec(document.cookie)?.[1] ?? null;
-}
-
-export function saveLocale(locale: string) {
-  const secure = location.protocol === "https:" ? "; Secure" : "";
-  // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store API fehlt in Safari/Firefox
-  document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax${secure}`;
 }
 
 /**
@@ -101,7 +95,7 @@ export function localeBoot(
  */
 export function switchLocaleOnClick(link: HTMLAnchorElement, locale: string) {
   link.addEventListener("click", (event) => {
-    saveLocale(locale);
+    writeCookie(LOCALE_COOKIE, locale);
     if (
       event.defaultPrevented ||
       event.button !== 0 ||

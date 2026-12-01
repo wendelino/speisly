@@ -2,7 +2,7 @@ import { MEINE_MENSA_API_URL } from "astro:env/server";
 import { toIsoDay } from "@/lib/dates";
 import { logError } from "../log";
 import type {
-  GetMealDataParams,
+  DateRange,
   GetMealDataResult,
   Location,
   MealData,
@@ -10,8 +10,7 @@ import type {
   MeineMensaResponse,
   MeineMensaResponseMeta,
 } from "./types";
-import { MEAL_SRC_ID_MAPPINGS } from "./types";
-import { fetchJson, normalizeDateRange, normalizeSrcId, toSlug } from "./utils";
+import { fetchJson, normalizeSrcId, toSlug } from "./utils";
 
 const MAX_FOOD_PLANS = 999;
 /**
@@ -19,30 +18,10 @@ const MAX_FOOD_PLANS = 999;
  * Merseburg) ist seit November 2026 dabei.
  */
 const EXCLUDED_LOCATION_IDS = new Set([7, 8, 13, 22]);
-/** aus der Umgebung (MEINE_MENSA_API_URL), ohne „/“ am Ende */
+/** MEINE_MENSA_API_URL (Default in env-schema.mjs), ohne „/“ am Ende */
 const API_URL = MEINE_MENSA_API_URL.replace(/\/+$/, "");
 
-/**
- * Fetches food plans from the Meine Mensa API
- */
-function fetchFoodPlans(
-  dateFrom: string,
-  dateTo: string
-): Promise<MeineMensaResponse> {
-  const params = new URLSearchParams({ date_from: dateFrom, date_to: dateTo });
-  return fetchJson<MeineMensaResponse>(`${API_URL}/food_plans?${params}`);
-}
-
-/**
- * Fetches all locations from the Meine Mensa API
- */
-function getLocations(): Promise<Location[]> {
-  return fetchJson<Location[]>(`${API_URL}/locations`);
-}
-
-/**
- * Transforms ingredient codes into human-readable format
- */
+/** Zutaten- und Kennzeichnungs-Codes mit Klartext (`A:Gluten`) */
 function transformIngredients(
   ingredients: string[],
   meta: MeineMensaResponseMeta
@@ -51,37 +30,6 @@ function transformIngredients(
     (ingredient) =>
       `${ingredient}:${meta.ingredients[ingredient] ?? meta.markers[ingredient] ?? "Unbekannt"}`
   );
-}
-
-/**
- * Extracts extras from food data, filtering out empty values
- */
-function extractExtras(food: MeineMensaFoodPlanItem["food"]): string[] {
-  return [food.extra_1, food.extra_2, food.extra_3, food.extra_4].filter(
-    (extra): extra is string => Boolean(extra)
-  );
-}
-
-/**
- * Creates a new meal data entry from food data. Name und Untertitel ersetzt
- * `toMealData` am Ende durch die des neuesten Tages.
- */
-function createMealDataFromFood(
-  food: MeineMensaFoodPlanItem["food"],
-  foodId: number
-): MealData {
-  const srcId = normalizeSrcId(foodId, MEAL_SRC_ID_MAPPINGS);
-
-  return {
-    src_id: srcId,
-    name: nameOf(food),
-    subtitle: food.name_2 ?? "",
-    imgPath: food.image_url,
-    priceStud: food.price_1,
-    priceWork: food.price_2,
-    priceGuest: food.price_3,
-    availability: [],
-  };
 }
 
 /** Name ohne Inhalt (null, leer, nur Leerzeichen) gilt als nicht geliefert */
@@ -103,9 +51,7 @@ function latestText(availability: MealData["availability"]) {
   return latest && { name: latest.name, subtitle: latest.subtitle };
 }
 
-/**
- * Adds availability information to a meal
- */
+/** Ausgabe (Mensa und Tag) zum Gericht hinzufügen */
 function addAvailabilityToMeal(
   mealData: MealData,
   item: MeineMensaFoodPlanItem,
@@ -129,23 +75,24 @@ function addAvailabilityToMeal(
     return;
   }
 
-  const ingredients = transformIngredients(item.food.ingredients, meta);
-  const extras = extractExtras(item.food);
-
+  const { food } = item;
   mealData.availability.push({
-    name: nameOf(item.food),
-    subtitle: item.food.name_2 ?? "",
+    name: nameOf(food),
+    subtitle: food.name_2 ?? "",
     date: item.date,
     src_mensaId: String(mensaInfo.id),
     mensaSlug: toSlug(mensaInfo.name),
     mensaName: mensaInfo.name,
-    ingredients,
-    extras,
+    ingredients: transformIngredients(food.ingredients, meta),
+    extras: [food.extra_1, food.extra_2, food.extra_3, food.extra_4].filter(
+      (extra): extra is string => Boolean(extra)
+    ),
   });
 }
 
 /**
- * Maps API response to internal meal data format
+ * API-Antwort in `MealData` umformen: ein Eintrag je Gericht (API-ID) mit
+ * allen Ausgaben
  */
 function toMealData(
   foodPlans: MeineMensaResponse,
@@ -154,13 +101,22 @@ function toMealData(
   const mealMap = new Map<number, MealData>();
 
   for (const item of foodPlans.data) {
-    const foodId = item.food.id;
-
-    if (!mealMap.has(foodId)) {
-      mealMap.set(foodId, createMealDataFromFood(item.food, foodId));
+    const { food } = item;
+    let mealData = mealMap.get(food.id);
+    if (!mealData) {
+      // Name und Untertitel ersetzt unten der Text des neuesten Tages
+      mealData = {
+        src_id: normalizeSrcId(food.id),
+        name: nameOf(food),
+        subtitle: food.name_2 ?? "",
+        imgPath: food.image_url,
+        priceStud: food.price_1,
+        priceWork: food.price_2,
+        priceGuest: food.price_3,
+        availability: [],
+      };
+      mealMap.set(food.id, mealData);
     }
-
-    const mealData = mealMap.get(foodId)!;
     addAvailabilityToMeal(mealData, item, locations, foodPlans.meta);
   }
 
@@ -175,15 +131,17 @@ function toMealData(
 }
 
 /**
- * Fetches meal data from the Meine Mensa API. Leere und verdächtig große
+ * Speiseplan im Zeitraum von der meine-mensa-API. Leere und verdächtig große
  * Antworten (> MAX_FOOD_PLANS) ergeben keine Daten.
  */
 export default async function getMealData({
-  date,
-}: GetMealDataParams): Promise<GetMealDataResult> {
-  const { from: dateFrom, to: dateTo } = normalizeDateRange(date);
-
-  const foodPlans = await fetchFoodPlans(dateFrom, dateTo);
+  from: dateFrom,
+  to: dateTo,
+}: DateRange): Promise<GetMealDataResult> {
+  const params = new URLSearchParams({ date_from: dateFrom, date_to: dateTo });
+  const foodPlans = await fetchJson<MeineMensaResponse>(
+    `${API_URL}/food_plans?${params}`
+  );
   const count = foodPlans.data.length;
   if (count === 0 || count > MAX_FOOD_PLANS) {
     if (count > MAX_FOOD_PLANS) {
@@ -196,8 +154,9 @@ export default async function getMealData({
     return { data: [], dates: [] };
   }
 
-  const locations = await getLocations();
-  locations.push({ id: 20, name: "unbekannt" }); // API ist nicht korrekt und gibt keine Location für id 20 zurück
+  const locations = await fetchJson<Location[]>(`${API_URL}/locations`);
+  // die API liefert keinen Standort zu ID 20, verwendet sie aber
+  locations.push({ id: 20, name: "unbekannt" });
   const meals = toMealData(foodPlans, locations);
 
   return {

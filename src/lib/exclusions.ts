@@ -32,7 +32,7 @@ const VALID = new Set<string>(EXCLUSION_CODES);
 const EXTRA = new Set<string>(EXTRA_EXCLUSIONS);
 const NUMBER_CODE = /^(\d+):/;
 
-export function isExclusionCode(value: string): value is ExclusionCode {
+function isExclusionCode(value: string): value is ExclusionCode {
   return VALID.has(value);
 }
 

@@ -1,5 +1,6 @@
 import type { I18n } from "@/i18n";
 import { LOCALE_INFO } from "@/i18n/locales";
+import type { FilterState } from "@/stores/filters";
 
 type PluralForms = {
   other: string;
@@ -231,8 +232,9 @@ export function filterBoot(
   };
 
   apply(state);
-  (window as Window & { speislyFilters?: unknown }).speislyFilters = {
-    initial: state,
+  window.speislyFilters = {
+    // Sortierung und Codes sind oben geprüft
+    initial: state as FilterState,
     apply,
     refresh: hints,
     cookies: COOKIES,

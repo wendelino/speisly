@@ -34,4 +34,4 @@ export function clientI18n(): ClientI18n {
 }
 
 // biome-ignore lint/performance/noBarrelFile: ein Import für Scripts im Browser (docs/i18n.md)
-export { count, fmt, formatDecimal, formatEuro, formatNumber } from "./format";
+export { count, fmt, formatNumber } from "./format";

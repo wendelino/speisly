@@ -88,5 +88,11 @@ declare namespace App {
   }
 }
 
+// biome-ignore lint/style/useConsistentTypeDefinitions: Declaration Merging braucht ein Interface
+interface Window {
+  /** Filter-Laufzeit vom Inline-Script (lib/filters/boot.ts), nur auf Speiseplan-Seiten */
+  speislyFilters?: import("@/stores/filters").FilterRuntime;
+}
+
 /** Von @astrojs/react injizierte Fast-Refresh-Preamble (lib/react-dev-preamble.ts) */
 declare module "astro:scripts/before-hydration.js";

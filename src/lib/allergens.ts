@@ -85,16 +85,3 @@ export function allergenGroups(ingredients: readonly string[]): AllergenCode[] {
   }
   return [...groups].sort();
 }
-
-/** Nur gültige Codes, sortiert und ohne Duplikate (z. B. aus einem Cookie) */
-export function normalizeAllergenCodes(
-  values: readonly unknown[]
-): AllergenCode[] {
-  const codes = new Set<AllergenCode>();
-  for (const value of values) {
-    if (typeof value === "string" && isAllergenCode(value)) {
-      codes.add(value);
-    }
-  }
-  return [...codes].sort();
-}

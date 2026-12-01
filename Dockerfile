@@ -16,7 +16,7 @@ WORKDIR /app
 # Abhängigkeiten zuerst: Die Layer bleiben im Cache, solange sich bun.lock
 # nicht ändert, Codeänderungen installieren nichts neu
 FROM base AS deps
-COPY package.json bun.lock bunfig.toml ./
+COPY package.json bun.lock ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
 # package.json der Laufzeit: nur, was nicht gebündelt ist (Pakete mit
@@ -57,6 +57,7 @@ COPY --from=build /app/start ./start
 COPY drizzle ./drizzle
 # Bild-Backfill für ein neues/leeres Volume: `bun scripts/images/backfill.ts`
 COPY scripts/images ./scripts/images
+COPY env-schema.mjs ./
 COPY src/server/images/store.ts ./src/server/images/store.ts
 # Bildvarianten liegen auf einem Volume; der Ordner gehört dem Nutzer `bun`,
 # damit ein neues Volume beim ersten Einhängen diese Rechte übernimmt

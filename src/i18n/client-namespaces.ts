@@ -14,7 +14,6 @@ export const CLIENT_NAMESPACES = [
   "rating",
   "consent",
   "install",
-  "push",
   "errors",
 ] as const satisfies readonly (keyof Messages)[];
 
