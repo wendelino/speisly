@@ -1,6 +1,14 @@
 import { and, count, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import type { dishTextSource } from "@/lib/db/schema/enums";
-import { dishText, meal, mealRating, mensaMeal } from "@/lib/db/schema/schema";
+import {
+  commentReport,
+  dishText,
+  meal,
+  mealRating,
+  mensa,
+  mensaMeal,
+} from "@/lib/db/schema/schema";
+import { likeCount } from "../comment-likes";
 import { db } from "../db";
 import { findMergeSuggestions } from "../pipeline/dish/curate";
 import { newDishKey } from "../pipeline/dish/key";
@@ -108,6 +116,48 @@ export async function getMealDishKeys(mealId: string) {
     };
   });
 }
+
+/**
+ * Alle Bewertungen der Schlüssel eines Gerichts (auch über andere Gerichte
+ * mit demselben Schlüssel), neueste zuerst. Für den Bewertungs-Tab der
+ * Admin-Gerichtsseite.
+ */
+export function getDishKeyRatings(keys: string[]) {
+  if (keys.length === 0) {
+    return Promise.resolve([]);
+  }
+  return db
+    .select({
+      id: mealRating.id,
+      dishKey: mealRating.dishKey,
+      mealId: mealRating.mealId,
+      mealName: meal.name,
+      mensaName: mensa.name,
+      servingDate: mealRating.servingDate,
+      ratedName: mealRating.ratedName,
+      ratedSubtitle: mealRating.ratedSubtitle,
+      value: mealRating.value,
+      valuePrice: mealRating.value_price,
+      valueQuantity: mealRating.value_quantity,
+      valueTaste: mealRating.value_taste,
+      comment: mealRating.comment,
+      status: mealRating.commentStatus,
+      moderatedAt: mealRating.commentModeratedAt,
+      locale: mealRating.commentLocale,
+      updatedAt: mealRating.updatedAt,
+      likes: likeCount,
+      openReports: sql<number>`(select count(*) from ${commentReport} where ${commentReport.ratingId} = ${mealRating.id} and ${commentReport.resolvedAt} is null)::int`,
+    })
+    .from(mealRating)
+    .innerJoin(meal, eq(meal.id, mealRating.mealId))
+    .leftJoin(mensa, eq(mensa.id, mealRating.mensaId))
+    .where(inArray(mealRating.dishKey, keys))
+    .orderBy(desc(mealRating.updatedAt));
+}
+
+export type AdminKeyRating = Awaited<
+  ReturnType<typeof getDishKeyRatings>
+>[number];
 
 /** Ausgaben (gesamt und dieses Gerichts) und Bewertungen je Schlüssel */
 async function dishKeyStats(keys: string[], mealId: string) {

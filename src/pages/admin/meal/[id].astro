@@ -1,16 +1,20 @@
 ---
-// Admin: ein Gericht mit Änderungsverlauf, Gerichtsschlüsseln, Ausgaben,
-// Bewertungen und Fehlern
+// Admin: ein Gericht. Kopf mit den Eckdaten, darunter Tabs (Hash in der URL,
+// bleibt nach Formularen erhalten): Bewertungen je Gerichtsschlüssel,
+// Schlüssel, Ausgaben, Änderungsverlauf, Übersetzungen und Fehler
 import { actions } from "astro:actions";
 import { ExternalLink } from "@lucide/astro";
 import CurateNotice from "@/components/admin/curate-notice.astro";
 import DishTextTable from "@/components/admin/dish-text-table.astro";
 import ErrorList from "@/components/admin/error-list.astro";
+import KeyRatings from "@/components/admin/key-ratings.astro";
 import MealThumb from "@/components/admin/meal-thumb.astro";
 import TranslationList from "@/components/admin/translation-list.astro";
 import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import Card from "@/components/ui/card.astro";
+import TabPanel from "@/components/ui/tab-panel.astro";
+import Tabs from "@/components/ui/tabs.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
 import {
   FIELD_LABEL,
@@ -21,7 +25,7 @@ import {
   formatEuroDe,
 } from "@/lib/admin-format";
 import { getAdminMeal } from "@/server/queries/admin";
-import { getMealDishKeys } from "@/server/queries/admin-dishes";
+import { getDishKeyRatings, getMealDishKeys } from "@/server/queries/admin-dishes";
 import { getMealTranslations } from "@/server/translations/admin";
 
 export const prerender = false;
@@ -35,6 +39,18 @@ const [detail, dishKeys, translations] = await Promise.all([
 if (!detail) {
   return new Response(null, { status: 404 });
 }
+// Bewertungen hängen am Schlüssel: alle Bewertungen der Schlüssel dieses
+// Gerichts, auch über andere Gerichte mit demselben Schlüssel
+const keyRatings = await getDishKeyRatings(dishKeys.map((group) => group.key));
+const ratingGroups = dishKeys
+  .map((group) => ({
+    ...group,
+    list: keyRatings.filter((rating) => rating.dishKey === group.key),
+  }))
+  .sort((a, b) => b.list.length - a.list.length);
+const openRatings = keyRatings.filter(
+  (r) => (r.comment && r.status !== null && !r.moderatedAt) || r.openReports > 0
+).length;
 /** Ziele zum Zusammenlegen: andere Schlüssel im selben Scope */
 const mergeTargets = (key: string, scope: string) =>
   dishKeys.filter((other) => other.key !== key && other.scope === scope);
@@ -46,11 +62,19 @@ const facts = [
   ["Angelegt", formatDateTime(meal.createdAt)],
   ["Zuletzt geändert", formatDateTime(meal.updatedAt)],
   [
-    "Bewertungen",
+    "Bewertungen (dieses Gericht)",
     ratings.count > 0 && ratings.avg !== null
       ? `${ratings.count} · Ø ${formatDecimalDe(ratings.avg)} ★`
       : "keine",
   ],
+];
+const TABS = [
+  { id: "bewertungen", label: "Bewertungen", count: keyRatings.length },
+  { id: "schluessel", label: "Gerichtsschlüssel", short: "Schlüssel", count: dishKeys.length },
+  { id: "ausgaben", label: "Ausgaben", count: servings.length },
+  { id: "verlauf", label: "Änderungsverlauf", short: "Verlauf", count: changes.length },
+  { id: "uebersetzungen", label: "Übersetzungen", count: translations.length },
+  { id: "fehler", label: "Fehler", count: errors.length },
 ];
 const LINK = "text-primary underline-offset-4 hover:underline";
 ---
@@ -67,7 +91,7 @@ const LINK = "text-primary underline-offset-4 hover:underline";
     <ExternalLink aria-hidden="true" class="size-4" />
   </a>
 
-  <Card class="mb-8">
+  <Card class="mb-6">
     <div class="flex flex-wrap gap-5">
       <MealThumb class="size-28" src={meal.imgPath} />
       <div class="min-w-0 flex-1">
@@ -96,154 +120,183 @@ const LINK = "text-primary underline-offset-4 hover:underline";
     </div>
   </Card>
 
-  <h2 class="mb-3 font-bold font-display text-xl">Änderungsverlauf ({changes.length})</h2>
-  {
-    changes.length === 0 ? (
-      <p class="mb-8 text-muted-foreground">Seit dem Anlegen unverändert.</p>
-    ) : (
-      <ol class="mb-8 space-y-3 border-border border-l-2 pl-5">
-        {changes.map((change) => (
-          <li class="relative">
-            <span class="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full bg-primary ring-4 ring-background" />
-            <p class="mb-1.5 flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
-              {formatDateTime(change.createdAt)}
-              <a href={`/admin/change/${change.id}`} title="Details und Originaldaten">
-                <Badge>{FIELD_LABEL[change.field]}</Badge>
-              </a>
-              {change.servingDate && (
-                <a class={LINK} href={`/admin/search?q=${change.mensaMealId}`}>
-                  Ausgabe {formatAdminDay(change.servingDate)} · {change.mensaName}
-                </a>
-              )}
-              {change.syncRunId && (
-                <a class={LINK} href={`/admin/sync/${change.syncRunId}`}>
-                  Lauf
-                </a>
-              )}
-            </p>
-            {change.field === "img_path" ? (
-              <div class="flex items-center gap-3">
-                <MealThumb class="opacity-60" src={change.prev as string} />
-                <span class="text-muted-foreground">→</span>
-                <MealThumb src={change.next as string} />
-              </div>
-            ) : (
-              <p class="text-sm">
-                <span class="break-all text-muted-foreground line-through">
-                  {formatChangeValue(change.prev)}
-                </span>{" "}
-                → <span class="break-all font-semibold">{formatChangeValue(change.next)}</span>
-              </p>
-            )}
-          </li>
-        ))}
-      </ol>
-    )
-  }
-
-  <h2 class="mb-1 font-bold font-display text-xl">Gerichtsschlüssel ({dishKeys.length})</h2>
-  <p class="mb-3 text-muted-foreground text-sm">
-    Welche Texte dieses Gerichts zusammengehören. Bewertungen und Favoriten hängen am Schlüssel.
-    <a class={LINK} href="/admin/dishes">Alle Zuordnungen</a>
-  </p>
-  {
-    dishKeys.length === 0 ? (
-      <p class="mb-8 text-muted-foreground">Keine.</p>
-    ) : (
-      <div class="mb-8 space-y-4">
-        {dishKeys.map((group) => (
-          <Card>
-            <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-              <code class="text-muted-foreground text-xs" title={group.key}>{group.key.slice(0, 8)}</code>
-              <span>
-                {group.mealServings} Ausgabe(n) hier
-                {group.servings > group.mealServings && ` · ${group.servings} insgesamt`}
-              </span>
-              <span>{group.ratings} Bewertung(en)</span>
-              {group.scope.startsWith("text:") && (
-                <Badge tone="sky">Sammelname „{group.scope.slice(5)}“</Badge>
-              )}
-              {mergeTargets(group.key, group.scope).length > 0 && (
-                <form action={actions.admin.mergeDishKeys} class="ml-auto flex items-center gap-2" method="POST">
-                  <input name="from" type="hidden" value={group.key}>
-                  <label class="sr-only" for={`merge-${group.key}`}>Zusammenlegen mit</label>
-                  <select
-                    class="max-w-56 rounded-full bg-muted px-3 py-1.5 text-sm"
-                    id={`merge-${group.key}`}
-                    name="to"
-                  >
-                    {mergeTargets(group.key, group.scope).map((target) => (
-                      <option value={target.key}>{target.entries[0].label}</option>
-                    ))}
-                  </select>
-                  <Button size="sm" type="submit" variant="outline">
-                    Zusammenlegen
-                  </Button>
-                </form>
-              )}
-            </div>
-            <DishTextTable entries={group.entries} showMeal={false} />
-          </Card>
-        ))}
-      </div>
-    )
-  }
-
-  <h2 class="mb-1 font-bold font-display text-xl">Übersetzungen ({translations.length})</h2>
-  <p class="mb-3 text-muted-foreground text-sm">
-    Name + Untertitel und Beilagen aller Ausgaben, übersetzt per KI (Sync bzw.
-    <code>scripts/translate-dishes.ts</code>). Fehlende Sprachen versucht der nächste Sync erneut.
-  </p>
-  <TranslationList texts={translations} />
-
-  <div class="mb-8 grid gap-8 lg:grid-cols-2">
-    <section>
-      <h2 class="mb-3 font-bold font-display text-xl">Ausgaben ({servings.length})</h2>
+  <Tabs hash label="Bereiche" scroll tabs={TABS}>
+    <TabPanel active id="bewertungen">
+      <p class="mb-3 text-muted-foreground text-sm">
+        Bewertungen hängen am Gerichtsschlüssel, nicht am Gericht: je Schlüssel alle Bewertungen,
+        auch die über andere Gerichte mit demselben Schlüssel.
+        {openRatings > 0 && <> {openRatings} brauchen eine Prüfung.</>}
+        <a class={LINK} href="/admin/comments">Alle Kommentare</a>
+      </p>
       {
-        servings.length === 0 ? (
-          <p class="text-muted-foreground">Keine.</p>
+        ratingGroups.length === 0 ? (
+          <p class="text-muted-foreground">Kein Gerichtsschlüssel, also keine Bewertungen.</p>
         ) : (
-          <ul class="space-y-1 text-sm">
-            {servings.map((s) => (
-              <li>
-                <a class={LINK} href={`/meal/${meal.id}?mmid=${s.id}`}>
-                  {formatAdminDay(s.date)}
-                </a>{" "}
-                · {s.mensaName}
-              </li>
+          <div class="space-y-4">
+            {ratingGroups.map((group) => (
+              <KeyRatings
+                dishKey={group.key}
+                label={group.entries[0].label}
+                mealId={meal.id}
+                ratings={group.list}
+                scope={group.scope}
+              />
             ))}
-          </ul>
+          </div>
         )
       }
-    </section>
-    <section>
-      <h2 class="mb-3 font-bold font-display text-xl">Entfernte Ausgaben ({removals.length})</h2>
+    </TabPanel>
+    <TabPanel id="schluessel">
+      <p class="mb-3 text-muted-foreground text-sm">
+        Welche Texte dieses Gerichts zusammengehören. Bewertungen und Favoriten hängen am Schlüssel.
+        <a class={LINK} href="/admin/dishes">Alle Zuordnungen</a>
+      </p>
       {
-        removals.length === 0 ? (
+        dishKeys.length === 0 ? (
           <p class="text-muted-foreground">Keine.</p>
         ) : (
-          <ul class="space-y-1 text-sm">
-            {removals.map((r) => (
-              <li>
-                <a class={LINK} href={`/admin/change/${r.id}`}>{formatAdminDay(r.date)}</a> ·{" "}
-                {r.mensaName ?? "Mensa unbekannt"}
-                {r.syncRunId && (
-                  <>
-                    {" "}·{" "}
-                    <a class={LINK} href={`/admin/sync/${r.syncRunId}`}>
+          <div class="space-y-4">
+            {dishKeys.map((group) => (
+              <Card>
+                <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                  <code class="text-muted-foreground text-xs" title={group.key}>{group.key.slice(0, 8)}</code>
+                  <span>
+                    {group.mealServings} Ausgabe(n) hier
+                    {group.servings > group.mealServings && ` · ${group.servings} insgesamt`}
+                  </span>
+                  <span>{group.ratings} Bewertung(en)</span>
+                  {group.scope.startsWith("text:") && (
+                    <Badge tone="sky">Sammelname „{group.scope.slice(5)}“</Badge>
+                  )}
+                  {mergeTargets(group.key, group.scope).length > 0 && (
+                    <form action={actions.admin.mergeDishKeys} class="ml-auto flex items-center gap-2" method="POST">
+                      <input name="from" type="hidden" value={group.key}>
+                      <label class="sr-only" for={`merge-${group.key}`}>Zusammenlegen mit</label>
+                      <select
+                        class="max-w-56 rounded-full bg-muted px-3 py-1.5 text-sm"
+                        id={`merge-${group.key}`}
+                        name="to"
+                      >
+                        {mergeTargets(group.key, group.scope).map((target) => (
+                          <option value={target.key}>{target.entries[0].label}</option>
+                        ))}
+                      </select>
+                      <Button size="sm" type="submit" variant="outline">
+                        Zusammenlegen
+                      </Button>
+                    </form>
+                  )}
+                </div>
+                <DishTextTable entries={group.entries} showMeal={false} />
+              </Card>
+            ))}
+          </div>
+        )
+      }
+    </TabPanel>
+    <TabPanel id="ausgaben">
+      <div class="grid gap-8 lg:grid-cols-2">
+        <section>
+          <h3 class="mb-3 font-semibold">Ausgaben ({servings.length})</h3>
+          {
+            servings.length === 0 ? (
+              <p class="text-muted-foreground">Keine.</p>
+            ) : (
+              <ul class="space-y-1 text-sm">
+                {servings.map((s) => (
+                  <li>
+                    <a class={LINK} href={`/meal/${meal.id}?mmid=${s.id}`}>
+                      {formatAdminDay(s.date)}
+                    </a>{" "}
+                    · {s.mensaName}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </section>
+        <section>
+          <h3 class="mb-3 font-semibold">Entfernte Ausgaben ({removals.length})</h3>
+          {
+            removals.length === 0 ? (
+              <p class="text-muted-foreground">Keine.</p>
+            ) : (
+              <ul class="space-y-1 text-sm">
+                {removals.map((r) => (
+                  <li>
+                    <a class={LINK} href={`/admin/change/${r.id}`}>{formatAdminDay(r.date)}</a> ·{" "}
+                    {r.mensaName ?? "Mensa unbekannt"}
+                    {r.syncRunId && (
+                      <>
+                        {" "}·{" "}
+                        <a class={LINK} href={`/admin/sync/${r.syncRunId}`}>
+                          Lauf
+                        </a>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </section>
+      </div>
+    </TabPanel>
+    <TabPanel id="verlauf">
+      {
+        changes.length === 0 ? (
+          <p class="text-muted-foreground">Seit dem Anlegen unverändert.</p>
+        ) : (
+          <ol class="space-y-3 border-border border-l-2 pl-5">
+            {changes.map((change) => (
+              <li class="relative">
+                <span class="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full bg-primary ring-4 ring-background" />
+                <p class="mb-1.5 flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
+                  {formatDateTime(change.createdAt)}
+                  <a href={`/admin/change/${change.id}`} title="Details und Originaldaten">
+                    <Badge>{FIELD_LABEL[change.field]}</Badge>
+                  </a>
+                  {change.servingDate && (
+                    <a class={LINK} href={`/admin/search?q=${change.mensaMealId}`}>
+                      Ausgabe {formatAdminDay(change.servingDate)} · {change.mensaName}
+                    </a>
+                  )}
+                  {change.syncRunId && (
+                    <a class={LINK} href={`/admin/sync/${change.syncRunId}`}>
                       Lauf
                     </a>
-                  </>
+                  )}
+                </p>
+                {change.field === "img_path" ? (
+                  <div class="flex items-center gap-3">
+                    <MealThumb class="opacity-60" src={change.prev as string} />
+                    <span class="text-muted-foreground">→</span>
+                    <MealThumb src={change.next as string} />
+                  </div>
+                ) : (
+                  <p class="text-sm">
+                    <span class="break-all text-muted-foreground line-through">
+                      {formatChangeValue(change.prev)}
+                    </span>{" "}
+                    → <span class="break-all font-semibold">{formatChangeValue(change.next)}</span>
+                  </p>
                 )}
               </li>
             ))}
-          </ul>
+          </ol>
         )
       }
-    </section>
-  </div>
-
-  <h2 class="mb-1 font-bold font-display text-xl">Fehler ({errors.length})</h2>
-  <p class="mb-3 text-muted-foreground text-sm">Fehler, deren letzter Kontext dieses Gericht nennt.</p>
-  <ErrorList errors={errors} />
+    </TabPanel>
+    <TabPanel id="uebersetzungen">
+      <p class="mb-3 text-muted-foreground text-sm">
+        Name + Untertitel und Beilagen aller Ausgaben, übersetzt per KI (Sync bzw.
+        <code>scripts/translate-dishes.ts</code>). Fehlende Sprachen versucht der nächste Sync erneut.
+      </p>
+      <TranslationList texts={translations} />
+    </TabPanel>
+    <TabPanel id="fehler">
+      <p class="mb-3 text-muted-foreground text-sm">Fehler, deren letzter Kontext dieses Gericht nennt.</p>
+      <ErrorList errors={errors} />
+    </TabPanel>
+  </Tabs>
 </AdminLayout>
