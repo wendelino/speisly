@@ -1,6 +1,7 @@
 ---
-// Zurück-Link: geht in der History zurück, wenn die vorige Seite von uns ist,
-// sonst (Einstieg von außen, neuer Tab) zur Startseite
+// Zurück-Link: geht in der History zurück, wenn die vorige Seite von uns ist
+// (dann stellt der Browser die Scrollposition wieder her), sonst (Einstieg
+// von außen, neuer Tab) zur Startseite
 import { ArrowLeft } from "@lucide/astro";
 import Button from "@/components/ui/button.astro";
 
@@ -15,18 +16,49 @@ const { t, href } = Astro.locals.i18n;
 </Button>
 
 <script>
+  type NavigationLike = { currentEntry?: { index: number } | null };
+
+  /**
+   * Ist der vorige History-Eintrag eine Seite von uns? Navigation API zuerst
+   * (`entries()` enthält nur Einträge dieser Origin). Ohne sie entscheidet
+   * der Referrer, aber nur, wenn es einen gibt: In manchen Umgebungen (z. B.
+   * installierte App) fehlt er auch bei internen Navigationen, dann landete
+   * „Zurück“ oben auf der Startseite statt an der alten Stelle im Plan.
+   */
+  function previousIsOurs(): boolean {
+    if (window.history.length <= 1) {
+      return false;
+    }
+    const entry = (window as Window & { navigation?: NavigationLike })
+      .navigation?.currentEntry;
+    if (entry) {
+      return entry.index > 0;
+    }
+    if (!document.referrer) {
+      return true;
+    }
+    try {
+      return new URL(document.referrer).origin === window.location.origin;
+    } catch {
+      return false;
+    }
+  }
+
   for (const link of document.querySelectorAll<HTMLAnchorElement>(
     "[data-back-button]"
   )) {
     link.addEventListener("click", (event) => {
-      let sameOrigin = false;
-      try {
-        sameOrigin =
-          new URL(document.referrer).origin === window.location.origin;
-      } catch {
-        // kein oder ungültiger Referrer
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
       }
-      if (sameOrigin && window.history.length > 1) {
+      if (previousIsOurs()) {
         event.preventDefault();
         window.history.back();
       }

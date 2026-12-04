@@ -1,0 +1,120 @@
+---
+// Admin: Bewertungen eines Gerichtsschlüssels. Kopf mit Durchschnitt,
+// Teilwerten und Verteilung, darunter jede Bewertung mit Kommentar und
+// Moderation. Bewertungen anderer Gerichte mit demselben Schlüssel sind
+// markiert (Bewertungen hängen am Schlüssel, nicht am Gericht).
+import { Star } from "@lucide/astro";
+import RatingRow from "@/components/admin/rating-row.astro";
+import Badge from "@/components/ui/badge.astro";
+import Card from "@/components/ui/card.astro";
+import Meter from "@/components/ui/meter.astro";
+import { formatDecimalDe } from "@/lib/admin-format";
+import type { AdminKeyRating } from "@/server/queries/admin-dishes";
+
+type Props = {
+  dishKey: string;
+  label: string;
+  scope: string;
+  mealId: string;
+  ratings: AdminKeyRating[];
+};
+const { dishKey, label, scope, mealId, ratings } = Astro.props;
+
+/** so viele sofort, der Rest aufklappbar */
+const VISIBLE = 15;
+const average = (values: (number | null)[]) => {
+  const present = values.filter((v): v is number => v !== null);
+  return present.length > 0 ? present.reduce((a, b) => a + b, 0) / present.length : null;
+};
+const overall = average(ratings.map((r) => r.value));
+const parts = [
+  ["Preis", average(ratings.map((r) => r.valuePrice))],
+  ["Menge", average(ratings.map((r) => r.valueQuantity))],
+  ["Geschmack", average(ratings.map((r) => r.valueTaste))],
+] as const;
+const distribution = [5, 4, 3, 2, 1].map((stars) => ({
+  stars,
+  count: ratings.filter((r) => r.value === stars).length,
+}));
+const maxCount = Math.max(1, ...distribution.map((d) => d.count));
+const comments = ratings.filter((r) => r.comment);
+const unreviewed = comments.filter((r) => r.status !== null && !r.moderatedAt).length;
+const reported = ratings.filter((r) => r.openReports > 0).length;
+const foreign = ratings.filter((r) => r.mealId !== mealId).length;
+const shown = ratings.slice(0, VISIBLE);
+const rest = ratings.slice(VISIBLE);
+const LINK = "text-primary underline-offset-4 hover:underline";
+---
+
+<Card>
+  <div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <h3 class="min-w-0 font-semibold">{label}</h3>
+    <code class="text-muted-foreground text-xs" title={dishKey}>{dishKey.slice(0, 8)}</code>
+    {scope.startsWith("text:") && <Badge tone="sky">Sammelname</Badge>}
+    {unreviewed > 0 && <Badge tone="sun">{unreviewed} ungeprüft</Badge>}
+    {reported > 0 && <Badge tone="rose">{reported} gemeldet</Badge>}
+  </div>
+
+  {
+    ratings.length === 0 ? (
+      <p class="text-muted-foreground text-sm">Noch keine Bewertungen.</p>
+    ) : (
+      <>
+        <div class="mb-5 grid gap-5 sm:grid-cols-[auto_1fr_1fr]">
+          <div class="flex items-center gap-3 sm:pr-4">
+            <span class="font-bold font-display text-4xl tabular-nums">
+              {overall !== null ? formatDecimalDe(overall) : "–"}
+            </span>
+            <div class="text-muted-foreground text-sm leading-snug">
+              <Star aria-hidden="true" class="mb-0.5 size-4 fill-gold text-gold" />
+              {ratings.length} Bewertung{ratings.length === 1 ? "" : "en"}
+              <br />
+              {comments.length} mit Kommentar
+            </div>
+          </div>
+          <ul class="space-y-1 text-sm" aria-label="Verteilung">
+            {distribution.map(({ stars, count }) => (
+              <li class="grid grid-cols-[2rem_1fr_2rem] items-center gap-2">
+                <span class="text-muted-foreground tabular-nums">{stars} ★</span>
+                <Meter tone="sun" value={count / maxCount} />
+                <span class="text-right tabular-nums">{count}</span>
+              </li>
+            ))}
+          </ul>
+          <dl class="space-y-1 text-sm">
+            {parts.map(([name, value]) => (
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-foreground">{name}</dt>
+                <dd class="font-semibold tabular-nums">{value !== null ? `Ø ${formatDecimalDe(value)}` : "–"}</dd>
+              </div>
+            ))}
+            {foreign > 0 && (
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-foreground">über andere Gerichte</dt>
+                <dd class="font-semibold tabular-nums">{foreign}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+
+        <ul class="divide-y divide-border/70 border-border/70 border-t">
+          {shown.map((rating) => (
+            <RatingRow label={label} mealId={mealId} rating={rating} />
+          ))}
+        </ul>
+        {rest.length > 0 && (
+          <details class="group">
+            <summary class={`mt-3 cursor-pointer text-sm ${LINK}`}>
+              {rest.length} weitere Bewertung{rest.length === 1 ? "" : "en"}
+            </summary>
+            <ul class="divide-y divide-border/70 border-border/70 border-t mt-3">
+              {rest.map((rating) => (
+                <RatingRow label={label} mealId={mealId} rating={rating} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </>
+    )
+  }
+</Card>

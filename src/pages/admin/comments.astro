@@ -12,12 +12,12 @@ import MealThumb from "@/components/admin/meal-thumb.astro";
 import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
+import { COMMENT_ACTIONS, COMMENT_VIEW, commentViewOf } from "@/lib/admin-comments";
 import { formatDateTime, formatLocale } from "@/lib/admin-format";
 import { REPORT_REASONS } from "@/lib/report-reasons";
 import { findFlaggedWords } from "@/server/comment-filter";
 import {
   type CommentFilter,
-  type CommentStatus,
   listComments,
   listReportedComments,
 } from "@/server/queries/admin";
@@ -32,28 +32,6 @@ const [all, reported] = await Promise.all([listComments(filter), listReportedCom
 const reportedIds = new Set(reported.map((entry) => entry.id));
 const entries = all.filter((entry) => !reportedIds.has(entry.id));
 
-type View = "held" | "live" | "approved" | "rejected";
-const VIEW: Record<View, { label: string; tone: "sun" | "sky" | "mint" | "rose" }> = {
-  held: { label: "zurückgehalten", tone: "sun" },
-  live: { label: "öffentlich · ungeprüft", tone: "sky" },
-  approved: { label: "freigegeben", tone: "mint" },
-  rejected: { label: "abgelehnt", tone: "rose" },
-};
-/** Buttons je Zustand: Ziel-Status und Beschriftung */
-const ACTIONS: Record<View, [CommentStatus, string][]> = {
-  held: [["approved", "Freigeben"], ["rejected", "Ablehnen"]],
-  live: [["approved", "Bestätigen"], ["rejected", "Ablehnen"]],
-  approved: [["rejected", "Ablehnen"], ["pending", "Zurückhalten"]],
-  rejected: [["approved", "Freigeben"], ["pending", "Zurückhalten"]],
-};
-const viewOf = (status: CommentStatus | null, moderatedAt: Date | null): View =>
-  status === "rejected"
-    ? "rejected"
-    : status === "approved"
-      ? moderatedAt
-        ? "approved"
-        : "live"
-      : "held";
 const LINK = "font-semibold underline-offset-4 hover:underline";
 ---
 
@@ -148,7 +126,7 @@ const LINK = "font-semibold underline-offset-4 hover:underline";
     ) : (
       <ul class="space-y-3">
         {entries.map((entry) => {
-          const view = viewOf(entry.status, entry.moderatedAt);
+          const view = commentViewOf(entry.status, entry.moderatedAt);
           const words = view === "held" ? findFlaggedWords(entry.comment ?? "") : [];
           return (
             <li class="flex gap-4 rounded-2xl bg-card p-4 shadow-soft ring-1 ring-border/70">
@@ -158,7 +136,7 @@ const LINK = "font-semibold underline-offset-4 hover:underline";
                   <a class={LINK} href={`/admin/meal/${entry.mealId}`}>
                     {entry.mealName}
                   </a>
-                  <Badge tone={VIEW[view].tone}>{VIEW[view].label}</Badge>
+                  <Badge tone={COMMENT_VIEW[view].tone}>{COMMENT_VIEW[view].label}</Badge>
                   {words.length > 0 && (
                     <span class="text-muted-foreground text-xs">Wortfilter: {words.join(", ")}</span>
                   )}
@@ -183,7 +161,7 @@ const LINK = "font-semibold underline-offset-4 hover:underline";
                 </p>
               </div>
               <div class="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-start">
-                {ACTIONS[view].map(([next, label]) => (
+                {COMMENT_ACTIONS[view].map(([next, label]) => (
                   <form action={actions.admin.setCommentStatus} method="POST">
                     <input name="id" type="hidden" value={entry.id}>
                     <input name="status" type="hidden" value={next}>

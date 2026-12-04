@@ -1,0 +1,105 @@
+---
+// Admin: eine Bewertung (Sterne, Teilwerte, Ausgabe) mit Kommentar und
+// Moderations-Buttons (wie /admin/comments)
+import { actions } from "astro:actions";
+import { Flag, Heart, Star } from "@lucide/astro";
+import Badge from "@/components/ui/badge.astro";
+import Button from "@/components/ui/button.astro";
+import { COMMENT_ACTIONS, COMMENT_VIEW, commentViewOf } from "@/lib/admin-comments";
+import { formatAdminDay, formatDateTime, formatLocale } from "@/lib/admin-format";
+import { findFlaggedWords } from "@/server/comment-filter";
+import type { AdminKeyRating } from "@/server/queries/admin-dishes";
+
+type Props = { rating: AdminKeyRating; mealId: string; label: string };
+const { rating, mealId, label } = Astro.props;
+
+const view = rating.comment ? commentViewOf(rating.status, rating.moderatedAt) : null;
+const words = view === "held" ? findFlaggedWords(rating.comment ?? "") : [];
+const rated = [rating.ratedName, rating.ratedSubtitle].filter(Boolean).join(" · ");
+const parts = [
+  ["Preis", rating.valuePrice],
+  ["Menge", rating.valueQuantity],
+  ["Geschmack", rating.valueTaste],
+].filter(([, value]) => value !== null);
+const LINK = "underline-offset-4 hover:underline";
+---
+
+<li class="flex flex-col gap-3 py-3 sm:flex-row">
+  <div class="min-w-0 flex-1">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <span class="inline-flex items-center gap-0.5 font-semibold">
+        <Star aria-hidden="true" class="size-4 fill-gold text-gold" />
+        {rating.value}
+        <span class="sr-only">von 5 Sternen</span>
+      </span>
+      {
+        parts.length > 0 && (
+          <span class="text-muted-foreground">
+            {parts.map(([name, value]) => `${name} ${value}`).join(" · ")}
+          </span>
+        )
+      }
+      {view && <Badge tone={COMMENT_VIEW[view].tone}>{COMMENT_VIEW[view].label}</Badge>}
+      {
+        rating.openReports > 0 && (
+          <Badge tone="rose">
+            <Flag aria-hidden="true" class="size-3" />
+            {rating.openReports} offene Meldung{rating.openReports === 1 ? "" : "en"}
+          </Badge>
+        )
+      }
+      {
+        rating.likes > 0 && (
+          <span class="inline-flex items-center gap-1 text-muted-foreground">
+            <Heart aria-hidden="true" class="size-3.5" />
+            {rating.likes}
+          </span>
+        )
+      }
+      {words.length > 0 && <span class="text-muted-foreground text-xs">Wortfilter: {words.join(", ")}</span>}
+    </div>
+    {
+      rating.comment && (
+        <p class="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed">{rating.comment}</p>
+      )
+    }
+    <p class="mt-1.5 text-muted-foreground text-xs">
+      Ausgabe {formatAdminDay(rating.servingDate)} · {rating.mensaName ?? "Mensa unbekannt"}
+      {rated && rated !== label && <> · „{rated}“</>}
+      {
+        rating.mealId !== mealId && (
+          <>
+            {" · "}über{" "}
+            <a class={`text-primary ${LINK}`} href={`/admin/meal/${rating.mealId}`}>
+              {rating.mealName}
+            </a>
+          </>
+        )
+      }
+      {rating.locale && <> · {formatLocale(rating.locale)}</>}
+      {" · "}{formatDateTime(rating.updatedAt)}
+      {rating.moderatedAt && <> · geprüft {formatDateTime(rating.moderatedAt)}</>}
+      {" · "}
+      <a class={LINK} href={`/admin/search?q=${rating.id}`}>Details</a>
+    </p>
+  </div>
+  {
+    view && (
+      <div class="flex shrink-0 gap-2 sm:items-start">
+        {COMMENT_ACTIONS[view].map(([next, buttonLabel]) => (
+          <form action={actions.admin.setCommentStatus} method="POST">
+            <input name="id" type="hidden" value={rating.id}>
+            <input name="status" type="hidden" value={next}>
+            <Button
+              size="sm"
+              type="submit"
+              variant={next === "approved" ? "default" : next === "rejected" ? "outline" : "ghost"}
+            >
+              {buttonLabel}
+            </Button>
+          </form>
+        ))}
+      </div>
+    )
+  }
+</li>

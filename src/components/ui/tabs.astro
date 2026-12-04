@@ -4,6 +4,9 @@
 // Pos1/Ende wechseln. Name des Tabs ist sein Inhalt samt Anzahl („Inhaltsstoffe,
 // 6 Einträge“); bei kurzer
 // Beschriftung (schmale Bildschirme) bleibt die lange der Name.
+// `hash`: aktiver Tab steht im URL-Hash (#id) und bleibt nach Formularen
+// (POST auf dieselbe Seite) und Neuladen erhalten. `scroll`: viele Tabs
+// scrollen waagerecht statt zu kürzen.
 import { count } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -14,15 +17,24 @@ type Tab = {
   short?: string;
   count?: number;
 };
-type Props = { tabs: Tab[]; label: string; class?: string };
-const { tabs, label, class: className } = Astro.props;
+type Props = {
+  tabs: Tab[];
+  label: string;
+  class?: string;
+  hash?: boolean;
+  scroll?: boolean;
+};
+const { tabs, label, class: className, hash = false, scroll = false } = Astro.props;
 const { t, locale } = Astro.locals.i18n;
 ---
 
-<div class={className} data-tabs>
+<div class={className} data-tabs data-tabs-hash={hash ? "" : undefined}>
   <div
     aria-label={label}
-    class="flex gap-1 rounded-full bg-muted p-1"
+    class={cn(
+      "flex gap-1 rounded-full bg-muted p-1",
+      scroll && "overflow-x-auto [scrollbar-width:none]"
+    )}
     role="tablist"
   >
     {
@@ -32,7 +44,8 @@ const { t, locale } = Astro.locals.i18n;
           aria-selected={index === 0 ? "true" : "false"}
           class={cn(
             "inline-flex min-w-0 flex-auto items-center justify-center gap-1.5 rounded-full px-2.5 py-2 font-semibold text-[0.8125rem] text-muted-foreground outline-none sm:px-3 sm:text-sm transition-[background-color,color,box-shadow] duration-200 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring",
-            "aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-soft"
+            "aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-soft",
+            scroll && "flex-none"
           )}
           id={`tab-${tab.id}`}
           role="tab"
@@ -63,6 +76,8 @@ const { t, locale } = Astro.locals.i18n;
 <script>
   for (const root of document.querySelectorAll<HTMLElement>("[data-tabs]")) {
     const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"]')];
+    const useHash = root.hasAttribute("data-tabs-hash");
+    const idOf = (tab: HTMLElement) => tab.id.replace(/^tab-/, "");
     const select = (tab: HTMLElement, focus = false) => {
       for (const other of tabs) {
         const selected = other === tab;
@@ -76,7 +91,31 @@ const { t, locale } = Astro.locals.i18n;
       if (focus) {
         tab.focus();
       }
+      if (useHash) {
+        history.replaceState(history.state, "", `#${idOf(tab)}`);
+      }
+      // scrollende Leiste: aktiven Tab sichtbar halten (ohne die Seite zu scrollen)
+      const list = tab.parentElement;
+      if (list && list.scrollWidth > list.clientWidth) {
+        const offset = tab.getBoundingClientRect().left - list.getBoundingClientRect().left;
+        list.scrollBy({ left: offset - (list.clientWidth - tab.offsetWidth) / 2 });
+      }
     };
+    if (useHash) {
+      const initial = tabs.find((tab) => `#${idOf(tab)}` === location.hash);
+      if (initial) {
+        select(initial);
+      }
+      // Formulare schicken den Hash mit, damit der Tab nach dem POST offen bleibt
+      root.addEventListener("submit", (event) => {
+        const form = event.target;
+        if (form instanceof HTMLFormElement && location.hash) {
+          const url = new URL(form.action);
+          url.hash = location.hash;
+          form.action = url.href;
+        }
+      });
+    }
     for (const [index, tab] of tabs.entries()) {
       tab.addEventListener("click", () => select(tab));
       tab.addEventListener("keydown", (event) => {
