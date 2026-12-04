@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/wendelino/speisly/compare/v0.7.0...v0.8.0) (2026-12-04)
+
+
+### Neu
+
+* Admin-Gerichtsseite mit Tabs und Bewertungen je Gerichtsschlüssel ([#49](https://github.com/wendelino/speisly/issues/49)) ([24aa95e](https://github.com/wendelino/speisly/commit/24aa95e426a067f374023d745257c1aff5441b4b))
+
 ## [0.7.0](https://github.com/wendelino/speisly/compare/v0.6.1...v0.7.0) (2026-12-01)
 
 
