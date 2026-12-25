@@ -72,7 +72,7 @@ Astro.cache.set(staticPolicy());
       <!-- Auswahl setzt das Script aus html[data-price] (Seite ist gecacht) -->
       <div
         aria-labelledby="price-group-title"
-        class="mt-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-muted/60 p-1.5"
+        class="mt-4 grid grid-cols-1 gap-1.5 rounded-2xl sm:grid-cols-3 bg-muted/60 p-1.5"
         role="radiogroup"
       >
         {
@@ -136,7 +136,8 @@ Astro.cache.set(staticPolicy());
       <p aria-live="polite" class="mt-3 text-sm empty:hidden" data-delete-status></p>
     </Card>
 
-    <p class="px-1 text-muted-foreground text-xs leading-relaxed" data-since>
+    <p class="px-1 text-muted-foreground text-xs leading-relaxed" >
+      <span data-since></span>
       {m.browserNote}
     </p>
   </div>
@@ -174,6 +175,7 @@ Astro.cache.set(staticPolicy());
   import { clearFavorites, readFavorites } from "@/lib/favorites";
   import { migrateFavorites } from "@/lib/favorites-migrate";
   import { disablePush } from "@/lib/push-client";
+  import { todayBerlin } from "@/lib/dates";
   import { formatDay } from "@/lib/format";
   import {
     type PriceGroup,
@@ -201,9 +203,16 @@ Astro.cache.set(staticPolicy());
     "[data-rating-template]"
   );
   let current: MyData | null = null;
+  /** Daten vom Server da (`current` ist verlässlich, auch `null`) */
+  let loaded = false;
+  /** ohne Netz lehnt der Aufruf ab, statt einen Fehler zu liefern */
+  const offline = () => ({
+    data: undefined,
+    error: { code: "NETWORK", message: "" },
+  });
 
   const dateText = (iso: string) =>
-    formatDay(iso.slice(0, 10), "dayMonthShortYear", locale);
+    formatDay(todayBerlin(new Date(iso)), "dayMonthShortYear", locale);
   const stars = (value: number) => formatNumber(value, locale);
 
   function message(text: string) {
@@ -277,20 +286,27 @@ Astro.cache.set(staticPolicy());
 
     const remove = item.querySelector<HTMLButtonElement>("[data-remove]");
     remove?.setAttribute("aria-label", fmt(s.removeLabel, { meal: rating.mealName }));
+    // das aria-label verdeckt den Text, also beide ändern
+    const relabel = (text: string) => {
+      if (remove) {
+        remove.textContent = text;
+        remove.setAttribute("aria-label", `${rating.mealName}: ${text}`);
+      }
+    };
     remove?.addEventListener("click", async () => {
       // zweiter Klick bestätigt
       if (remove.dataset.armed !== "true") {
         remove.dataset.armed = "true";
-        remove.textContent = s.confirmRemove;
+        relabel(s.confirmRemove);
         return;
       }
       remove.disabled = true;
-      const { data, error } = await actions.rating.delete({
-        ratingId: rating.id,
-      });
+      const { data, error } = await actions.rating
+        .delete({ ratingId: rating.id })
+        .catch(offline);
       if (error || !data?.success) {
         remove.disabled = false;
-        remove.textContent = data?.message ?? s.retry;
+        relabel(data?.message ?? s.retry);
         return;
       }
       if (current) {
@@ -332,7 +348,7 @@ Astro.cache.set(staticPolicy());
     showFavorites();
     // alte Favoriten (Gericht-IDs) umrechnen, damit Anzahl und Export stimmen
     migrateFavorites().then(showFavorites);
-    const { data, error } = await actions.me.data();
+    const { data, error } = await actions.me.data().catch(offline);
     if (error) {
       message(
         error.code === "TOO_MANY_REQUESTS"
@@ -341,7 +357,8 @@ Astro.cache.set(staticPolicy());
       );
       return;
     }
-    current = data;
+    current = data ?? null;
+    loaded = true;
     if (!data || data.ratings.length === 0) {
       message(s.noRatings);
     } else if (ratingsBox) {
@@ -359,11 +376,19 @@ Astro.cache.set(staticPolicy());
     renderLikes(data?.likes ?? []);
     const since = document.querySelector("[data-since]");
     if (data && since) {
-      since.prepend(`${fmt(s.since, { date: dateText(data.since) })} `);
+      since.textContent = fmt(s.since, { date: dateText(data.since) });
     }
   }
 
-  document.querySelector("[data-export]")?.addEventListener("click", () => {
+  document.querySelector("[data-export]")?.addEventListener("click", async () => {
+    // nie einen leeren Export ausgeben, nur weil das Laden (noch) fehlt
+    if (!loaded) {
+      await load();
+    }
+    if (!loaded) {
+      ratingsBox?.scrollIntoView({ block: "center" });
+      return;
+    }
     const payload = {
       exportiertAm: new Date().toISOString(),
       hinweis: s.exportNote,
@@ -405,7 +430,7 @@ Astro.cache.set(staticPolicy());
       return;
     }
     confirmButton.disabled = true;
-    const { data, error } = await actions.me.delete();
+    const { data, error } = await actions.me.delete().catch(offline);
     if (error || !data?.success) {
       confirmButton.disabled = false;
       status.textContent =
@@ -416,6 +441,7 @@ Astro.cache.set(staticPolicy());
     await disablePush().catch(() => false);
     clearFavorites();
     current = null;
+    document.querySelector("[data-since]")?.replaceChildren();
     message(s.noRatings);
     renderLikes([]);
     showFavorites();

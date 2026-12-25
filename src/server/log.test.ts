@@ -51,6 +51,29 @@ describe.skipIf(!process.env.DATABASE_URL)("logError (integration)", () => {
     await db.delete(errorLog).where(eq(errorLog.fingerprint, fingerprint));
   });
 
+  test("stores the cause and copes with null bytes", async () => {
+    const text = `${message} cause`;
+    const print = errorFingerprint("cache", text);
+    logError({
+      message: text,
+      ctx: {
+        id: "a\0b",
+        error: new Error("Failed query", { cause: new Error("zu lang") }),
+      },
+      source: "cache",
+      notify: false,
+    });
+    await flushErrorLog();
+    const [stored] = await db
+      .delete(errorLog)
+      .where(eq(errorLog.fingerprint, print))
+      .returning();
+    expect(stored.lastCtx).toMatchObject({
+      id: "ab",
+      error: { message: "Failed query", cause: { message: "zu lang" } },
+    });
+  });
+
   test("groups repeated errors into one row", async () => {
     logError({ message, ctx: { attempt: 1 }, source: "cache" });
     await flushErrorLog();

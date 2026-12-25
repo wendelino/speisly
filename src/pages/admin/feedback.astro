@@ -48,7 +48,7 @@ const entries = await listFeedback(filter);
               </span>
               {entry.email && (
                 <a
-                  class="text-primary text-sm underline-offset-4 hover:underline"
+                  class="break-all text-primary text-sm underline-offset-4 hover:underline"
                   href={`mailto:${entry.email}`}
                 >
                   {entry.email}
@@ -63,7 +63,7 @@ const entries = await listFeedback(filter);
                 />
               </div>
             </div>
-            <p class="whitespace-pre-line text-sm leading-relaxed">{entry.message}</p>
+            <p class="whitespace-pre-line break-words text-sm leading-relaxed">{entry.message}</p>
           </li>
         ))}
       </ul>

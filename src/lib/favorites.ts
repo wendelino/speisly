@@ -107,16 +107,29 @@ export function favoritesBoot() {
       return [];
     }
   };
-  const selectors = [
-    ...read("speisly-favorite-dishes").map((key) => `[data-dish-key="${key}"]`),
-    ...read("speisly-favorites").map((id) => `[data-meal-id="${id}"]`),
-  ];
-  if (selectors.length === 0) {
-    return;
-  }
-  const sel = selectors.join(",");
-  const style = document.createElement("style");
-  style.id = "speisly-favorites";
-  style.textContent = `.m-card:is(${sel}) .m-fav{display:grid}.m-card:is(${sel}):not(:focus-visible){--tw-ring-color:color-mix(in oklab,var(--color-rose) 45%,transparent)}`;
-  document.head.append(style);
+  const apply = () => {
+    const selectors = [
+      ...read("speisly-favorite-dishes").map(
+        (key) => `[data-dish-key="${key}"]`
+      ),
+      ...read("speisly-favorites").map((id) => `[data-meal-id="${id}"]`),
+    ];
+    document.getElementById("speisly-favorites")?.remove();
+    if (selectors.length === 0) {
+      return;
+    }
+    const sel = selectors.join(",");
+    const style = document.createElement("style");
+    style.id = "speisly-favorites";
+    style.textContent = `.m-card:is(${sel}) .m-fav{display:grid}.m-card:is(${sel}):not(:focus-visible){--tw-ring-color:color-mix(in oklab,var(--color-rose) 45%,transparent)}`;
+    document.head.append(style);
+  };
+  apply();
+  // Zurück aus dem bfcache: auf der Detailseite kann ein Favorit dazugekommen
+  // oder weggefallen sein
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      apply();
+    }
+  });
 }

@@ -120,7 +120,10 @@ Astro.cache.set(staticPolicy());
       empty(s.empty);
       return;
     }
-    const { data, error } = await actions.favorites.list({ keys });
+    const { data, error } = await actions.favorites
+      .list({ keys })
+      // ohne Netz lehnt der Aufruf ab
+      .catch(() => ({ data: undefined, error: true }));
     if (error || !data) {
       empty(s.loadFailed);
       return;

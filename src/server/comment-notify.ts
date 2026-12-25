@@ -32,10 +32,16 @@ export function notifyHeldComment({
   words,
   ...notice
 }: CommentNotice & {
-  /** Treffer im Wortfilter */
+  /** Treffer im Wortfilter; leer: gemeldeten Text geändert */
   words: string[];
 }): void {
-  notifyComment(notice, "Kommentar prüfen", `Wortfilter: ${words.join(", ")}`);
+  notifyComment(
+    notice,
+    "Kommentar prüfen",
+    words.length > 0
+      ? `Wortfilter: ${words.join(", ")}`
+      : "Nach einer Meldung geändert"
+  );
 }
 
 /** Fire-and-forget nach einer Meldung (src/server/comment-report.ts) */
@@ -99,13 +105,18 @@ async function send(
   });
 }
 
-/** Status setzen und die Detailseite des Gerichts neu rendern lassen */
+/**
+ * Status setzen und die Detailseite des Gerichts neu rendern lassen. `false`:
+ * Kommentar gibt es nicht mehr oder sein Text ist inzwischen ein anderer.
+ */
 export async function moderateComment(
   cache: APIContext["cache"],
   ratingId: string,
-  status: CommentStatus
+  status: CommentStatus,
+  /** `commentHash` des Texts, über den entschieden wurde */
+  hash: string
 ): Promise<boolean> {
-  const dishKey = await setCommentStatus(ratingId, status);
+  const dishKey = await setCommentStatus(ratingId, status, hash);
   // Detailseite zeigt freigegebene Kommentare (das OG-Bild nicht)
   if (dishKey) {
     await invalidateTags(cache, [TAG.comments(dishKey)], { settle: true });
@@ -137,7 +148,12 @@ export async function moderateByToken(
   if (commentHash(row.comment) !== claim.hash) {
     return { ok: false, reason: "changed" };
   }
-  const updated = await moderateComment(cache, claim.ratingId, claim.action);
+  const updated = await moderateComment(
+    cache,
+    claim.ratingId,
+    claim.action,
+    claim.hash
+  );
   return updated
     ? { ok: true, action: claim.action }
     : { ok: false, reason: "gone" };

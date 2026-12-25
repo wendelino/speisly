@@ -6,8 +6,10 @@ import { Flag, Heart, Star } from "@lucide/astro";
 import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import { COMMENT_ACTIONS, COMMENT_VIEW, commentViewOf } from "@/lib/admin-comments";
+import { formAction } from "@/lib/admin-form";
 import { formatAdminDay, formatDateTime, formatLocale } from "@/lib/admin-format";
 import { findFlaggedWords } from "@/server/comment-filter";
+import { commentHash } from "@/server/moderation-token";
 import type { AdminKeyRating } from "@/server/queries/admin-dishes";
 
 type Props = { rating: AdminKeyRating; mealId: string; label: string };
@@ -87,9 +89,10 @@ const LINK = "underline-offset-4 hover:underline";
     view && (
       <div class="flex shrink-0 gap-2 sm:items-start">
         {COMMENT_ACTIONS[view].map(([next, buttonLabel]) => (
-          <form action={actions.admin.setCommentStatus} method="POST">
+          <form action={formAction(Astro.url, actions.admin.setCommentStatus)} method="POST">
             <input name="id" type="hidden" value={rating.id}>
             <input name="status" type="hidden" value={next}>
+            <input name="hash" type="hidden" value={commentHash(rating.comment ?? "")}>
             <Button
               size="sm"
               type="submit"

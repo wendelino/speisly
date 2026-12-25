@@ -1,6 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Locale } from "@/i18n/locales";
-import { commentLike, mealRating, mensaMeal } from "@/lib/db/schema/schema";
+import {
+  commentLike,
+  commentReport,
+  mealRating,
+  mensaMeal,
+} from "@/lib/db/schema/schema";
 import { genId } from "@/lib/db/utils";
 import { findFlaggedWords } from "./comment-filter";
 import { db } from "./db";
@@ -79,8 +84,9 @@ export type UpsertRatingResult = {
   result: "created" | "updated";
   ratingId: string;
   /**
-   * Neuer bzw. geänderter Kommentar, den der Wortfilter zurückhält: die
-   * Admins werden benachrichtigt (actions/index.ts). Sonst `null`.
+   * Neuer bzw. geänderter Kommentar, der zurückgehalten wird (Wortfilter
+   * oder offene Meldung): die Admins werden benachrichtigt
+   * (actions/index.ts). Sonst `null`.
    */
   heldComment: { comment: string; words: string[] } | null;
 };
@@ -145,6 +151,20 @@ export async function upsertRating(
           .from(mealRating)
           .where(byUser(userId, serving.dishKey))
           .limit(1);
+  // Gemeldet und noch nicht entschieden: Ein neuer Text darf das nicht
+  // umgehen und wartet auf Prüfung (src/server/comment-report.ts)
+  const reported = sql`exists (${db
+    .select({ id: commentReport.id })
+    .from(commentReport)
+    .where(
+      and(
+        eq(commentReport.ratingId, mealRating.id),
+        isNull(commentReport.resolvedAt)
+      )
+    )})`;
+  const nextStatus = comment
+    ? sql`case when ${reported} then 'pending' else ${commentStatus} end`
+    : sql`null`;
   const unchanged = sql`${mealRating.comment} is not distinct from ${comment ?? null}`;
   // die zuletzt bewertete Ausgabe
   const servingValues = {
@@ -178,7 +198,7 @@ export async function upsertRating(
               ...servingValues,
               comment,
               // unveränderter Kommentar behält Status und Prüfung
-              commentStatus: sql`case when ${unchanged} then ${mealRating.commentStatus} else ${commentStatus}::comment_status end`,
+              commentStatus: sql`case when ${unchanged} then ${mealRating.commentStatus} else (${nextStatus})::comment_status end`,
               commentModeratedAt: sql`case when ${unchanged} then ${mealRating.commentModeratedAt} else null end`,
               commentLocale: sql`case when ${unchanged} then ${mealRating.commentLocale} else ${comment ? locale : null} end`,
             },
@@ -186,6 +206,7 @@ export async function upsertRating(
     // xmax = 0 nur bei frisch eingefügten Zeilen
     .returning({
       id: mealRating.id,
+      status: mealRating.commentStatus,
       created: sql<boolean>`xmax = 0`,
     });
   const changed =
@@ -199,7 +220,7 @@ export async function upsertRating(
     result: row?.created ? "created" : "updated",
     ratingId: row?.id ?? "",
     heldComment:
-      changed && comment && commentStatus === "pending"
+      changed && comment && row?.status === "pending"
         ? { comment, words }
         : null,
   };

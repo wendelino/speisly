@@ -19,6 +19,10 @@ export default {
     hotFood: "وجبات ساخنة",
     hotFoodFrom: "من {time}",
     cafebar: "المقهى",
+    cafebarLocation: {
+      groundFloor: "الطابق الأرضي",
+      merseburg: "الطابق الثاني، Hg/A",
+    },
     closed: "مغلق",
     today: "اليوم",
     note: "تسري المواعيد خلال الفصل الدراسي. يعلن Studentenwerk عن الإغلاقات، مثلًا في الصيف، بشكل منفصل.",

@@ -89,6 +89,28 @@ const originCheck = defineMiddleware((context, next) => {
   return next();
 });
 
+/**
+ * Formular mit abgelaufener Session: kein Redirect zum Login, den blockiert
+ * die CSP (`form-action`) auf dem Weg zum Provider und der Klick täte nichts
+ */
+function sessionExpired(url: URL): Response {
+  const params = new URLSearchParams(url.search);
+  params.delete("_action");
+  const back = params.size > 0 ? `${url.pathname}?${params}` : url.pathname;
+  const login = `/admin/login?next=${encodeURIComponent(back)}`;
+  return new Response(
+    `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sitzung abgelaufen</title><body style="font-family:system-ui;padding:2rem"><h1>Sitzung abgelaufen</h1><p>Die Änderung wurde nicht gespeichert.</p><p><a href="${login}">Neu anmelden</a></p></body></html>`,
+    {
+      status: 401,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    }
+  );
+}
+
 /** Ohne Session erreichbar: der Login selbst */
 const ADMIN_PUBLIC = new Set([
   "/admin/login",
@@ -131,6 +153,10 @@ const adminGuard = defineMiddleware(async (context, next) => {
     if (!session) {
       if (!isAdmin) {
         return new Response(null, { status: 401 });
+      }
+      const { method } = context.request;
+      if (method !== "GET" && method !== "HEAD") {
+        return sessionExpired(context.url);
       }
       const login = `/admin/login?next=${encodeURIComponent(path + context.url.search)}`;
       return context.redirect(login, 302);

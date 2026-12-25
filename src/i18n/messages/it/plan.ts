@@ -35,8 +35,7 @@ export default {
   },
   noMeals: {
     dayTitle: "Fornelli spenti",
-    dayText:
-      "Per {day} non ci sono piatti. Passa a dare un’occhiata un altro giorno.",
+    dayText: "{day}: nessun piatto. Passa a dare un’occhiata un altro giorno.",
     dayTextUnknown:
       "Per questo giorno non ci sono piatti. Passa a dare un’occhiata un altro giorno.",
     filterTitle: "Nessun risultato",

@@ -25,6 +25,7 @@ import {
 import { syncRun } from "@/lib/db/schema/sync-run";
 import type { ReportReason } from "@/lib/report-reasons";
 import { db } from "../db";
+import { commentHash } from "../moderation-token";
 import type {
   Location,
   MeineMensaFoodPlanItem,
@@ -454,10 +455,25 @@ export function listComments(filter: CommentFilter = "pending", limit = PAGE) {
 /**
  * Kommentar freigeben, ablehnen oder zurück in die Prüfung. Gibt den
  * Gerichtsschlüssel zurück (für die Cache-Invalidierung), `null` ohne
- * Treffer.
+ * Treffer. `hash` (`commentHash`): Text, über den entschieden wurde; hat die
+ * Person ihn inzwischen geändert, bleibt alles, wie es ist.
  */
-export async function setCommentStatus(id: string, status: CommentStatus) {
+export async function setCommentStatus(
+  id: string,
+  status: CommentStatus,
+  hash?: string
+) {
   return await db.transaction(async (tx) => {
+    if (hash !== undefined) {
+      const [current] = await tx
+        .select({ comment: mealRating.comment })
+        .from(mealRating)
+        .where(eq(mealRating.id, id))
+        .for("update");
+      if (!current?.comment || commentHash(current.comment) !== hash) {
+        return null;
+      }
+    }
     const rows = await tx
       .update(mealRating)
       .set({
@@ -487,38 +503,44 @@ export async function setCommentStatus(id: string, status: CommentStatus) {
  * /admin/comments). Gründe und Begründungen aller offenen Meldungen.
  */
 export function listReportedComments(limit = PAGE) {
-  return db
-    .select({
-      id: mealRating.id,
-      mealId: mealRating.mealId,
-      mealName: meal.name,
-      imgPath: meal.imgPath,
-      mensaName: mensa.name,
-      value: mealRating.value,
-      comment: mealRating.comment,
-      status: mealRating.commentStatus,
-      locale: mealRating.commentLocale,
-      updatedAt: mealRating.updatedAt,
-      reports: count(commentReport.id),
-      reasons: sql<
-        ReportReason[]
-      >`array_agg(distinct ${commentReport.reason}::text)`,
-      /** Begründungen mit der Sprache, in der gemeldet wurde */
-      notes: sql<
-        { note: string; locale: string | null }[]
-      >`coalesce(json_agg(json_build_object('note', ${commentReport.note}, 'locale', ${commentReport.locale}) order by ${commentReport.createdAt}) filter (where ${commentReport.note} is not null), '[]')`,
-      firstReportedAt: sql<Date>`min(${commentReport.createdAt})`.mapWith(
-        (value: string | Date) => new Date(value)
-      ),
-    })
-    .from(commentReport)
-    .innerJoin(mealRating, eq(mealRating.id, commentReport.ratingId))
-    .innerJoin(meal, eq(meal.id, mealRating.mealId))
-    .leftJoin(mensa, eq(mensa.id, mealRating.mensaId))
-    .where(isNull(commentReport.resolvedAt))
-    .groupBy(mealRating.id, meal.id, mensa.id)
-    .orderBy(sql`min(${commentReport.createdAt})`)
-    .limit(limit);
+  return (
+    db
+      .select({
+        id: mealRating.id,
+        mealId: mealRating.mealId,
+        mealName: meal.name,
+        imgPath: meal.imgPath,
+        mensaName: mensa.name,
+        value: mealRating.value,
+        comment: mealRating.comment,
+        status: mealRating.commentStatus,
+        locale: mealRating.commentLocale,
+        updatedAt: mealRating.updatedAt,
+        reports: count(commentReport.id),
+        reasons: sql<
+          ReportReason[]
+        >`array_agg(distinct ${commentReport.reason}::text)`,
+        /** Begründungen mit der Sprache, in der gemeldet wurde */
+        notes: sql<
+          { note: string; locale: string | null }[]
+        >`coalesce(json_agg(json_build_object('note', ${commentReport.note}, 'locale', ${commentReport.locale}) order by ${commentReport.createdAt}) filter (where ${commentReport.note} is not null), '[]')`,
+        firstReportedAt: sql<Date>`min(${commentReport.createdAt})`.mapWith(
+          (value: string | Date) => new Date(value)
+        ),
+      })
+      .from(commentReport)
+      .innerJoin(mealRating, eq(mealRating.id, commentReport.ratingId))
+      .innerJoin(meal, eq(meal.id, mealRating.mealId))
+      .leftJoin(mensa, eq(mensa.id, mealRating.mensaId))
+      // Kommentar entfernt: nichts zu entscheiden. Die Meldung bleibt offen,
+      // ein neuer Text wartet dann wieder auf Prüfung (src/server/ratings.ts)
+      .where(
+        and(isNull(commentReport.resolvedAt), isNotNull(mealRating.comment))
+      )
+      .groupBy(mealRating.id, meal.id, mensa.id)
+      .orderBy(sql`min(${commentReport.createdAt})`)
+      .limit(limit)
+  );
 }
 
 /** Fehler erledigt bzw. wieder offen */

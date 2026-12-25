@@ -49,7 +49,7 @@ export default {
     dayTitle: "Die Küche bleibt kalt",
     /** `day`: „Heute“, „Morgen“, „Mittwoch, 07.10.26“ … */
     dayText:
-      "Für {day} gibt es keine Gerichte. Schau doch an einem anderen Tag vorbei.",
+      "{day}: keine Gerichte im Plan. Schau doch an einem anderen Tag vorbei.",
     dayTextUnknown:
       "Für diesen Tag gibt es keine Gerichte. Schau doch an einem anderen Tag vorbei.",
     filterTitle: "Nichts gefunden",

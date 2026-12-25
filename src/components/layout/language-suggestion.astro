@@ -11,6 +11,10 @@ import { MESSAGES } from "@/i18n/messages";
 
 const { locale } = Astro.locals.i18n;
 const { path } = splitLocale(Astro.url.pathname);
+// nur Parameter aus dem Cache-Key (astro.config.mjs): Alle anderen landeten
+// sonst im gecachten HTML und damit bei jedem Besucher
+const mmid = Astro.url.searchParams.get("mmid");
+const search = mmid ? `?mmid=${encodeURIComponent(mmid)}` : "";
 const offers =
   locale === DEFAULT_LOCALE
     ? Object.fromEntries(
@@ -19,7 +23,7 @@ const offers =
           return [
             code,
             {
-              href: localizePath(path, code) + Astro.url.search,
+              href: localizePath(path, code) + search,
               tag: LOCALE_INFO[code].tag,
               dir: LOCALE_INFO[code].dir,
               suggestion: text.suggestion,

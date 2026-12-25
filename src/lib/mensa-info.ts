@@ -24,6 +24,8 @@ export type Time = `${number}${number}:${number}${number}`;
 /** Öffnungszeit an den genannten Wochentagen */
 export type OpeningHours = { days: Weekday[]; from: Time; to: Time };
 
+export type CafebarLocation = "groundFloor" | "merseburg";
+
 export type MensaInfo = {
   /**
    * Eigener Anzeigename statt des Namens aus der API (Speiseplan, Filter,
@@ -37,7 +39,8 @@ export type MensaInfo = {
   /** warme Mittagsgerichte, falls enger als die Öffnungszeit */
   hotFood?: { from: Time; to?: Time };
   /** Cafebar im selben Haus */
-  cafebar?: { location?: string; hours: OpeningHours[] };
+  /** `location`: Text in messages/<sprache>/mensa.ts (`drawer.cafebarLocation`) */
+  cafebar?: { location?: CafebarLocation; hours: OpeningHours[] };
   /** Seite der Mensa beim Studentenwerk */
   url: string;
 };
@@ -90,7 +93,7 @@ export const MENSA_INFO = {
     },
     hours: [{ days: MO_FR, from: "11:15", to: "13:30" }],
     cafebar: {
-      location: "2. OG, Hg/A",
+      location: "merseburg",
       hours: [
         { days: MO_DO, from: "08:30", to: "16:00" },
         { days: FR, from: "08:30", to: "12:00" },
@@ -124,7 +127,7 @@ export const MENSA_INFO = {
     },
     hours: [{ days: MO_FR, from: "11:30", to: "14:00" }],
     cafebar: {
-      location: "Erdgeschoss",
+      location: "groundFloor",
       hours: [{ days: MO_FR, from: "08:00", to: "14:30" }],
     },
     url: `${BASE_URL}/mensen-in-halle/weinbergmensa-mit-cafebar`,

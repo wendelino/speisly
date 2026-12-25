@@ -33,7 +33,8 @@ const { t, locale } = Astro.locals.i18n;
     aria-label={label}
     class={cn(
       "flex gap-1 rounded-full bg-muted p-1",
-      scroll && "overflow-x-auto [scrollbar-width:none]"
+      // relative: sonst ragen die sr-only-Texte aus der Leiste und verbreitern die Seite
+      scroll && "relative overflow-x-auto [scrollbar-width:none]"
     )}
     role="tablist"
   >
@@ -43,7 +44,7 @@ const { t, locale } = Astro.locals.i18n;
           aria-controls={`panel-${tab.id}`}
           aria-selected={index === 0 ? "true" : "false"}
           class={cn(
-            "inline-flex min-w-0 flex-auto items-center justify-center gap-1.5 rounded-full px-2.5 py-2 font-semibold text-[0.8125rem] text-muted-foreground outline-none sm:px-3 sm:text-sm transition-[background-color,color,box-shadow] duration-200 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring",
+            "inline-flex min-w-0 flex-auto items-center justify-center gap-1.5 rounded-full px-2.5 max-[379px]:px-1.5 py-2 font-semibold text-[0.8125rem] text-muted-foreground outline-none sm:px-3 sm:text-sm transition-[background-color,color,box-shadow] duration-200 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring",
             "aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-soft",
             scroll && "flex-none"
           )}
@@ -62,7 +63,7 @@ const { t, locale } = Astro.locals.i18n;
           )}
           {tab.count !== undefined && tab.count > 0 && (
             <>
-              <span aria-hidden="true" class="rounded-full bg-secondary px-1.5 text-secondary-foreground text-xs tabular-nums">{tab.count}</span>
+              <span aria-hidden="true" class="rounded-full bg-secondary px-1.5 max-[379px]:hidden text-secondary-foreground text-xs tabular-nums">{tab.count}</span>
               <span class="sr-only">{`, ${count(t.meal.tabs.count, tab.count, locale)}`}</span>
             </>
           )}

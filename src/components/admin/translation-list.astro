@@ -6,6 +6,7 @@ import { actions } from "astro:actions";
 import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import Card from "@/components/ui/card.astro";
+import { formAction } from "@/lib/admin-form";
 import { LOCALE_INFO } from "@/i18n/locales";
 import { ADMIN_TD, ADMIN_TH, formatDateTime } from "@/lib/admin-format";
 import type { AdminTranslatedText } from "@/server/translations/admin";
@@ -58,7 +59,7 @@ const failed = Boolean(result?.error || result?.data?.error);
               <span class:list={[done < TARGET_LOCALES.length && "text-rose"]}>
                 {done}/{TARGET_LOCALES.length} Sprachen
               </span>
-              <form action={actions.admin.retranslate} class="ml-auto" method="POST">
+              <form action={formAction(Astro.url, actions.admin.retranslate)} class="ml-auto" method="POST">
                 <input name="kind" type="hidden" value={text.kind}>
                 <input name="name" type="hidden" value={text.name}>
                 <input name="subtitle" type="hidden" value={text.subtitle}>

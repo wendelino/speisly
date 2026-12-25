@@ -1,0 +1,15 @@
+---
+// Hinweis, wenn eine Entscheidung nicht übernommen wurde, weil der Kommentar
+// sich inzwischen geändert hat (Action admin.setCommentStatus)
+import { actions } from "astro:actions";
+
+const result = Astro.getActionResult(actions.admin.setCommentStatus);
+---
+
+{
+  result?.error && (
+    <p class="mb-5 rounded-2xl bg-rose-soft p-4 font-semibold text-rose text-sm" role="alert">
+      {result.error.message}
+    </p>
+  )
+}

@@ -26,15 +26,16 @@ export function bootServiceWorker(): void {
   if (!(import.meta.env.PROD && "serviceWorker" in navigator)) {
     return;
   }
-  const start = async () => {
-    const registration = await registerServiceWorker();
-    // heute und die nächsten Tage für offline vorhalten (sw.js „warm“), in
-    // der Sprache dieser Seite samt ihrer Offline-Seite
-    registration?.active?.postMessage({
-      type: "warm",
-      locale: clientI18n().locale,
-    });
-  };
+  // heute und die nächsten Tage für offline vorhalten (sw.js „warm“), in
+  // der Sprache dieser Seite samt ihrer Offline-Seite
+  const warm = (worker: ServiceWorker | null | undefined) =>
+    worker?.postMessage({ type: "warm", locale: clientI18n().locale });
+  // Nach einem Deploy löst ein neuer Worker den alten ab und löscht dessen
+  // Seiten: auch bei ihm vorhalten, sonst wäre offline bis zum nächsten Besuch leer
+  navigator.serviceWorker.addEventListener("controllerchange", () =>
+    warm(navigator.serviceWorker.controller)
+  );
+  const start = async () => warm((await registerServiceWorker())?.active);
   if (document.readyState === "complete") {
     start();
   } else {

@@ -19,11 +19,22 @@ export const PRICE_GROUP_COOKIE = "speisly_price_group";
  * (per toString eingebettet); bekommt den Cookie-Namen als Argument
  */
 export function priceGroupBoot(cookie: string) {
-  const parts = `; ${document.cookie}`.split(`; ${cookie}=`);
-  const value = parts.length === 2 ? parts.pop()?.split(";")[0] : null;
-  if (value === "work" || value === "guest") {
-    document.documentElement.dataset.price = value;
-  }
+  const apply = () => {
+    const parts = `; ${document.cookie}`.split(`; ${cookie}=`);
+    const value = parts.length === 2 ? parts.pop()?.split(";")[0] : null;
+    if (value === "work" || value === "guest") {
+      document.documentElement.dataset.price = value;
+    } else {
+      delete document.documentElement.dataset.price;
+    }
+  };
+  apply();
+  // Zurück aus dem bfcache: inzwischen kann eine andere gewählt sein
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      apply();
+    }
+  });
 }
 
 function isPriceGroup(value: unknown): value is PriceGroup {

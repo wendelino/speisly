@@ -170,4 +170,14 @@ describe("localeRedirect", () => {
       )
     ).toBeNull();
   });
+
+  test("leitet nie auf einen fremden Host um", () => {
+    for (const url of [
+      "/en//evil.example/",
+      "/en//evil.example/x",
+      "/en/\\evil.example/",
+    ]) {
+      expect(nav(url, { cookie: "speisly-locale=de" })).toBeNull();
+    }
+  });
 });

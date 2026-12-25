@@ -9,6 +9,7 @@ import DishTextTable from "@/components/admin/dish-text-table.astro";
 import ErrorList from "@/components/admin/error-list.astro";
 import KeyRatings from "@/components/admin/key-ratings.astro";
 import MealThumb from "@/components/admin/meal-thumb.astro";
+import ModerationNotice from "@/components/admin/moderation-notice.astro";
 import TranslationList from "@/components/admin/translation-list.astro";
 import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
@@ -16,6 +17,7 @@ import Card from "@/components/ui/card.astro";
 import TabPanel from "@/components/ui/tab-panel.astro";
 import Tabs from "@/components/ui/tabs.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
+import { formAction } from "@/lib/admin-form";
 import {
   FIELD_LABEL,
   formatAdminDay,
@@ -81,6 +83,7 @@ const LINK = "text-primary underline-offset-4 hover:underline";
 
 <AdminLayout title={meal.name}>
   <CurateNotice />
+  <ModerationNotice />
   <a
     class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold text-primary text-sm ring-1 ring-border transition-colors hover:bg-muted"
     href={`/meal/${meal.id}`}
@@ -125,7 +128,7 @@ const LINK = "text-primary underline-offset-4 hover:underline";
       <p class="mb-3 text-muted-foreground text-sm">
         Bewertungen hängen am Gerichtsschlüssel, nicht am Gericht: je Schlüssel alle Bewertungen,
         auch die über andere Gerichte mit demselben Schlüssel.
-        {openRatings > 0 && <> {openRatings} brauchen eine Prüfung.</>}
+        {openRatings > 0 && <> {openRatings} brauchen eine Prüfung.</>}{" "}
         <a class={LINK} href="/admin/comments">Alle Kommentare</a>
       </p>
       {
@@ -148,7 +151,7 @@ const LINK = "text-primary underline-offset-4 hover:underline";
     </TabPanel>
     <TabPanel id="schluessel">
       <p class="mb-3 text-muted-foreground text-sm">
-        Welche Texte dieses Gerichts zusammengehören. Bewertungen und Favoriten hängen am Schlüssel.
+        Welche Texte dieses Gerichts zusammengehören. Bewertungen und Favoriten hängen am Schlüssel.{" "}
         <a class={LINK} href="/admin/dishes">Alle Zuordnungen</a>
       </p>
       {
@@ -169,7 +172,7 @@ const LINK = "text-primary underline-offset-4 hover:underline";
                     <Badge tone="sky">Sammelname „{group.scope.slice(5)}“</Badge>
                   )}
                   {mergeTargets(group.key, group.scope).length > 0 && (
-                    <form action={actions.admin.mergeDishKeys} class="ml-auto flex items-center gap-2" method="POST">
+                    <form action={formAction(Astro.url, actions.admin.mergeDishKeys)} class="ml-auto flex items-center gap-2" method="POST">
                       <input name="from" type="hidden" value={group.key}>
                       <label class="sr-only" for={`merge-${group.key}`}>Zusammenlegen mit</label>
                       <select

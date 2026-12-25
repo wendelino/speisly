@@ -27,6 +27,10 @@ export default {
     hotFood: "Warme Gerichte",
     hotFoodFrom: "ab {time}",
     cafebar: "Cafébar",
+    cafebarLocation: {
+      groundFloor: "Erdgeschoss",
+      merseburg: "2. OG, Hg/A",
+    },
     closed: "geschlossen",
     today: "Heute",
     note: "Die Zeiten gelten in der Vorlesungszeit. Schließungen, etwa im Sommer, kündigt das Studentenwerk gesondert an.",

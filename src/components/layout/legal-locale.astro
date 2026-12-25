@@ -1,0 +1,58 @@
+---
+// Rechtstexte gibt es nur auf Deutsch und Englisch. Wer sie aus einer anderen
+// Sprache öffnet (/fr → /en/datenschutz), soll über Kopf und Fußzeile wieder
+// in seiner Sprache landen. Die Seite ist gecacht, deshalb im Browser: gewählte
+// Sprache (Cookie), sonst die der Seite, von der man kam.
+import { isLegalPath } from "@/i18n/path";
+import { splitLocale } from "@/i18n";
+
+const legal = isLegalPath(splitLocale(Astro.url.pathname).path);
+---
+
+{legal && <span data-legal-locale hidden></span>}
+
+<script>
+  import { isLocale, LEGAL_LOCALES, type Locale } from "@/i18n/locales";
+  import { isLegalPath, localizePath, splitLocale } from "@/i18n/path";
+  import { chosenLocale } from "@/i18n/preference";
+
+  const KEY = "speisly-legal-origin";
+
+  /** Sprache vor dem Rechtstext, auch über mehrere Rechtstexte hinweg */
+  function originLocale(): string | null {
+    const chosen = chosenLocale();
+    if (chosen) {
+      return chosen;
+    }
+    try {
+      const referrer = document.referrer ? new URL(document.referrer) : null;
+      if (referrer?.origin === location.origin) {
+        const from = splitLocale(referrer.pathname);
+        if (!isLegalPath(from.path)) {
+          sessionStorage.setItem(KEY, from.locale);
+        }
+      }
+      return sessionStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  if (document.querySelector("[data-legal-locale]")) {
+    const origin = originLocale();
+    if (
+      origin &&
+      isLocale(origin) &&
+      !(LEGAL_LOCALES as readonly Locale[]).includes(origin)
+    ) {
+      for (const link of document.querySelectorAll<HTMLAnchorElement>(
+        "header a[href^='/']:not([data-locale]), footer a[href^='/']"
+      )) {
+        const { path } = splitLocale(link.pathname);
+        if (!(isLegalPath(path) || path.startsWith("/admin"))) {
+          link.href = localizePath(path, origin) + link.search;
+        }
+      }
+    }
+  }
+</script>

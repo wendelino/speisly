@@ -1,5 +1,5 @@
 import { and, gte, inArray, lte, sql } from "drizzle-orm";
-import { toIsoDay } from "@/lib/dates";
+import { todayBerlin, toIsoDay, toUtcDate } from "@/lib/dates";
 import {
   dishText,
   meal,
@@ -164,40 +164,137 @@ function updateServings(tx: Tx, changes: KeyedServingChange[]) {
     where ${mensaMeal.id} = v.id`);
 }
 
+type RatingMove = {
+  id: string;
+  user_id: string;
+  prev: string;
+  next: string;
+  name: string;
+  subtitle: string;
+};
+
+/**
+ * Welche Bewertungen ihren neuen Schlüssel bekommen. Je Nutzer und Schlüssel
+ * gibt es eine Bewertung: Bleibt dort schon eine (`taken` oder eine, die
+ * selbst nicht umziehen kann), behält die umziehende ihren alten Schlüssel,
+ * was wiederum andere blockieren kann. Tauschen zwei Bewertungen ihre
+ * Schlüssel, ziehen beide um.
+ */
+function resolveMoves(
+  rows: RatingMove[],
+  taken: { user_id: string; dish_key: string }[]
+): Map<string, string> {
+  const slot = (userId: string, key: string) => `${userId}\n${key}`;
+  const occupied = new Set(taken.map((r) => slot(r.user_id, r.dish_key)));
+  const target = new Map<string, string>();
+  let moving: RatingMove[] = [];
+  for (const row of rows) {
+    if (row.prev === row.next) {
+      occupied.add(slot(row.user_id, row.prev));
+      target.set(row.id, row.prev);
+    } else {
+      moving.push(row);
+    }
+  }
+  for (;;) {
+    const claimed = new Set<string>();
+    const stay = moving.filter((row) => {
+      const key = slot(row.user_id, row.next);
+      if (occupied.has(key) || claimed.has(key)) {
+        return true;
+      }
+      claimed.add(key);
+      return false;
+    });
+    if (stay.length === 0) {
+      break;
+    }
+    for (const row of stay) {
+      occupied.add(slot(row.user_id, row.prev));
+      target.set(row.id, row.prev);
+    }
+    moving = moving.filter((row) => !target.has(row.id));
+  }
+  for (const row of moving) {
+    target.set(row.id, row.next);
+  }
+  return target;
+}
+
 /**
  * Bewertungen folgen dem korrigierten Text ihrer Ausgabe (Text und
- * Gerichtsschlüssel). Je Nutzer und Schlüssel gibt es eine Bewertung: Hat der
- * Nutzer den neuen Schlüssel schon (oder ziehen zwei seiner Bewertungen
- * dorthin), behält die übrige ihren alten Schlüssel. Gibt die Schlüssel
- * zurück, deren Bewertungen sich dadurch geändert haben (alt und neu).
+ * Gerichtsschlüssel, siehe `resolveMoves`). Gibt die Schlüssel zurück, deren
+ * Bewertungen sich dadurch geändert haben (alt und neu).
  */
-function followBatch(tx: Tx, batch: KeyedServingChange[]) {
-  const rows = batch.map(
+async function followBatch(
+  tx: Tx,
+  batch: KeyedServingChange[]
+): Promise<{ prev: string; next: string }[]> {
+  const servings = batch.map(
     ({ servingId, dishKey, values: v }) =>
       sql`(${servingId}, ${v.name}, ${v.subtitle}, ${dishKey})`
   );
-  return tx.execute(sql`
-    with v(id, name, subtitle, dish_key) as (values ${sql.join(rows, sql`, `)}),
-    cand as (
-      select r.id, r.user_id, r.dish_key as prev, v.name, v.subtitle, v.dish_key as next,
-             row_number() over (
-               partition by r.user_id, v.dish_key
-               order by (r.dish_key = v.dish_key) desc, r.updated_at desc, r.id
-             ) as n
-        from ${mealRating} r join v on r.mensa_meal_id = v.id
-    )
-    update ${mealRating} as r set
-      rated_name = c.name, rated_subtitle = c.subtitle,
-      dish_key = case
-        when c.n = 1 and not exists (
-          select 1 from ${mealRating} o
-           where o.user_id = c.user_id and o.dish_key = c.next
-             and o.id not in (select id from cand)
-        ) then c.next
-        else c.prev end
-    from cand c
-    where r.id = c.id
-    returning c.prev as prev, r.dish_key as next`);
+  // neueste zuerst: Bei zwei Bewertungen mit demselben Ziel gewinnt sie
+  const found = await tx.execute(sql`
+    select r.id, r.user_id, r.dish_key as prev, v.dish_key as next, v.name, v.subtitle
+      from ${mealRating} r
+      join (values ${sql.join(servings, sql`, `)}) as v(id, name, subtitle, dish_key)
+        on r.mensa_meal_id = v.id
+     order by r.updated_at desc, r.id
+       for update of r`);
+  const rows = found.rows as RatingMove[];
+  if (rows.length === 0) {
+    return [];
+  }
+  const own = new Set(rows.map((row) => row.id));
+  const taken = await tx
+    .select({
+      id: mealRating.id,
+      user_id: mealRating.userId,
+      dish_key: mealRating.dishKey,
+    })
+    .from(mealRating)
+    .where(
+      and(
+        inArray(mealRating.userId, [...new Set(rows.map((r) => r.user_id))]),
+        inArray(mealRating.dishKey, [...new Set(rows.map((r) => r.next))])
+      )
+    );
+  const target = resolveMoves(
+    rows,
+    taken.filter((row) => !own.has(row.id))
+  );
+  const keyOf = (row: RatingMove) => target.get(row.id) ?? row.prev;
+
+  // Der Unique-Index (Nutzer + Schlüssel) gilt Zeile für Zeile, ein Tausch
+  // ginge in einem Schritt nicht: umziehende erst auf ihre eigene ID parken
+  const moved = rows.filter((row) => keyOf(row) !== row.prev);
+  for (const part of chunks(moved)) {
+    await tx
+      .update(mealRating)
+      .set({
+        dishKey: sql`${mealRating.id}`,
+        // updatedAt soll den Zeitpunkt der Bewertung behalten
+        updatedAt: sql`${mealRating.updatedAt}`,
+      })
+      .where(
+        inArray(
+          mealRating.id,
+          part.map((row) => row.id)
+        )
+      );
+  }
+  for (const part of chunks(rows)) {
+    const values = part.map(
+      (row) => sql`(${row.id}, ${row.name}, ${row.subtitle}, ${keyOf(row)})`
+    );
+    await tx.execute(sql`
+      update ${mealRating} as r set
+        rated_name = v.name, rated_subtitle = v.subtitle, dish_key = v.dish_key
+      from (values ${sql.join(values, sql`, `)}) as v(id, name, subtitle, dish_key)
+      where r.id = v.id`);
+  }
+  return moved.map((row) => ({ prev: row.prev, next: keyOf(row) }));
 }
 
 async function followServingText(
@@ -211,12 +308,10 @@ async function followServingText(
     try {
       // Savepoint: scheitert das, bleiben die Bewertungen beim alten Text,
       // der Sync selbst läuft weiter
-      const result = await tx.transaction((sp) => followBatch(sp, batch));
-      for (const row of result.rows as { prev: string; next: string }[]) {
-        if (row.prev !== row.next) {
-          keys.add(row.prev);
-          keys.add(row.next);
-        }
+      const moves = await tx.transaction((sp) => followBatch(sp, batch));
+      for (const { prev, next } of moves) {
+        keys.add(prev);
+        keys.add(next);
       }
     } catch (error) {
       logError({
@@ -253,6 +348,29 @@ async function refreshMealText(tx: Tx, mealIds: string[]): Promise<string[]> {
     changed.push(...(result.rows as { id: string }[]).map((r) => r.id));
   }
   return changed;
+}
+
+/**
+ * Bild und Preise stehen am Gericht und gelten für alle Tage: Tage ab heute,
+ * an denen eines der Gerichte läuft (auch außerhalb des Sync-Zeitraums)
+ */
+async function upcomingDates(tx: Tx, mealIds: string[]): Promise<string[]> {
+  const days = new Set<string>();
+  for (const batch of chunks(mealIds)) {
+    const rows = await tx
+      .selectDistinct({ date: mensaMeal.date })
+      .from(mensaMeal)
+      .where(
+        and(
+          inArray(mensaMeal.mealId, batch),
+          gte(mensaMeal.date, toUtcDate(todayBerlin()))
+        )
+      );
+    for (const row of rows) {
+      days.add(toIsoDay(row.date));
+    }
+  }
+  return [...days];
 }
 
 function insertMealRows(tx: Tx, rows: NewMeal[], syncRunId: string | null) {
@@ -377,6 +495,12 @@ export function applySyncPlan(plan: KeyedSyncPlan): Promise<ApplyResult> {
       for (const day of change.dates) {
         changed(day, change.mealId);
       }
+    }
+    for (const day of await upcomingDates(
+      tx,
+      applied.map((change) => change.mealId)
+    )) {
+      dates.add(day);
     }
 
     // Neue Ausgaben. ON CONFLICT: existiert die Ausgabe schon (z. B. außerhalb

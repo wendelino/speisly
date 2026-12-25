@@ -19,6 +19,10 @@ export default {
     hotFood: "热菜供应",
     hotFoodFrom: "{time} 起",
     cafebar: "咖啡吧",
+    cafebarLocation: {
+      groundFloor: "一楼",
+      merseburg: "三楼，Hg/A",
+    },
     closed: "休息",
     today: "今天",
     note: "以上为学期内营业时间。Studentenwerk 会另行公布闭店安排（例如夏季）。",

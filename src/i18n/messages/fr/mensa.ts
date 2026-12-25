@@ -19,6 +19,10 @@ export default {
     hotFood: "Plats chauds",
     hotFoodFrom: "à partir de {time}",
     cafebar: "Cafétéria",
+    cafebarLocation: {
+      groundFloor: "rez-de-chaussée",
+      merseburg: "2e étage, Hg/A",
+    },
     closed: "fermé",
     today: "Aujourd’hui",
     note: "Ces horaires s’appliquent pendant le semestre. Le Studentenwerk annonce séparément les fermetures, par exemple en été.",

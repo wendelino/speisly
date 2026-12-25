@@ -128,6 +128,13 @@ function tooManyRequests(context: { locals: App.Locals }): never {
   });
 }
 
+/** Textfeld eines Formulars: Astro macht aus einem leeren Feld `null` */
+const formText = z
+  .string()
+  .max(255)
+  .nullish()
+  .transform((value) => value ?? "");
+
 const id = z.string().min(1).max(64);
 const stars = z.number().int().min(1).max(5);
 
@@ -556,12 +563,19 @@ export const server = {
       input: z.object({
         id,
         status: z.enum(["pending", "approved", "rejected"]),
+        /** `commentHash` des angezeigten Texts */
+        hash: z.string().min(1).max(64),
       }),
-      handler: async ({ id: ratingId, status }, context) => {
+      handler: async ({ id: ratingId, status, hash }, context) => {
         requireAdmin(context.locals);
-        return {
-          updated: await moderateComment(context.cache, ratingId, status),
-        };
+        if (!(await moderateComment(context.cache, ratingId, status, hash))) {
+          throw new ActionError({
+            code: "CONFLICT",
+            message:
+              "Der Kommentar wurde inzwischen geändert oder gelöscht. Bitte den aktuellen Stand prüfen.",
+          });
+        }
+        return { updated: true };
       },
     }),
     /** Zwei Gerichtsschlüssel zusammenlegen (pipeline/dish/curate.ts) */
@@ -578,7 +592,7 @@ export const server = {
       accept: "form",
       input: z.object({
         scope: z.string().min(1).max(64),
-        text: z.string().max(255),
+        text: formText,
       }),
       handler: async ({ scope, text }, context) => {
         requireAdmin(context.locals);
@@ -594,7 +608,7 @@ export const server = {
       input: z.object({
         kind: z.enum(["dish", "extra"]),
         name: z.string().min(1).max(255),
-        subtitle: z.string().max(255).default(""),
+        subtitle: formText,
       }),
       handler: async ({ kind, name, subtitle }, context) => {
         requireAdmin(context.locals);

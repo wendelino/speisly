@@ -38,6 +38,49 @@ export function isWeekend(isoDay: string): boolean {
   return weekday === 0 || weekday === 6;
 }
 
+/** Ostersonntag (gregorianisch, Algorithmus von Butcher) */
+function easterSunday(year: number): string {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const h =
+    (19 * a +
+      b -
+      Math.floor(b / 4) -
+      Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) +
+      15) %
+    30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const n = h + l - 7 * m + 114;
+  return toIsoDay(
+    new Date(Date.UTC(year, Math.floor(n / 31) - 1, (n % 31) + 1))
+  );
+}
+
+/** Feste Feiertage in Sachsen-Anhalt (`MM-DD`) */
+const FIXED_HOLIDAYS = new Set([
+  "01-01",
+  "01-06",
+  "05-01",
+  "10-03",
+  "10-31",
+  "12-25",
+  "12-26",
+]);
+/** Karfreitag, Ostermontag, Himmelfahrt, Pfingstmontag (Tage nach Ostersonntag) */
+const EASTER_HOLIDAYS = new Set([-2, 1, 39, 50]);
+
+/** Gesetzlicher Feiertag in Sachsen-Anhalt (die Mensen haben dann zu) */
+export function isHoliday(isoDay: string): boolean {
+  return (
+    FIXED_HOLIDAYS.has(isoDay.slice(5)) ||
+    EASTER_HOLIDAYS.has(
+      diffDays(easterSunday(Number(isoDay.slice(0, 4))), isoDay)
+    )
+  );
+}
+
 /** Differenz in Tagen (`b - a`). */
 export function diffDays(a: string, b: string): number {
   return Math.round((toUtcDate(b).getTime() - toUtcDate(a).getTime()) / DAY_MS);

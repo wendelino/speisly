@@ -125,8 +125,9 @@ export function createCompression({
       return hit;
     }
     const out = await compressBody(encoding, body);
+    // gleichzeitige Anfragen: der Eintrag kann inzwischen schon da sein
+    lruBytes += out.length - (lru.get(key)?.length ?? 0);
     lru.set(key, out);
-    lruBytes += out.length;
     for (const [oldKey, old] of lru) {
       if (lru.size <= maxEntries && lruBytes <= maxBytes) {
         break;

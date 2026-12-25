@@ -1,6 +1,6 @@
 import { actions } from "astro:actions";
 import { Loader2, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConsentProvider } from "@/components/consent/consent-provider";
 import { StarRating } from "@/components/rating/star-rating";
@@ -40,9 +40,41 @@ export type RatingDialogProps = {
   /** Gerichtsschlüssel der Ausgabe (eine Bewertung je Nutzer und Schlüssel) */
   dishKey: string;
   existing: ExistingRating | null;
+  /** `existing` ist abgefragt; sonst holt sie der Dialog, sobald Consent da ist */
+  loaded: boolean;
+  loadExisting: () => Promise<ExistingRating | null>;
   /** nach Speichern (neue Bewertung) bzw. Löschen (null) */
   onChange: (rating: ExistingRating | null) => void;
 };
+
+/**
+ * Holt vor dem Formular die eigene Bewertung, falls das beim Laden der Seite
+ * noch nicht ging (Consent erst danach erteilt). Sonst überschriebe ein leeres
+ * Formular eine frühere Bewertung samt Kommentar.
+ */
+function ExistingGate({
+  ready,
+  load,
+  children,
+}: {
+  ready: boolean;
+  load: () => void;
+  children: ReactNode;
+}) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: einmal je Öffnen
+  useEffect(() => {
+    if (!ready) {
+      load();
+    }
+  }, []);
+  return ready ? (
+    children
+  ) : (
+    <div className="grid place-items-center py-16">
+      <Loader2 className="size-8 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
 
 /**
  * Bewertungs-Dialog. Der Trigger ist der statische Button aus
@@ -54,6 +86,8 @@ export function RatingDialog({
   mensaMealId,
   dishKey,
   existing,
+  loaded,
+  loadExisting,
   onChange,
 }: RatingDialogProps) {
   const { t, locale } = clientI18n();
@@ -75,6 +109,29 @@ export function RatingDialog({
     existing?.updatedAt ?? null
   );
   const [deleting, setDeleting] = useState(false);
+  /** frühere Bewertung bekannt (oder sicher keine): Formular zeigen */
+  const [ready, setReady] = useState(loaded);
+
+  const load = async () => {
+    try {
+      const rating = await loadExisting();
+      if (rating) {
+        setValue(rating.value);
+        setValuePrice(rating.value_price ?? undefined);
+        setValueQuantity(rating.value_quantity ?? undefined);
+        setValueTaste(rating.value_taste ?? undefined);
+        setComment(rating.comment ?? "");
+        setHasExistingRating(rating.updatedAt);
+      }
+      setReady(true);
+    } catch (error) {
+      // kein leeres Formular, es könnte eine Bewertung überschreiben; das
+      // nächste Öffnen versucht es wieder
+      console.error("Error loading rating:", error);
+      setOpen(false);
+      toast.error(t.errors.generic);
+    }
+  };
 
   const setOpen = (next: boolean) => $ratingDialogOpen.set(next);
 
@@ -164,95 +221,97 @@ export function RatingDialog({
         </DrawerHeader>
 
         <ConsentProvider>
-          <DrawerBody className="space-y-4">
-            <StarRating
-              featured
-              label={d.overall}
-              onChange={setValue}
-              value={value}
-            />
-            <div className="space-y-3">
+          <ExistingGate load={load} ready={ready}>
+            <DrawerBody className="space-y-4">
               <StarRating
-                label={t.rating.criteria.price}
-                onChange={setValuePrice}
-                value={valuePrice}
+                featured
+                label={d.overall}
+                onChange={setValue}
+                value={value}
               />
-              <StarRating
-                label={t.rating.criteria.quantity}
-                onChange={setValueQuantity}
-                value={valueQuantity}
-              />
-              <StarRating
-                label={t.rating.criteria.taste}
-                onChange={setValueTaste}
-                value={valueTaste}
-              />
-            </div>
-            <div className="space-y-2 pt-1">
-              <label className={labelClass} htmlFor="comment">
-                {d.comment}
-              </label>
-              <Textarea
-                aria-describedby="comment-hint"
-                id="comment"
-                maxLength={500}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder={d.commentPlaceholder}
-                rows={3}
-                value={comment}
-              />
-              <p className="text-muted-foreground text-xs" id="comment-hint">
-                {d.commentHint}
-              </p>
-            </div>
-          </DrawerBody>
-
-          <DrawerFooter className="gap-3">
-            {hasExistingRating ? (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-muted/60 py-1.5 ps-4 pe-1.5">
-                <p className="text-muted-foreground text-sm">
-                  {fmt(d.existing, {
-                    date: formatDay(
-                      todayBerlin(hasExistingRating),
-                      "numericLong",
-                      locale
-                    ),
-                  })}
-                </p>
-                <Button
-                  aria-label={d.delete}
-                  disabled={deleting || submitting}
-                  onClick={handleDelete}
-                  size="icon-sm"
-                  variant="destructive"
-                >
-                  {deleting ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="size-4" />
-                  )}
-                </Button>
+              <div className="space-y-3">
+                <StarRating
+                  label={t.rating.criteria.price}
+                  onChange={setValuePrice}
+                  value={valuePrice}
+                />
+                <StarRating
+                  label={t.rating.criteria.quantity}
+                  onChange={setValueQuantity}
+                  value={valueQuantity}
+                />
+                <StarRating
+                  label={t.rating.criteria.taste}
+                  onChange={setValueTaste}
+                  value={valueTaste}
+                />
               </div>
-            ) : null}
-            <div className="flex w-full gap-2">
-              <Button
-                disabled={submitting || deleting}
-                onClick={() => setOpen(false)}
-                variant="outline"
-              >
-                {d.cancel}
-              </Button>
-              <LoadingButton
-                className="flex-1"
-                disabled={value === 0 || deleting}
-                loading={submitting}
-                loadingText={d.saving}
-                onClick={handleSubmit}
-              >
-                {d.save}
-              </LoadingButton>
-            </div>
-          </DrawerFooter>
+              <div className="space-y-2 pt-1">
+                <label className={labelClass} htmlFor="comment">
+                  {d.comment}
+                </label>
+                <Textarea
+                  aria-describedby="comment-hint"
+                  id="comment"
+                  maxLength={500}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder={d.commentPlaceholder}
+                  rows={3}
+                  value={comment}
+                />
+                <p className="text-muted-foreground text-xs" id="comment-hint">
+                  {d.commentHint}
+                </p>
+              </div>
+            </DrawerBody>
+
+            <DrawerFooter className="gap-3">
+              {hasExistingRating ? (
+                <div className="flex items-center justify-between gap-2 rounded-2xl bg-muted/60 py-1.5 ps-4 pe-1.5">
+                  <p className="text-muted-foreground text-sm">
+                    {fmt(d.existing, {
+                      date: formatDay(
+                        todayBerlin(hasExistingRating),
+                        "numericLong",
+                        locale
+                      ),
+                    })}
+                  </p>
+                  <Button
+                    aria-label={d.delete}
+                    disabled={deleting || submitting}
+                    onClick={handleDelete}
+                    size="icon-sm"
+                    variant="destructive"
+                  >
+                    {deleting ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="size-4" />
+                    )}
+                  </Button>
+                </div>
+              ) : null}
+              <div className="flex w-full gap-2">
+                <Button
+                  disabled={submitting || deleting}
+                  onClick={() => setOpen(false)}
+                  variant="outline"
+                >
+                  {d.cancel}
+                </Button>
+                <LoadingButton
+                  className="flex-1"
+                  disabled={value === 0 || deleting}
+                  loading={submitting}
+                  loadingText={d.saving}
+                  onClick={handleSubmit}
+                >
+                  {d.save}
+                </LoadingButton>
+              </div>
+            </DrawerFooter>
+          </ExistingGate>
         </ConsentProvider>
       </DrawerContent>
     </Drawer>

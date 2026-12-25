@@ -38,7 +38,11 @@ export type SyncStats = Omit<SyncCounts, "imagesCreated" | "imagesFailed">;
 export async function handleSync(
   range: DateRange,
   /** `allowMassRemoval`: Notbremse aus plan.ts übergehen (`?force=1`) */
-  options: { allowMassRemoval?: boolean } = {}
+  options: {
+    allowMassRemoval?: boolean;
+    /** nach dem Schreiben, vor den Übersetzungen (die Minuten dauern können) */
+    onApplied?: (result: SyncResult) => Promise<void>;
+  } = {}
 ): Promise<SyncResult & { stats: SyncStats }> {
   const start = performance.now();
   const { data, dates: apiDates } = await getMealData(range);
@@ -99,6 +103,11 @@ export async function handleSync(
   if (newMensen > 0) {
     getVisibleMensen.clear();
   }
+  await options.onApplied?.({
+    changedDates: [...dates].sort(),
+    changedMealIds: [...mealIds].sort(),
+    changedDishKeys: [...dishKeys].sort(),
+  });
   const translated = await translateServings(range);
   for (const day of translated.changedDates) {
     dates.add(day);

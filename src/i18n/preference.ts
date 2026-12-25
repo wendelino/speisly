@@ -1,4 +1,5 @@
 import { writeCookie } from "@/lib/cookies";
+import { replacePage } from "@/lib/history";
 import type { entryRedirect } from "./entry-locale.mjs";
 
 /**
@@ -107,6 +108,6 @@ export function switchLocaleOnClick(link: HTMLAnchorElement, locale: string) {
       return;
     }
     event.preventDefault();
-    location.replace(link.href);
+    replacePage(link.href);
   });
 }
