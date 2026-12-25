@@ -25,6 +25,11 @@
   const liked = new Set<string>();
   /** Kommentare, deren Like gerade gesendet wird (gegen Doppelklicks) */
   const pending = new Set<string>();
+  /**
+   * Likes nacheinander senden: Der erste legt den Nutzer an und setzt sein
+   * Cookie, zwei gleichzeitige ergäben zwei Nutzer
+   */
+  let queue: Promise<unknown> = Promise.resolve();
   let own: string | null = null;
   let loaded: Promise<void> | null = null;
 
@@ -126,10 +131,14 @@
     }
     render(button, Math.max(0, before + (next ? 1 : -1)));
     try {
-      const response = await actions.comments.like({
-        ratingId: id,
-        liked: next,
-      });
+      const request = queue.then(() =>
+        actions.comments.like({ ratingId: id, liked: next })
+      );
+      queue = request.catch(() => null);
+      const response = await request.catch(() => null);
+      if (!response) {
+        throw new Error(texts.failed);
+      }
       if (response.data?.success) {
         render(button, response.data.likes ?? 0);
         return;
@@ -157,7 +166,14 @@
         toggle(button);
       }
     });
-    document.addEventListener("speisly:summary-refreshed", applyAll);
+    document.addEventListener("speisly:summary-refreshed", () => {
+      applyAll();
+      // der eigene Kommentar kann neu oder weg sein
+      if (readConsent() === "accepted") {
+        loaded = null;
+        loadState();
+      }
+    });
     if (buttons().length > 0 && readConsent() === "accepted") {
       loadState();
     }

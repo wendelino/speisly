@@ -12,6 +12,7 @@ import {
 import { buttonVariants } from "@/components/ui/variants";
 import { clientI18n, fmt } from "@/i18n/client";
 import { LOCALE_INFO } from "@/i18n/locales";
+import { isHoliday } from "@/lib/dates";
 import {
   berlinClock,
   groupHours,
@@ -105,7 +106,8 @@ function HoursTable({
   today,
 }: {
   hours: OpeningHours[];
-  today: Weekday;
+  /** heute, an Feiertagen undefined (die Zeiten gelten dann nicht) */
+  today: Weekday | undefined;
 }) {
   const { t, locale } = clientI18n();
   const { intl } = LOCALE_INFO[locale];
@@ -113,7 +115,8 @@ function HoursTable({
   return (
     <dl className="divide-y divide-border/60 rounded-2xl bg-muted/50 px-4 text-sm">
       {groupHours(hours).map((group) => {
-        const isToday = today >= group.first && today <= group.last;
+        const isToday =
+          today !== undefined && today >= group.first && today <= group.last;
         const days =
           group.first === group.last
             ? weekdayName(group.first, intl)
@@ -169,8 +172,8 @@ export function MensaInfoDrawer({
 
   const s = t.mensa.status;
   const d = t.mensa.drawer;
-  const weekday = weekdayOf(clock.day);
-  const range = rangeOn(info.hours, weekday);
+  const weekday = isHoliday(clock.day) ? undefined : weekdayOf(clock.day);
+  const range = weekday && rangeOn(info.hours, weekday);
   const state = stateAt(range, clock.minutes);
   const statusText: Record<MensaState, string> = {
     open: range ? `${s.open} · ${fmt(s.until, { time: range.to })}` : s.open,
@@ -180,6 +183,8 @@ export function MensaInfoDrawer({
     closed: s.closed,
   };
   const hotFood = info.hotFood;
+  const location = info.cafebar?.location;
+  const cafebarLocation = location ? d.cafebarLocation[location] : undefined;
 
   return (
     <Drawer onOpenChange={(next) => $mensaInfoOpen.set(next)} open={open}>
@@ -223,7 +228,7 @@ export function MensaInfoDrawer({
 
           {info.cafebar ? (
             <Section
-              aside={info.cafebar.location}
+              aside={cafebarLocation}
               icon={<Coffee />}
               title={d.cafebar}
             >
@@ -233,9 +238,12 @@ export function MensaInfoDrawer({
 
           <Section icon={<MapPin />} title={d.address}>
             <address className="text-sm not-italic leading-relaxed">
-              {info.address.street}
+              {/* deutsche Adresse, auch auf Arabisch von links nach rechts */}
+              <bdi dir="ltr">{info.address.street}</bdi>
               <br />
-              {info.address.zip} {info.address.city}
+              <bdi dir="ltr">
+                {info.address.zip} {info.address.city}
+              </bdi>
             </address>
           </Section>
 

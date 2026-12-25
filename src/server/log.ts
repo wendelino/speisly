@@ -69,11 +69,15 @@ export function shouldNotify(
 
 /** `JSON.stringify(new Error())` ergibt `{}` – Errors lesbar serialisieren. */
 function serialize(ctx: unknown): unknown {
-  const json = JSON.stringify(ctx, (_key, value) =>
-    value instanceof Error
-      ? { name: value.name, message: value.message, stack: value.stack }
-      : value
-  );
+  const json = JSON.stringify(ctx, (_key, value) => {
+    if (value instanceof Error) {
+      // cause: bei DB-Fehlern der eigentliche Grund (Drizzle nennt nur die Query)
+      const { name, message, stack, cause } = value;
+      return { name, message, stack, cause };
+    }
+    // jsonb kann kein Null-Byte speichern
+    return typeof value === "string" ? value.replaceAll("\0", "") : value;
+  });
   return json === undefined ? null : JSON.parse(json);
 }
 

@@ -106,9 +106,9 @@ const breakdownHint = [
               <div class="space-y-5 px-4 pt-1 pb-4">
                 {byMensa && byMensa.length > 0 && (
                   <section aria-labelledby="rating-by-mensa">
-                    <h3 class="mb-2 font-display font-semibold text-sm" id="rating-by-mensa">
+                    <h2 class="mb-2 font-display font-semibold text-sm" id="rating-by-mensa">
                       {s.byMensa}
-                    </h3>
+                    </h2>
                     <ul class="space-y-2.5">
                       {byMensa.map((item) => (
                         <li class="grid grid-cols-[7.5rem_1fr_2.25rem] items-center gap-3 text-sm">
@@ -125,9 +125,9 @@ const breakdownHint = [
                 )}
                 {byServing && byServing.length > 0 && (
                   <section aria-labelledby="rating-by-serving">
-                    <h3 class="mb-2 font-display font-semibold text-sm" id="rating-by-serving">
+                    <h2 class="mb-2 font-display font-semibold text-sm" id="rating-by-serving">
                       {s.recent}
-                    </h3>
+                    </h2>
                     <ul class="divide-y divide-border/70 rounded-2xl bg-muted/60 px-4">
                       {byServing.map((item) => (
                         <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
@@ -157,10 +157,10 @@ const breakdownHint = [
   <div data-dish-key={dishKey} data-rating-summary="comments">
     {comments.length > 0 && (
       <section aria-labelledby="rating-comments" class="mt-6 border-border/70 border-t pt-5">
-        <h3 class="mb-3 font-display font-semibold" id="rating-comments">
+        <h2 class="mb-3 font-display font-semibold" id="rating-comments">
           {s.comments}
-        </h3>
-        <p aria-live="polite" class="mb-3 rounded-xl bg-rose-soft px-3 py-2 text-rose text-sm empty:hidden" data-like-status></p>
+        </h2>
+        <p aria-live="polite" class="sticky top-2 z-10 mb-3 rounded-xl bg-rose-soft px-3 py-2 text-rose text-sm empty:hidden" data-like-status></p>
         <ul class="space-y-3">
           {comments.map((entry) => (
             <li class="rounded-2xl bg-muted/60 p-4">

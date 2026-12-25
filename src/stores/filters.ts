@@ -23,6 +23,8 @@ export type FilterState = {
 /** `window.speislyFilters` (lib/filters/boot.ts, Typ in lib/types.d.ts) */
 export type FilterRuntime = {
   initial: FilterState;
+  /** aktueller Stand der Cookies */
+  read: () => FilterState;
   apply: (state: FilterState) => void;
   /** Hinweise „N Gerichte ausgeblendet“ neu zählen */
   refresh: () => void;
@@ -53,6 +55,17 @@ function runtime(): FilterRuntime | undefined {
  * Ersetzt den React-Context (Islands sind getrennte React-Roots).
  */
 export const $filters = atom<FilterState>(runtime()?.initial ?? EMPTY_FILTERS);
+
+// Zurück aus dem bfcache: sonst schriebe die nächste Änderung den alten Stand
+// zurück in die Cookies (z. B. ohne ein inzwischen ausgeschlossenes Allergen)
+if (typeof window !== "undefined") {
+  window.addEventListener("pageshow", (event) => {
+    const rt = runtime();
+    if (event.persisted && rt) {
+      $filters.set(rt.read());
+    }
+  });
+}
 
 function update(patch: Partial<FilterState>) {
   const previous = $filters.get();

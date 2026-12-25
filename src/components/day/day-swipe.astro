@@ -389,6 +389,10 @@ const sides = [
           touch.clientX > window.innerWidth - EDGE ||
           blocked(event.target)
         ) {
+          // zweiter Finger mitten im Wischen: Liste zurückfedern lassen
+          if (gesture?.locked && !leaving) {
+            settle(null);
+          }
           gesture = null;
           return;
         }

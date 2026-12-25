@@ -17,6 +17,8 @@
 
   const button = document.querySelector<HTMLButtonElement>("[data-rate-button]");
   let existing: ExistingRating | null = null;
+  /** eigene Bewertung abgefragt (`existing` ist verlässlich, auch `null`) */
+  let loaded = false;
 
   function setUi(state: UiState) {
     if (!button) {
@@ -42,6 +44,12 @@
         current.replaceWith(fresh);
       }
     }
+    // Anzahl im Tab „Bewertungen“
+    const tab = document.getElementById("tab-bewertungen");
+    const freshTab = html.getElementById("tab-bewertungen");
+    if (tab && freshTab) {
+      tab.replaceChildren(...freshTab.childNodes);
+    }
     // Likes neu anwenden (comment-likes-script.astro)
     document.dispatchEvent(new CustomEvent("speisly:summary-refreshed"));
   }
@@ -52,17 +60,22 @@
     const dishKey = button.dataset.dishKey as string;
 
     // Eigene Bewertung (nur mit Consent); der Dialog wird erst danach vorab
-    // gerendert, weil das Formular `existing` beim ersten Rendern übernimmt
-    let existingLoaded: Promise<void> = Promise.resolve();
+    // gerendert, weil das Formular `existing` beim ersten Rendern übernimmt.
+    // Kommt der Consent erst später, holt der Dialog sie beim Öffnen selbst.
+    const loadExisting = async () => {
+      const { data, error } = await actions.rating.mine({ dishKey });
+      if (error) {
+        throw error;
+      }
+      existing = data ?? null;
+      loaded = true;
+      setUi(existing ? "existing" : "new");
+      return existing;
+    };
+    let existingLoaded: Promise<unknown> = Promise.resolve();
     if (readConsent() === "accepted") {
       setUi("loading");
-      existingLoaded = actions.rating
-        .mine({ dishKey })
-        .then(({ data }) => {
-          existing = data ?? null;
-          setUi(existing ? "existing" : "new");
-        })
-        .catch(() => setUi("new"));
+      existingLoaded = loadExisting().catch(() => setUi("new"));
     }
 
     const props = (): RatingDialogProps => ({
@@ -70,8 +83,11 @@
       mensaMealId,
       dishKey,
       existing,
+      loaded,
+      loadExisting,
       onChange: (next) => {
         existing = next;
+        loaded = true;
         setUi(next ? "existing" : "new");
         refreshSummary();
       },

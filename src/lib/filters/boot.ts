@@ -88,7 +88,7 @@ export function filterBoot(
     return [];
   };
 
-  const state = {
+  const read = () => ({
     selectedMensen: parseList(readCookie(COOKIES.mensen)),
     showVeggie: readCookie(COOKIES.veggie) === "true",
     showVegan: readCookie(COOKIES.vegan) === "true",
@@ -98,8 +98,9 @@ export function filterBoot(
     sort: SORTS.includes(readCookie(COOKIES.sort) ?? "")
       ? (readCookie(COOKIES.sort) as string)
       : "default",
-  };
+  });
 
+  const state = read();
   let current = state;
 
   // Mehrzahl wie `count` in i18n/format.ts (hier in sich geschlossen)
@@ -235,10 +236,18 @@ export function filterBoot(
   window.speislyFilters = {
     // Sortierung und Codes sind oben geprüft
     initial: state as FilterState,
+    read: read as () => FilterState,
     apply,
     refresh: hints,
     cookies: COOKIES,
   };
+  // Zurück aus dem bfcache: Auf einer anderen Seite können sich die Filter
+  // geändert haben (der Store zieht selbst nach, stores/filters.ts)
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      apply(read());
+    }
+  });
 }
 
 /** Texte für `filterBoot` aus den Wörterbüchern `filter` und `plan` */

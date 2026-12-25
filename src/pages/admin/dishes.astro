@@ -9,6 +9,7 @@ import DishTextTable from "@/components/admin/dish-text-table.astro";
 import FilterLinks from "@/components/admin/filter-links.astro";
 import Button from "@/components/ui/button.astro";
 import AdminLayout from "@/layouts/admin-layout.astro";
+import { formAction } from "@/lib/admin-form";
 import { ADMIN_TD, ADMIN_TH, formatDecimalDe } from "@/lib/admin-format";
 import {
   type DishTextFilter,
@@ -42,7 +43,7 @@ const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
     suggestions.length === 0 ? (
       <p class="mb-8 text-muted-foreground">Keine.</p>
     ) : (
-      <div class="mb-8 overflow-x-auto rounded-2xl ring-1 ring-border">
+      <div class="relative mb-8 overflow-x-auto rounded-2xl ring-1 ring-border">
         <table class="w-full min-w-[40rem] text-sm">
           <thead class="bg-muted/60 text-muted-foreground">
             <tr>
@@ -71,7 +72,7 @@ const LINK = "font-semibold text-primary underline-offset-4 hover:underline";
                 <td class={`${ADMIN_TD} break-words font-semibold`}>{s.to.label}</td>
                 <td class={ADMIN_TD}>{formatDecimalDe(s.similarity * 100)} %</td>
                 <td class={`${ADMIN_TD} text-right`}>
-                  <form action={actions.admin.mergeDishKeys} method="POST">
+                  <form action={formAction(Astro.url, actions.admin.mergeDishKeys)} method="POST">
                     <input name="from" type="hidden" value={s.from.key}>
                     <input name="to" type="hidden" value={s.to.key}>
                     <Button size="sm" type="submit" variant="outline">

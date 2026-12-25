@@ -5,6 +5,7 @@ import { actions } from "astro:actions";
 import Badge from "@/components/ui/badge.astro";
 import Button from "@/components/ui/button.astro";
 import Card from "@/components/ui/card.astro";
+import { formAction } from "@/lib/admin-form";
 import { envStatus } from "@/server/env-status";
 
 const items = envStatus();
@@ -29,7 +30,7 @@ const test = !result
     <h2 class="font-bold font-display text-xl">Umgebung</h2>
     {
       aiActive && (
-        <form action={actions.admin.testAi} method="POST">
+        <form action={formAction(Astro.url, actions.admin.testAi)} method="POST">
           <Button size="sm" type="submit" variant="outline">KI testen</Button>
         </form>
       )

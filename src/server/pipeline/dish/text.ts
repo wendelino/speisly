@@ -91,6 +91,9 @@ export function genericNameOf(normalizedName: string): string | null {
   return null;
 }
 
+/** Spaltenlänge von `dish_text.text`; „ä“ → „ae“ kann den Text verlängern */
+const MAX_TEXT = 255;
+
 /** Text einer Ausgabe, wie er für den Gerichtsschlüssel zählt */
 export type DishText = {
   /** `meal:<Gericht-ID>` oder `text:<Sammelname>` */
@@ -116,10 +119,14 @@ export function dishTextOf({
   return generic
     ? {
         scope: `text:${generic}`,
-        text: normalizedSubtitle,
+        text: normalizedSubtitle.slice(0, MAX_TEXT),
         label: subtitle.trim(),
       }
-    : { scope: `meal:${mealId}`, text: normalizedName, label: name.trim() };
+    : {
+        scope: `meal:${mealId}`,
+        text: normalizedName.slice(0, MAX_TEXT),
+        label: name.trim(),
+      };
 }
 
 /** Eindeutige Kennung von Scope + Text (Map-Schlüssel) */

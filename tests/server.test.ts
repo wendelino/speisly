@@ -24,6 +24,26 @@ describe("negotiateEncoding", () => {
   });
 });
 
+test("gleichzeitige Anfragen zählen im LRU nur einmal", async () => {
+  const bodies = ["a", "b"].map((c) => `<p>${c}${"Speiseplan ".repeat(500)}`);
+  const compression = createCompression({ maxBytes: 400 });
+  const server = http.createServer((req, res) =>
+    compression(req, res, () => {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end(bodies[Number(req.url?.slice(1))]);
+    })
+  );
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as AddressInfo;
+  const load = async (page: number) =>
+    (await fetch(`http://127.0.0.1:${port}/${page}`)).text();
+  await Promise.all(Array.from({ length: 20 }, () => load(0)));
+  await load(1);
+  await load(1);
+  expect(compression.lru.size).toBe(2);
+  server.close();
+});
+
 describe("compression middleware", () => {
   const html = `<!doctype html><p>${"Speiseplan ".repeat(2000)}</p>`;
   const compression = createCompression();

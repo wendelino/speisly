@@ -128,26 +128,32 @@ const r = Astro.locals.i18n.t.rating.report;
         submit.disabled = true;
       }
       error.textContent = "";
+      // Bis die Antwort da ist, kann der Dialog schon für einen anderen
+      // Kommentar offen sein
+      const reported = { id: ratingId, button: opener };
+      const stillOpen = () => dialog.open && ratingId === reported.id;
       try {
         const note = String(data.get("note") ?? "").trim();
-        const response = await actions.reports.submit({
-          ratingId,
-          reason,
-          note: note || undefined,
-        });
-        if (!response.data?.success) {
-          throw new Error(actionMessage(response, ""));
+        const response = await actions.reports
+          .submit({ ratingId: reported.id, reason, note: note || undefined })
+          .catch(() => null);
+        if (!response?.data?.success) {
+          if (stillOpen()) {
+            error.textContent = response
+              ? actionMessage(response, texts.failed)
+              : texts.failed;
+          }
+          return;
         }
-        const button = opener;
-        opener = null;
-        dialog.close();
-        if (button) {
-          hide(button);
+        if (opener === reported.button) {
+          opener = null;
         }
-      } catch (caught) {
-        error.textContent =
-          (caught instanceof Error && caught.message) ||
-          texts.failed;
+        if (stillOpen()) {
+          dialog.close();
+        }
+        if (reported.button) {
+          hide(reported.button);
+        }
       } finally {
         if (submit) {
           submit.disabled = false;

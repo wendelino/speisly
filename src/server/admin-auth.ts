@@ -363,16 +363,25 @@ export function createAdminAuth({
     if (complete || !(discovered.userinfo_endpoint && accessToken)) {
       return {};
     }
+    // Ohne Gruppen im ID-Token entscheidet Userinfo über den Zugriff: Ein
+    // Ausfall darf dann nicht wie „nicht in der Gruppe“ aussehen
+    const required = groupsOf(idClaims).length === 0;
     try {
       const res = await fetchImpl(discovered.userinfo_endpoint, {
         headers: { authorization: `Bearer ${accessToken}` },
       });
       if (!res.ok) {
+        if (required && res.status >= 500) {
+          throw new Error(`userinfo endpoint: HTTP ${res.status}`);
+        }
         return {};
       }
       const info = (await res.json()) as Record<string, unknown>;
       return info.sub === idClaims.sub ? info : {};
-    } catch {
+    } catch (error) {
+      if (required) {
+        throw error;
+      }
       return {};
     }
   }
@@ -453,11 +462,16 @@ export function createAdminAuth({
     if (claims.nonce !== flow.nonce || !claims.sub) {
       return { ok: false, status: 400, reason: "Ungültiges ID-Token" };
     }
-    const profile = await adminProfile(
-      discovered,
-      { ...claims, sub: claims.sub },
-      accessToken
-    );
+    let profile: AdminSession | null;
+    try {
+      profile = await adminProfile(
+        discovered,
+        { ...claims, sub: claims.sub },
+        accessToken
+      );
+    } catch (error) {
+      return providerFailed(error);
+    }
     if (!profile) {
       return {
         ok: false,
@@ -525,7 +539,13 @@ export function createAdminAuth({
       return { ok: false, rejected };
     }
     // ohne ID-Token kommen Gruppen und Profil vom Userinfo-Endpoint
-    const profile = await adminProfile(discovered, claims, tokens.access_token);
+    let profile: AdminSession | null;
+    try {
+      profile = await adminProfile(discovered, claims, tokens.access_token);
+    } catch (error) {
+      onError("Admin session refresh failed", error);
+      return { ok: false, rejected: false };
+    }
     if (!profile) {
       return { ok: false, rejected: true };
     }

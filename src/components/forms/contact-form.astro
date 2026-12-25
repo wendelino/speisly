@@ -132,8 +132,10 @@ const STATUS = "flex items-start gap-3 rounded-2xl p-4 text-sm";
   type Texts = Messages["pages"]["form"]["script"];
 
   const GENERIC_ERROR = clientI18n().t.errors.generic;
-  // wie z.email() der Action: mit Top-Level-Domain
-  const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+  // dieselbe Regel wie z.email() der Action (zod `regexes.email`), sonst lehnt
+  // erst der Server ab, ohne das Feld zu nennen
+  const EMAIL =
+    /^(?!\.)(?!.*\.\.)([a-z0-9_'+\-.]*)[a-z0-9_+-]@([a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$/i;
 
   /** Fehlermeldung eines Felds, leer = in Ordnung */
   function problem(control: Control, s: Texts): string {

@@ -3,6 +3,7 @@
 // fremdem Schlüssel (Tippfehler, KI, Admin) lassen sich trennen.
 import { actions } from "astro:actions";
 import Button from "@/components/ui/button.astro";
+import { formAction } from "@/lib/admin-form";
 import {
   ADMIN_TD,
   ADMIN_TH,
@@ -28,7 +29,7 @@ const scopeLabel = (scope: string) =>
   entries.length === 0 ? (
     <p class="text-muted-foreground">{empty}</p>
   ) : (
-    <div class="overflow-x-auto rounded-2xl ring-1 ring-border">
+    <div class="relative overflow-x-auto rounded-2xl ring-1 ring-border">
       <table class="w-full min-w-[46rem] text-sm">
         <thead class="bg-muted/60 text-muted-foreground">
           <tr>
@@ -86,7 +87,7 @@ const scopeLabel = (scope: string) =>
               </td>
               <td class={`${ADMIN_TD} text-right`}>
                 {entry.merged && (
-                  <form action={actions.admin.splitDishText} method="POST">
+                  <form action={formAction(Astro.url, actions.admin.splitDishText)} method="POST">
                     <input name="scope" type="hidden" value={entry.scope}>
                     <input name="text" type="hidden" value={entry.text}>
                     <Button size="sm" title="Eigener Schlüssel für diesen Text" type="submit" variant="outline">

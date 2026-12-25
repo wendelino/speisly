@@ -22,6 +22,9 @@ const EXCLUDED_LOCATION_IDS = new Set([7, 8, 13, 22]);
 /** MEINE_MENSA_API_URL (Default in env-schema.mjs), ohne „/“ am Ende */
 const API_URL = MEINE_MENSA_API_URL.replace(/\/+$/, "");
 
+/** Spaltenlänge von Name und Untertitel; ein längerer Text bräche den Sync ab */
+const MAX_TEXT = 255;
+
 /** Zutaten- und Kennzeichnungs-Codes mit Klartext (`A:Gluten`) */
 function transformIngredients(
   ingredients: string[],
@@ -39,12 +42,12 @@ function transformIngredients(
  */
 function nameOf(food: MeineMensaFoodPlanItem["food"]): string {
   const name = cleanDishText(food.name ?? "");
-  return name.trim() ? name : "";
+  return name.trim() ? name.slice(0, MAX_TEXT) : "";
 }
 
 /** Untertitel bereinigt (`cleanDishText`) */
 function subtitleOf(food: MeineMensaFoodPlanItem["food"]): string {
-  return cleanDishText(food.name_2 ?? "");
+  return cleanDishText(food.name_2 ?? "").slice(0, MAX_TEXT);
 }
 
 /**
@@ -68,6 +71,9 @@ function addAvailabilityToMeal(
   locations: Location[],
   meta: MeineMensaResponseMeta
 ) {
+  if (EXCLUDED_LOCATION_IDS.has(item.location_id)) {
+    return;
+  }
   const mensaInfo = locations.find(
     (location) => location.id === item.location_id
   );
@@ -79,9 +85,6 @@ function addAvailabilityToMeal(
       ctx: rest,
       source: "sync",
     });
-    return;
-  }
-  if (EXCLUDED_LOCATION_IDS.has(mensaInfo.id)) {
     return;
   }
 
@@ -171,10 +174,20 @@ export default async function getMealData({
   locations.push({ id: 20, name: "unbekannt" });
   const meals = toMealData(foodPlans, locations);
 
+  // Tage mit Ausgaben an einem unbekannten Standort sind unvollständig: Sie
+  // fehlen in `dates`, damit der Sync dort nichts entfernt (./plan.ts)
+  const known = new Set([
+    ...EXCLUDED_LOCATION_IDS,
+    ...locations.map((location) => location.id),
+  ]);
+  const dates = new Set<string>();
+  const incomplete = new Set<string>();
+  for (const item of foodPlans.data) {
+    const day = toIsoDay(new Date(item.date));
+    (known.has(item.location_id) ? dates : incomplete).add(day);
+  }
   return {
     data: meals,
-    dates: [
-      ...new Set(foodPlans.data.map((item) => toIsoDay(new Date(item.date)))),
-    ].sort(),
+    dates: [...dates].filter((day) => !incomplete.has(day)).sort(),
   };
 }

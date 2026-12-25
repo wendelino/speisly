@@ -94,12 +94,18 @@ export async function getMealDishKeys(mealId: string) {
     .selectDistinct({ key: mensaMeal.dishKey })
     .from(mensaMeal)
     .where(eq(mensaMeal.mealId, mealId));
+  // Bewertungen bleiben, auch wenn der Sync ihre Ausgabe entfernt
+  const ratedKeys = db
+    .selectDistinct({ key: mealRating.dishKey })
+    .from(mealRating)
+    .where(eq(mealRating.mealId, mealId));
   const texts = withMerged(
     await selectDishTexts()
       .where(
         or(
           eq(dishText.scope, `meal:${mealId}`),
-          inArray(dishText.dishKey, servedKeys)
+          inArray(dishText.dishKey, servedKeys),
+          inArray(dishText.dishKey, ratedKeys)
         )
       )
       .orderBy(dishText.createdAt)
@@ -146,7 +152,7 @@ export function getDishKeyRatings(keys: string[]) {
       locale: mealRating.commentLocale,
       updatedAt: mealRating.updatedAt,
       likes: likeCount,
-      openReports: sql<number>`(select count(*) from ${commentReport} where ${commentReport.ratingId} = ${mealRating.id} and ${commentReport.resolvedAt} is null)::int`,
+      openReports: sql<number>`(select count(*) from ${commentReport} where ${commentReport.ratingId} = ${mealRating.id} and ${commentReport.resolvedAt} is null and ${mealRating.comment} is not null)::int`,
     })
     .from(mealRating)
     .innerJoin(meal, eq(meal.id, mealRating.mealId))
@@ -184,13 +190,14 @@ async function dishKeyStats(keys: string[], mealId: string) {
       .groupBy(mealRating.dishKey),
   ]);
   const ratingsByKey = new Map(ratings.map((r) => [r.key, r.ratings]));
+  const servingsByKey = new Map(servings.map((s) => [s.key, s]));
   return new Map(
-    servings.map((s) => [
-      s.key,
+    keys.map((key) => [
+      key,
       {
-        servings: s.servings,
-        mealServings: s.mealServings,
-        ratings: ratingsByKey.get(s.key) ?? 0,
+        servings: servingsByKey.get(key)?.servings ?? 0,
+        mealServings: servingsByKey.get(key)?.mealServings ?? 0,
+        ratings: ratingsByKey.get(key) ?? 0,
       },
     ])
   );

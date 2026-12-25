@@ -30,6 +30,10 @@ export function entryRedirect(visit, site) {
   const prefixed = first !== base && locales.includes(first);
   const page = prefixed ? first : base;
   const path = prefixed ? pathname.slice(first.length + 1) || "/" : pathname;
+  // `/en//fremde.seite/`: ohne Präfix wäre das Ziel ein anderer Host
+  if (path.startsWith("//") || path.startsWith("/\\")) {
+    return null;
+  }
 
   let wanted = chosen && locales.includes(chosen) ? chosen : null;
   if (!wanted && page !== base) {

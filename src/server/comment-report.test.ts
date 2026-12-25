@@ -20,6 +20,8 @@ mock.module("./comment-notify", () => ({
   notifyReportedComment: (input: unknown) => notified.push(input),
 }));
 
+const { commentHash } = await import("./moderation-token");
+const { upsertRating } = await import("./ratings");
 const { reportComment } = await import("./comment-report");
 const { listReportedComments, setCommentStatus } = await import(
   "./queries/admin"
@@ -47,9 +49,10 @@ describe.skipIf(!process.env.DATABASE_URL)(
     test("report hides, decision resolves, new report hides again", async () => {
       const serving = (
         await db.execute(
-          sql`select meal_id, mensa_id, date, name, dish_key from mensa_meal order by id limit 1`
+          sql`select id, meal_id, mensa_id, date, name, dish_key from mensa_meal order by id limit 1`
         )
       ).rows[0] as {
+        id: string;
         meal_id: string;
         mensa_id: string;
         date: Date;
@@ -122,6 +125,42 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(listed?.reports).toBe(2);
       expect([...(listed?.reasons ?? [])].sort()).toEqual(["hate", "spam"]);
       expect(listed?.notes).toEqual([{ note: "beleidigend", locale: "uk" }]);
+
+      // Text ändern umgeht die Prüfung nicht, auch nicht über „leeren“
+      const edit = (comment: string) =>
+        upsertRating(
+          userId,
+          {
+            mealId: serving.meal_id,
+            mensaMealId: serving.id,
+            value: 1,
+            comment,
+          },
+          {
+            mensaId: serving.mensa_id,
+            date: new Date(serving.date),
+            name: serving.name,
+            subtitle: "",
+            dishKey: serving.dish_key,
+          }
+        );
+      expect((await edit("fieser Kommentar.")).heldComment).toEqual({
+        comment: "fieser Kommentar.",
+        words: [],
+      });
+      expect((await status())?.status).toBe("pending");
+      await edit("");
+      expect(
+        (await listReportedComments()).some((r) => r.id === ratingId)
+      ).toBe(false);
+      await edit("fieser Kommentar");
+      expect((await status())?.status).toBe("pending");
+
+      // Entscheidung gilt nur für den Text, den der Admin gesehen hat
+      expect(
+        await setCommentStatus(ratingId, "approved", commentHash("anderer"))
+      ).toBeNull();
+      expect((await status())?.status).toBe("pending");
 
       // „Zurückhalten“ entscheidet nichts, Freigeben erledigt alle Meldungen
       await setCommentStatus(ratingId, "pending");

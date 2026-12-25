@@ -34,6 +34,10 @@ export async function findMeal(
   mensaMealId?: string,
   locale: Locale = "de"
 ): Promise<MealDetail | null> {
+  // `%00` in der URL: gibt es nicht, Postgres lehnt das Zeichen ab
+  if (`${mealId}${mensaMealId ?? ""}`.includes("\0")) {
+    return null;
+  }
   const conditions = [eq(meal.id, mealId)];
   if (mensaMealId) {
     conditions.push(eq(mensaMeal.id, mensaMealId));

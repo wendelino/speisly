@@ -185,7 +185,7 @@ describe("POST /api/sync", () => {
     syncOptions.length = 0;
     await call("today");
     await call("today&force=1");
-    expect(syncOptions).toEqual([
+    expect(syncOptions).toMatchObject([
       { allowMassRemoval: false },
       { allowMassRemoval: true },
     ]);

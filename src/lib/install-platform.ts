@@ -40,7 +40,7 @@ const ANDROID_OTHER = /OPR\/|YaBrowser|UCBrowser|MiuiBrowser/;
 /** Ab iOS 16.4 können auch Chrome, Edge und Firefox zum Homescreen hinzufügen */
 const IOS_ANY_BROWSER = [16, 4] as const;
 
-function iosVersion(userAgent: string): [number, number] | null {
+function iosVersion(userAgent: string): readonly [number, number] | null {
   const match = IOS_VERSION.exec(userAgent) ?? SAFARI_VERSION.exec(userAgent);
   return match ? [Number(match[1]), Number(match[2])] : null;
 }
@@ -57,7 +57,11 @@ function detectIos(userAgent: string, tablet: boolean): InstallPlatform {
   if (isSafari) {
     return platform("ios-safari");
   }
-  const version = iosVersion(userAgent);
+  // iPad mit Desktop-UA („Macintosh“): Die iOS-Version steht nicht drin. Den
+  // gibt es bei Fremdbrowsern nur auf aktuellen Geräten
+  const version = IOS_DEVICE.test(userAgent)
+    ? iosVersion(userAgent)
+    : IOS_ANY_BROWSER;
   const modern =
     version !== null &&
     (version[0] > IOS_ANY_BROWSER[0] ||

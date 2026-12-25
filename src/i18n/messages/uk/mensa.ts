@@ -19,6 +19,10 @@ export default {
     hotFood: "Гарячі страви",
     hotFoodFrom: "з {time}",
     cafebar: "Кафе-бар",
+    cafebarLocation: {
+      groundFloor: "перший поверх",
+      merseburg: "третій поверх, Hg/A",
+    },
     closed: "зачинено",
     today: "Сьогодні",
     note: "Години діють під час семестру. Про закриття, наприклад улітку, Studentenwerk повідомляє окремо.",

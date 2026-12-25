@@ -36,9 +36,10 @@ const runtime = {
   version: root.version,
   private: true,
   // wie `start` in package.json, aber mit den gebündelten Start-Scripts
+  // (exec: SIGTERM erreicht den Server, der dann geordnet herunterfährt)
   scripts: {
     start:
-      "bun ./start/check-env.js && bun drizzle/migrate.ts && bun ./start/index.js",
+      "bun ./start/check-env.js && bun drizzle/migrate.ts && exec bun ./start/index.js",
   },
   dependencies: Object.fromEntries(
     RUNTIME_DEPENDENCIES.map((name) => [name, installed(name)])

@@ -31,7 +31,10 @@ type Deps = {
   token: string | undefined;
   handleSync: (
     range: DateRange,
-    options?: { allowMassRemoval?: boolean }
+    options?: {
+      allowMassRemoval?: boolean;
+      onApplied?: (result: SyncResult) => Promise<void>;
+    }
   ) => Promise<SyncResult & { stats: SyncStats }>;
   /** Bildvarianten für den Zeitraum erzeugen (src/server/images) */
   syncImages: (
@@ -85,6 +88,16 @@ function localBaseUrl(url: URL): string {
   return `http://127.0.0.1:${port}`;
 }
 
+/** Meldung samt Ursache (Drizzle nennt nur die Query, Postgres den Grund) */
+function errorText(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  return error.cause instanceof Error
+    ? `${error.cause.message} | ${error.message}`
+    : error.message;
+}
+
 type RunOutcome = {
   status: SyncStatus;
   counts: SyncCounts;
@@ -125,6 +138,9 @@ async function execute(
     try {
       const { stats, ...result } = await deps.handleSync(range, {
         allowMassRemoval: force,
+        // neuer Plan sofort sichtbar; nach Übersetzungen und Bildern unten
+        // noch einmal
+        onApplied: (applied) => invalidateTags(cache, tagsForSync(applied)),
       });
       outcome.result = result;
       outcome.counts = { ...outcome.counts, ...stats };
@@ -140,7 +156,7 @@ async function execute(
       return {
         ...outcome,
         status: "failed",
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       };
     }
 
@@ -178,6 +194,15 @@ async function execute(
  * übergeben, damit der Ablauf ohne echten Sync testbar ist.
  */
 export function createSyncHandler(deps: Deps) {
+  // Daten-Syncs nacheinander: Zwei gleichzeitige (Start-Sync nach einem
+  // Deploy und Cron) planten sonst vom selben alten Stand aus
+  let queue: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const result = queue.then(run);
+    queue = result.catch(() => null);
+    return result;
+  };
+
   return async ({
     request,
     url,
@@ -204,16 +229,18 @@ export function createSyncHandler(deps: Deps) {
 
     const runId = await deps.runs.start(scope, range);
     const { outcome, errors } = await runWithSyncRun(runId, async () => {
-      const result = await execute(deps, {
-        scope,
-        range,
-        force: url.searchParams.get("force") === "1",
-        cache,
-      });
-      const run = currentSyncRun();
+      const run = () =>
+        execute(deps, {
+          scope,
+          range,
+          force: url.searchParams.get("force") === "1",
+          cache,
+        });
+      const result = await (range ? inTurn(run) : run());
+      const current = currentSyncRun();
       return {
         outcome: result,
-        errors: run ? await collectRunErrors(run) : [],
+        errors: current ? await collectRunErrors(current) : [],
       };
     });
     const { durationMs } = await deps.runs.finish(runId, {

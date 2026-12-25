@@ -166,7 +166,7 @@ const TABS = [
   <CommentLikesScript />
   <CommentReport />
   <article
-    class="grid items-start gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-10"
+    class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-10"
   >
     <MealImage
       alt={meal.name}
@@ -196,7 +196,7 @@ const TABS = [
         )
       }
       <h1
-        class="font-extrabold text-3xl leading-tight sm:text-4xl"
+        class="wrap-anywhere hyphens-auto font-extrabold text-3xl leading-tight sm:text-4xl"
         data-vt={vt ? "title" : undefined}
         dir="auto"
         lang={meal.lang}

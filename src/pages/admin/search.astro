@@ -123,9 +123,13 @@ const HEADING = "mb-3 font-bold font-display text-xl";
               </p>
               <p class="text-muted-foreground text-sm">
                 {formatDateTime(r.createdAt)} ·{" "}
-                <a class={LINK} href={`/admin/search?q=${r.mensaMealId}`}>Ausgabe</a>
+                {r.mensaMealId ? (
+                  <a class={LINK} href={`/admin/search?q=${r.mensaMealId}`}>Ausgabe</a>
+                ) : (
+                  "Ausgabe entfernt"
+                )}
               </p>
-              {r.comment && <p class="mt-2 text-sm">{r.comment}</p>}
+              {r.comment && <p class="mt-2 break-words text-sm">{r.comment}</p>}
             </li>
           ))}
         </ul>
@@ -196,7 +200,7 @@ const HEADING = "mb-3 font-bold font-display text-xl";
                 {formatDateTime(f.createdAt)} · {f.status === "done" ? "erledigt" : "offen"} ·{" "}
                 <a class={LINK} href="/admin/feedback?status=all">alle Nachrichten</a>
               </p>
-              <p class="whitespace-pre-line text-sm">{f.message}</p>
+              <p class="whitespace-pre-line break-words text-sm">{f.message}</p>
             </li>
           ))}
         </ul>

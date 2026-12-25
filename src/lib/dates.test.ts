@@ -3,6 +3,7 @@ import {
   addDays,
   berlinMidnight,
   diffDays,
+  isHoliday,
   isIsoDay,
   isWeekend,
   parseDayParam,
@@ -125,5 +126,27 @@ describe("isWeekend", () => {
     expect(isWeekend("2026-10-10")).toBe(true);
     expect(isWeekend("2026-10-11")).toBe(true);
     expect(isWeekend("2026-10-12")).toBe(false);
+  });
+});
+
+describe("isHoliday", () => {
+  test("feste und bewegliche Feiertage in Sachsen-Anhalt", () => {
+    for (const day of [
+      "2026-01-01",
+      "2026-01-06",
+      "2026-04-03", // Karfreitag
+      "2026-04-06", // Ostermontag
+      "2026-05-14", // Himmelfahrt
+      "2026-05-25", // Pfingstmontag
+      "2026-10-31",
+      "2026-12-25",
+      "2027-03-29", // Ostermontag
+      "2038-04-26", // spätestes Ostern
+    ]) {
+      expect(isHoliday(day)).toBe(true);
+    }
+    for (const day of ["2026-04-07", "2026-06-04", "2026-12-24"]) {
+      expect(isHoliday(day)).toBe(false);
+    }
   });
 });

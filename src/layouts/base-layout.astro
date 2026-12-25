@@ -16,6 +16,7 @@ import I18nData from "@/components/layout/i18n-data.astro";
 import LanguageSuggestion from "@/components/layout/language-suggestion.astro";
 import SiteHeader from "@/components/layout/site-header.astro";
 import PublicConfig from "@/components/layout/public-config.astro";
+import LegalLocale from "@/components/layout/legal-locale.astro";
 import OfflineBanner from "@/components/offline/offline-banner.astro";
 import { LOCALES } from "@/i18n";
 import { entryRedirect } from "@/i18n/entry-locale.mjs";
@@ -180,6 +181,7 @@ const umami =
       tabindex={skipTo === "content" ? -1 : undefined}
     ><slot/></div>
     <Footer/>
+    <LegalLocale />
     <InstallHint />
     <OfflineBanner />
   </body>

@@ -1,6 +1,7 @@
 ---
 // Erledigt / wieder öffnen über eine Astro Action (Formular, ohne Client-JS)
 import Button from "@/components/ui/button.astro";
+import { formAction } from "@/lib/admin-form";
 
 type Props = {
   /** `actions.admin.…` (wird zur Formular-URL) */
@@ -13,7 +14,7 @@ type Props = {
 const { action, id, field, done } = Astro.props;
 ---
 
-<form action={action} method="POST">
+<form action={formAction(Astro.url, action)} method="POST">
   <input name="id" type="hidden" value={id}>
   <input name={field} type="hidden" value={done ? "false" : "true"}>
   <Button size="sm" type="submit" variant={done ? "ghost" : "outline"}>

@@ -16,33 +16,7 @@ const { t, href } = Astro.locals.i18n;
 </Button>
 
 <script>
-  type NavigationLike = { currentEntry?: { index: number } | null };
-
-  /**
-   * Ist der vorige History-Eintrag eine Seite von uns? Navigation API zuerst
-   * (`entries()` enthält nur Einträge dieser Origin). Ohne sie entscheidet
-   * der Referrer, aber nur, wenn es einen gibt: In manchen Umgebungen (z. B.
-   * installierte App) fehlt er auch bei internen Navigationen, dann landete
-   * „Zurück“ oben auf der Startseite statt an der alten Stelle im Plan.
-   */
-  function previousIsOurs(): boolean {
-    if (window.history.length <= 1) {
-      return false;
-    }
-    const entry = (window as Window & { navigation?: NavigationLike })
-      .navigation?.currentEntry;
-    if (entry) {
-      return entry.index > 0;
-    }
-    if (!document.referrer) {
-      return true;
-    }
-    try {
-      return new URL(document.referrer).origin === window.location.origin;
-    } catch {
-      return false;
-    }
-  }
+  import { stepsBack } from "@/lib/history";
 
   for (const link of document.querySelectorAll<HTMLAnchorElement>(
     "[data-back-button]"
@@ -58,9 +32,10 @@ const { t, href } = Astro.locals.i18n;
       ) {
         return;
       }
-      if (previousIsOurs()) {
+      const steps = stepsBack();
+      if (steps < 0) {
         event.preventDefault();
-        window.history.back();
+        window.history.go(steps);
       }
     });
   }

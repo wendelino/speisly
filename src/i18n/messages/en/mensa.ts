@@ -19,6 +19,10 @@ export default {
     hotFood: "Hot meals",
     hotFoodFrom: "from {time}",
     cafebar: "Café bar",
+    cafebarLocation: {
+      groundFloor: "ground floor",
+      merseburg: "2nd floor, Hg/A",
+    },
     closed: "closed",
     today: "Today",
     note: "Hours apply during the semester. The Studentenwerk announces closures, e.g. in summer, separately.",

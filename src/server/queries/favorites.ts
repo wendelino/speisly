@@ -176,10 +176,13 @@ export async function legacyFavoriteKeys(
 
 /**
  * Favoriten vom Browser in Schlüssel übersetzen: Gericht-IDs (ältere Seiten
- * im Cache schicken noch die) werden umgerechnet, alles andere bleibt.
+ * im Cache schicken noch die) werden umgerechnet, im Admin zusammengelegte
+ * Schlüssel umgeleitet (`dish_key_alias`), alles andere bleibt.
  * Doppelte fallen weg, die Reihenfolge bleibt.
  */
 export async function toFavoriteKeys(values: string[]): Promise<string[]> {
   const legacy = await legacyFavoriteKeys(values);
-  return [...new Set(values.map((value) => legacy.get(value) ?? value))];
+  const keys = values.map((value) => legacy.get(value) ?? value);
+  const aliases = await resolveAliases(keys);
+  return [...new Set(keys.map((key) => aliases.get(key) ?? key))];
 }

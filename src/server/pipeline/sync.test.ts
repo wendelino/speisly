@@ -234,8 +234,8 @@ describe.skipIf(!hasDb)("handleSync (integration, stubbed API)", () => {
     stubApi([
       item(1, DAY_1, 1, food(SRC_IDS[0], 3.6)),
       item(3, DAY_2, 1, food(SRC_IDS[1], 2.5)),
-      // Name zu lang für varchar(255)
-      item(6, DAY_2, 2, food(SRC_IDS[3], 4, "y".repeat(300))),
+      // Preis zu groß für integer (Cent)
+      item(6, DAY_2, 2, food(SRC_IDS[3], 1e9)),
     ]);
     const result = await handleSync({ from: DAY_1, to: DAY_2 });
     expect(result.changedDates).toEqual([DAY_1]);
@@ -535,5 +535,79 @@ describe.skipIf(!hasDb)("handleSync (integration, stubbed API)", () => {
         dish_key: before,
       },
     ]);
+  });
+
+  test("a text over 255 characters is cut, the sync goes on", async () => {
+    // Umlaute werden beim Normalisieren länger („ä“ → „ae“)
+    const long = "ä".repeat(300);
+    stubApi([
+      item(20, DAY_1, 1, { ...food(SRC_IDS[3], 3, long), name_2: long }),
+      item(21, DAY_1, 1, food(SRC_IDS[0], 3)),
+    ]);
+    await handleSync({ from: DAY_1, to: DAY_1 });
+    const { rows } = await db.execute(sql`
+      select mm.name, mm.subtitle from mensa_meal mm join meal m on m.id = mm.meal_id
+       where m.src_id = ${String(SRC_IDS[3])} and mm.date::date = ${DAY_1}::date`);
+    expect(rows).toEqual([
+      { name: "ä".repeat(255), subtitle: "ä".repeat(255) },
+    ]);
+  });
+
+  test("a location missing from the API removes nothing on that day", async () => {
+    const plan = [
+      item(30, DAY_1, 1, food(SRC_IDS[0], 3)),
+      item(31, DAY_1, 2, food(SRC_IDS[1], 3)),
+    ];
+    stubApi(plan);
+    await handleSync({ from: DAY_1, to: DAY_1 });
+    const before = await servingsInRange();
+    stubApi(plan, [{ id: 1, name: "Harzmensa" }]);
+    const result = await handleSync({ from: DAY_1, to: DAY_1 });
+    expect(result.stats).toMatchObject({ removedServings: 0, keptServings: 1 });
+    expect(await servingsInRange()).toEqual(before);
+  });
+
+  test("a price change also refreshes days outside the synced range", async () => {
+    stubApi([
+      item(40, DAY_1, 1, food(SRC_IDS[0], 3)),
+      item(41, DAY_2, 1, food(SRC_IDS[0], 3)),
+    ]);
+    await handleSync({ from: DAY_1, to: DAY_2 });
+    stubApi([item(40, DAY_1, 1, food(SRC_IDS[0], 3.3))]);
+    const result = await handleSync({ from: DAY_1, to: DAY_1 });
+    expect(result.changedDates).toEqual([DAY_1, DAY_2]);
+  });
+
+  test("swapped dishes swap the ratings of a user who rated both", async () => {
+    const soup = (planId: number, day: string, name: string) =>
+      item(planId, day, 1, food(SRC_IDS[2], 3, name));
+    stubApi([
+      soup(50, DAY_1, "Sync-Test Tomatensuppe"),
+      soup(51, DAY_2, "Sync-Test Linseneintopf"),
+    ]);
+    await handleSync({ from: DAY_1, to: DAY_2 });
+    const userId = "sync-test-user-swap";
+    await db.execute(sql`
+      insert into "user" (id, ip_hash) values (${userId}, 'sync-test') on conflict do nothing`);
+    await db.execute(sql`
+      insert into meal_rating (id, meal_id, mensa_meal_id, mensa_id, serving_date, rated_name, dish_key, user_id, value)
+      select 'sync-swap-' || to_char(mm.date, 'DD'), mm.meal_id, mm.id, mm.mensa_id, mm.date, mm.name, mm.dish_key, ${userId}, 4
+        from mensa_meal mm join meal m on m.id = mm.meal_id
+       where m.src_id = ${String(SRC_IDS[2])}`);
+    try {
+      stubApi([
+        soup(50, DAY_1, "Sync-Test Linseneintopf"),
+        soup(51, DAY_2, "Sync-Test Tomatensuppe"),
+      ]);
+      const result = await handleSync({ from: DAY_1, to: DAY_2 });
+      expect(result.changedDishKeys).toHaveLength(2);
+      const { rows } = await db.execute(sql`
+        select r.rated_name = mm.name and r.dish_key = mm.dish_key as follows
+          from meal_rating r join mensa_meal mm on mm.id = r.mensa_meal_id
+         where r.user_id = ${userId}`);
+      expect(rows).toEqual([{ follows: true }, { follows: true }]);
+    } finally {
+      await db.execute(sql`delete from "user" where id = ${userId}`);
+    }
   });
 });
