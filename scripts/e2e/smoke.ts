@@ -164,6 +164,8 @@ const external = new Set<string>();
 async function newPage(viewport = { width: 390, height: 844 }) {
   const context = await browser.newContext({ viewport, locale: "de-DE" });
   const page = await context.newPage();
+  // lokal antwortet alles sofort; ein kaputter Schritt soll schnell auffallen
+  page.setDefaultTimeout(10_000);
   page.on("console", (m) => {
     if (m.type() === "error" && !m.text().includes("404")) {
       consoleErrors.push(`${page.url()}: ${m.text().slice(0, 200)}`);
@@ -239,7 +241,10 @@ await check("Filter: eine Mensa auswählen zeigt nur diese", async () => {
   await page.click("[data-filter-fab]");
   const dialog = page.getByRole("dialog", { name: "Filter" });
   await dialog.waitFor();
-  await dialog.locator('button[role="switch"][id^="mensa-"]').first().click();
+  await dialog
+    .locator('button[role="switch"][aria-labelledby^="mensa-"]')
+    .first()
+    .click();
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   const after = await page.locator("[data-mensa-group]:visible").count();
